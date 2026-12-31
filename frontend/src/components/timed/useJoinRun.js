@@ -15,6 +15,7 @@ import { buildPlaySteps, routinesDoing } from './playSteps';
 export function useJoinRun() {
   const play = useTimedPlay();
   const { startRoutine } = useAppState();
+  const { account } = useAuth();
   return function join(personId) {
     const { run } = play;
     const existing = run.people.find((p) => String(p.personId) === String(personId));
@@ -38,7 +39,7 @@ export function useJoinRun() {
       // Their targets and the exercises they do, which the run was started without.
       const routinesOf = routinesDoing(() => program);
       const theirs = (routinesOf(personId) ?? []).find((r) => r.id === run.routineId);
-      steps = theirs ? buildPlaySteps(theirs, [personId], routinesOf) : null;
+      steps = theirs ? buildPlaySteps(theirs, [personId], routinesOf, undefined, account?.defaultUnit) : null;
     }
     play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone(), ...(program ? { program } : {}) }, steps);
   };

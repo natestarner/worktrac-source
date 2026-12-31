@@ -391,7 +391,7 @@ describe('the switch for a different weight each round', () => {
   });
   const did = { 7: { seconds: 10 } };
   const run = { steps: [step(1, 40, 12), step(2, null, 10), step(3, 60, 8)], results: { 0: did, 1: did, 2: did } };
-  const lineOf = (r) => reviewLines(reviewRows(r, 7, { defaultUnit: 'lb' }))[0];
+  const lineOf = (r) => reviewLines(reviewRows(r, 7, { defaultUnit: 'kg' }))[0];
   const weights = (r) => lineOf(r).rounds.map((x) => x.weight);
 
   it('off makes every round the first one, and back on restores them', () => {
@@ -410,13 +410,22 @@ describe('the switch for a different weight each round', () => {
     expect(weights(splitWeight(typed, 7, lineOf(typed), true))).toEqual([45, 45, 45]);
   });
 
-  it('a round with no weight planned is in the unit of the others', () => {
-    expect(lineOf(run).rounds.map((r) => r.unit)).toEqual(['kg', 'kg', 'kg']);
+  // Saved as it was, a target from before the household changed its units became that many kilos: 95 lb was 95 kg.
+  it.each([
+    ['lb', 95, 'kg', 43],
+    ['kg', 62.5, 'lb', 138],
+    ['lb', 95, 'lb', 95],
+  ])('a target in %s (%s) for a household in %s is %s of theirs, shown and saved', (unit, weight, defaultUnit, theirs) => {
+    const planned = { ...step(1, weight, 8), targets: { 7: { weight, unit, reps: 8 } } };
+    const rows = reviewRows({ steps: [planned, step(2, null, 8)], results: { 0: did, 1: did } }, 7, { defaultUnit });
+    expect(rows.map((r) => r.unit)).toEqual([defaultUnit, defaultUnit]);
+    expect(lineText(reviewLines(rows.slice(0, 1))[0]).text).toBe(`${theirs} ${defaultUnit} × 8`);
+    expect(rowSet(rows[0])).toMatchObject({ weight: theirs, unit: defaultUnit });
   });
 
   it('says BW beside rounds with weight added', () => {
     const plan = { ...run, steps: [step(1, null, 15), step(2, 5, 10)] };
-    const rows = reviewRows(plan, 7, { exerciseOf: () => ({ loadType: 'bodyweight' }) });
+    const rows = reviewRows(plan, 7, { exerciseOf: () => ({ loadType: 'bodyweight' }), defaultUnit: 'kg' });
     expect(lineText(reviewLines(rows)[0]).text).toBe('BW×15, 5×10 kg');
   });
 });

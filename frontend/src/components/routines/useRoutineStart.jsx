@@ -117,7 +117,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     const slots = new Map(personIds.map((personId) => [personId, programFor(routine, personId, from).program]));
     timedPlay.start({
       routine,
-      steps: buildPlaySteps(routine, personIds, routinesDoing((personId) => slots.get(personId))),
+      steps: buildPlaySteps(routine, personIds, routinesDoing((personId) => slots.get(personId)), undefined, account?.defaultUnit),
       people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), ...(slots.get(personId) ? { program: slots.get(personId) } : {}) })),
       activePersonId: personIds.some((id) => String(id) === String(activePersonId)) ? activePersonId : personIds[0],
     });

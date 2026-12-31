@@ -628,6 +628,9 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         durationSeconds: vars.durationSeconds,
         idempotencyKey: vars.idempotencyKey,
         clientLoggedAt: vars.clientLoggedAt,
+        // What the number was on screen: by the time this is sent, or on a device that hasn't heard yet, the
+        // household may have changed from pounds to kilos.
+        unit: vars.unit,
       };
       // The routine run this set was logged in (phase 1d): { key, routineId, routineName, startedAt,
       // stepId }. Live sets only -- a set added to a past workout joins no run. Absent on a set an

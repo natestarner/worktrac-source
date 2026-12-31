@@ -15,11 +15,11 @@ import { resolveExerciseId } from '../lib/exerciseIdMap';
 const roundRestOf = (routine) => ({ seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true });
 
 /** One person's steps of a timed routine, as the player would start it. */
-export const watchSteps = (routine, personId, exerciseOf) => buildPlaySteps(routine, [personId], () => [routine], exerciseOf);
+export const watchSteps = (routine, personId, exerciseOf, unit) => buildPlaySteps(routine, [personId], () => [routine], exerciseOf, unit);
 
 /** What the Watch needs to run it: the player's segments, and what each step saves. */
 export function watchPlay(routine, { personId, unit, exerciseOf }) {
-  return playOf({ steps: watchSteps(routine, personId, exerciseOf), rounds: roundsOf(routine), roundRest: roundRestOf(routine) }, { personId, unit, exerciseOf });
+  return playOf({ steps: watchSteps(routine, personId, exerciseOf, unit), rounds: roundsOf(routine), roundRest: roundRestOf(routine) }, { personId, unit, exerciseOf });
 }
 
 // Where a step is in its own circuit, in words: the Watch's own count is of one circuit's rounds.

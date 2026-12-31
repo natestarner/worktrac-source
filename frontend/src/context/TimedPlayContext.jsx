@@ -134,6 +134,7 @@ export function TimedPlayProvider({ children }) {
   const { startRoutine, startRoutineTogether, stampRoutineRunEnded, handOffRoutineRun } = useAppState();
   const navigate = useNavigate();
   const accountId = account?.id ?? null;
+  const defaultUnit = account?.defaultUnit;
   const userId = user?.id ?? null;
   const scopeKey = accountId == null ? null : `${accountId}:${userId ?? ''}`;
 
@@ -566,7 +567,7 @@ export function TimedPlayProvider({ children }) {
           key,
           routineId,
           routineName: routineName ?? routine.name,
-          steps: watchSteps(routine, personId),
+          steps: watchSteps(routine, personId, undefined, defaultUnit),
           people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false, ...(program ? { program } : {}) }],
           now: state.startedAt,
           rounds: roundsOf(routine),
@@ -574,7 +575,7 @@ export function TimedPlayProvider({ children }) {
         });
         return withWatchState({ ...created, minimized: true }, personId, state);
       }),
-    [queryClient, update],
+    [queryClient, update, defaultUnit],
   );
 
   // Joins a family routine running on someone else's phone (an invitation's link, or Join on the

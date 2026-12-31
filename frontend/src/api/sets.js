@@ -22,7 +22,7 @@ import { apiClient } from './client';
 // anyone knew, so its 0 is unknown, not a failed set). Older servers ignore unknown fields.
 export function logLiveSet(
   personId,
-  { exerciseId, weight, reps, durationSeconds, distance, distanceUnit, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, timeZone },
+  { exerciseId, weight, unit, reps, durationSeconds, distance, distanceUnit, idempotencyKey, clientLoggedAt, routineRun, elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, timeZone },
 ) {
   return apiClient.post(`/api/people/${personId}/live-sets`, {
     exerciseId,
@@ -31,6 +31,7 @@ export function logLiveSet(
     durationSeconds,
     idempotencyKey,
     clientLoggedAt,
+    ...(unit ? { unit } : {}),
     ...(distance > 0 ? { distance, distanceUnit } : {}),
     ...(routineRun?.key ? { routineRun } : {}),
     ...(elapsedSeconds != null ? { elapsedSeconds } : {}),
@@ -41,7 +42,7 @@ export function logLiveSet(
   });
 }
 
-export function logSetIntoSession(sessionId, { exerciseId, weight, reps, durationSeconds, distance, distanceUnit, idempotencyKey, clientLoggedAt }) {
+export function logSetIntoSession(sessionId, { exerciseId, weight, unit, reps, durationSeconds, distance, distanceUnit, idempotencyKey, clientLoggedAt }) {
   return apiClient.post(`/api/sessions/${sessionId}/sets`, {
     exerciseId,
     weight,
@@ -49,6 +50,7 @@ export function logSetIntoSession(sessionId, { exerciseId, weight, reps, duratio
     durationSeconds,
     idempotencyKey,
     clientLoggedAt,
+    ...(unit ? { unit } : {}),
     ...(distance > 0 ? { distance, distanceUnit } : {}),
   });
 }

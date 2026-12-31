@@ -89,6 +89,21 @@ class SetDistanceFlowTest extends AbstractIntegrationTest {
         assertThat(summary.get("bestPace").get("durationSeconds").asInt()).isEqualTo(2190);
     }
 
+    // Queued in pounds, sent after the household moved to kilos: 95 lb was saved as 95 kg.
+    @Test
+    void aSetIsSavedInTheUnitItWasTypedIn() throws Exception {
+        String[][] saidAndSaved = {{"kg", "kg"}, {"lb", "lb"}, {null, "lb"}, {"stone", "lb"}};
+        for (String[] unit : saidAndSaved) {
+            Map<String, Object> lift = new LinkedHashMap<>(Map.of("exerciseId", id("Barbell Bench Press"), "weight", 95, "reps", 5));
+            if (unit[0] != null) {
+                lift.put("unit", unit[0]);
+            }
+            JsonNode set = log(lift).get("set");
+            assertThat(set.get("unit").asText()).as("said %s", unit[0]).isEqualTo(unit[1]);
+            assertThat(set.get("weight").asDouble()).isEqualTo(95);
+        }
+    }
+
     @Test
     void theTwoRecordsCompareMilesAndKilometersFairly() throws Exception {
         log(run(1800, 5, "km"));
