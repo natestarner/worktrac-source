@@ -91,7 +91,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
               {p.name}
               {p.id === personId && (
                 <span id={hintId} className="who-picker-hint">
-                  Another copy in this list
+                  {routine.programId == null ? 'Another copy in this list' : 'A copy on the Routines tab'}
                 </span>
               )}
             </span>

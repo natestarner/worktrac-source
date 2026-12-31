@@ -42,7 +42,7 @@ export function ProgramUpdateSheet({ program, personId, onClose }) {
       warning={() => null}
       kept={
         program.mine
-          ? 'You carry on from where you are, and what you’ve done stays done. Your weights and reps stay too.'
+          ? 'What you’ve done stays done, and a workout added to an earlier week comes next. Your weights and reps stay too.'
           : 'Workouts you put in yourself stay, and so do your weights and reps.'
       }
       inUse={inUse}
