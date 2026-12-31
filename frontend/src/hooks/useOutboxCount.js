@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { OUTBOX_SCOPE_ID } from '../lib/outboxPersistence';
-import { isUnsyncedWrite } from '../lib/queryClient';
+import { isDeadMutation, isUnsyncedWrite } from '../lib/queryClient';
 
 // How many writes are currently queued/struggling in the durable outbox. Drives the "N changes
 // waiting to sync" reassurance in the offline banner and the logout data-loss guard, and stays live
@@ -44,6 +44,16 @@ export function useOutboxCount() {
     // notifyManager.schedule, not onChange directly -- see useSessionEntries.js for why.
     (onChange) => queryClient.getMutationCache().subscribe(() => notifyManager.schedule(onChange)),
     () => countQueuedWrites(queryClient),
+    () => 0,
+  );
+}
+
+// How many of those can never be sent (isDeadWrite): the line says so instead of "Syncing…" for good.
+export function useStuckCount() {
+  const queryClient = useQueryClient();
+  return useSyncExternalStore(
+    (onChange) => queryClient.getMutationCache().subscribe(() => notifyManager.schedule(onChange)),
+    () => queuedForDisplay(queryClient.getMutationCache().getAll()).filter(isDeadMutation).length,
     () => 0,
   );
 }

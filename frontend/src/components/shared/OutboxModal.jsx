@@ -22,7 +22,9 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
         {/* Online they are being sent now: "once you're back online" read as a fault to someone
             who was online (Duet, 2026-12-18). */}
         {online
-          ? 'These are sending now.'
+          ? items.length > 0 && items.every((item) => item.dead)
+            ? 'These can’t be sent: what they belong to was removed, or the server turned them down.'
+            : anyDead ? 'The others are sending now.' : 'These are sending now.'
           : <>Saved on this device. They&rsquo;ll send by themselves once you&rsquo;re back online.</>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', maxHeight: '50vh', overflowY: 'auto' }}>

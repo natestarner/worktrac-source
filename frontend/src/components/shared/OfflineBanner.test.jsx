@@ -370,3 +370,17 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
     }
   });
 });
+
+it('says a change couldn’t be saved, not that it is syncing, when the server will never take it', async () => {
+  useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }] });
+  useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }] });
+  onlineManager.setOnline(true);
+  logLiveSet.mockRejectedValue(Object.assign(new Error('We couldn’t find that workout.'), { status: 404 }));
+  const { queryClient } = renderBanner();
+  await act(async () => {
+    dispatchLogSet(queryClient, { mode: 'live', personId: 7, exerciseId: 1, weight: 135, reps: 5, unit: 'lb', idempotencyKey: 'k', clientLoggedAt: 't', tempId: 'temp-d' });
+  });
+  fireEvent.click(await screen.findByRole('button', { name: '1 couldn’t be saved' }));
+  expect(screen.queryByText(/Syncing/)).not.toBeInTheDocument();
+  expect(screen.getByText(/These can’t be sent/)).toBeInTheDocument();
+});

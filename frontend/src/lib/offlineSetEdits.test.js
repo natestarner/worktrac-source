@@ -1,13 +1,15 @@
 import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cancelQueuedWritesForSet, deleteQueuedSet, patchPendingLogSetDisplay, patchSessionSets } from './offlineSetEdits';
+import { cancelQueuedWritesForSet, deleteQueuedSet, discardChanges, numbersOf, waitingOn, patchPendingLogSetDisplay, patchSessionSets } from './offlineSetEdits';
 import {
+  CREATE_EXERCISE_MUTATION_KEY,
   DELETE_SET_MUTATION_KEY,
   EDIT_SET_MUTATION_KEY,
   LOG_SET_MUTATION_KEY,
   isDeleteQueuedFor,
   registerOfflineMutationDefaults,
 } from './queryClient';
+import { withEnqueueSeq } from './outboxSequence';
 import { clearSetIdMap } from './setIdMap';
 import { queryKeys } from '../api/queryKeys';
 import { deleteSet, editSet, logLiveSet } from '../api/sets';
@@ -67,6 +69,68 @@ describe('offlineSetEdits', () => {
   });
 
   afterEach(() => onlineManager.setOnline(true));
+
+  // What somebody discarded stayed on the exercise's page: "Saving…" for good, or the number they had taken back.
+  describe('discardChanges', () => {
+    const key = queryKeys.sessionSets(55, 1);
+    const kept = { id: 9, weight: 40, reps: 5, durationSeconds: null };
+    const queue = (client, mutationKey, vars) =>
+      new MutationObserver(client, { ...client.getMutationDefaults(mutationKey), mutationKey }).mutate(withEnqueueSeq({ personId: 7, sessionId: 55, exerciseId: 1, ...vars })).catch(() => {});
+    const edit = (client, weight) => {
+      const row = client.getQueryData(key).find((r) => r.id === 9);
+      patchSessionSets(client, 55, 1, (rows) => rows.map((r) => (r.id === 9 ? { ...r, weight } : r)));
+      queue(client, EDIT_SET_MUTATION_KEY, { setId: 9, weight, reps: 5, before: numbersOf(row) });
+    };
+    const weights = (client) => client.getQueryData(key).map((r) => r.weight);
+    let client;
+    beforeEach(() => {
+      onlineManager.setOnline(false);
+      client = newClient();
+      client.setQueryData(key, [kept]);
+    });
+
+    it('takes a discarded set off its list, with the corrections queued behind it', async () => {
+      patchSessionSets(client, 55, 1, (rows) => [...rows, { id: 'optimistic-a', weight: 135, reps: 5, optimistic: true }]);
+      dispatchLogSet(client);
+      dispatchEditSet(client, 'optimistic-a');
+      await vi.waitFor(() => expect(pendingMutations(client)).toHaveLength(2));
+      discardChanges(client, [pendingMutations(client)[0]]);
+      expect(pendingMutations(client)).toHaveLength(0);
+      expect(weights(client)).toEqual([40]);
+    });
+
+    it('puts a corrected set back to its number, whichever of two corrections goes first', async () => {
+      for (const first of [0, 1]) {
+        client.setQueryData(key, [kept]);
+        edit(client, 42);
+        edit(client, 45);
+        await vi.waitFor(() => expect(pendingMutations(client)).toHaveLength(2));
+        discardChanges(client, [pendingMutations(client)[first]]);
+        expect(weights(client)).toEqual([first === 0 ? 45 : 42]);
+        discardChanges(client, pendingMutations(client));
+        expect(weights(client)).toEqual([40]);
+      }
+    });
+
+    it('puts a deleted set back', async () => {
+      patchSessionSets(client, 55, 1, () => []);
+      queue(client, DELETE_SET_MUTATION_KEY, { setId: 9, row: kept });
+      await vi.waitFor(() => expect(pendingMutations(client)).toHaveLength(1));
+      discardChanges(client, pendingMutations(client));
+      expect(client.getQueryData(key)).toEqual([kept]);
+    });
+
+    it('knows the sets that can’t be sent without the exercise they are of', async () => {
+      queue(client, CREATE_EXERCISE_MUTATION_KEY, { tempId: 'temp-exercise-1', name: 'Zercher Squat' });
+      dispatchLogSet(client, { exerciseId: 'temp-exercise-1' });
+      dispatchLogSet(client, { tempId: 'optimistic-b' });
+      await vi.waitFor(() => expect(pendingMutations(client)).toHaveLength(3));
+      const [create] = pendingMutations(client);
+      expect(waitingOn(client, create).map((m) => m.state.variables.tempId)).toEqual(['optimistic-a']);
+      discardChanges(client, [create]);
+      expect(pendingMutations(client).map((m) => m.state.variables.tempId)).toEqual(['optimistic-b']);
+    });
+  });
 
   describe('cancelQueuedWritesForSet', () => {
     it('removes the paused mutation behind an offline-logged set', async () => {

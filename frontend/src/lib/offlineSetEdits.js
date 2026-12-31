@@ -1,4 +1,5 @@
 import { takeBack } from './outboxPersistence';
+import { byEnqueueOrder } from './outboxSequence';
 import { dispatchDurableWrite, isDeadWrite, isUnsyncedWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
 import { resolveSetId } from './setIdMap';
 import { queryKeys } from '../api/queryKeys';
@@ -174,6 +175,66 @@ export function withQueuedChanges(queryClient, rows) {
     if (change.distance != null) Object.assign(numbers, change.distance === 0 ? { distance: null, distanceUnit: null } : { distance: change.distance, distanceUnit: change.distanceUnit });
     return shown.map((row) => (isIt(row) ? { ...row, ...numbers } : row));
   }, rows);
+}
+
+/** A set's numbers as a list shows them, kept on a queued correction (`before`) so that discarding it can put them back. */
+export const numbersOf = (set) => Object.fromEntries([...EDITED_FIELDS, 'distance', 'distanceUnit'].map((f) => [f, set[f] ?? null]));
+
+// Everything waiting that can't be sent without `mutation`: the sets of an exercise it creates, the corrections and
+// deletes of a set it logs.
+export function waitingOn(queryClient, mutation) {
+  const kind = mutation.options.mutationKey?.[0];
+  const { tempId } = mutation.state.variables ?? {};
+  const field = { createExercise: 'exerciseId', logSet: 'setId' }[kind];
+  if (!field || tempId == null) return [];
+  const direct = queryClient
+    .getMutationCache()
+    .getAll()
+    .filter((m) => m !== mutation && m.state.status !== 'success' && m.state.variables?.[field] === tempId);
+  return [...new Set([...direct, ...direct.flatMap((m) => waitingOn(queryClient, m))])];
+}
+
+// Changes somebody discarded: out of the queue, and off the lists they were already drawn in. Taken out of the queue
+// alone, a discarded set kept saying "Saving…" and a discarded correction kept its new number, with signal or without.
+export function discardChanges(queryClient, mutations) {
+  const doomed = [...new Set(mutations.flatMap((m) => [m, ...waitingOn(queryClient, m)]))].sort(byEnqueueOrder);
+  // The newest first, so each puts back what it found.
+  for (const mutation of [...doomed].reverse()) {
+    const change = mutation.state.variables ?? {};
+    const isIt = (row, id) => [String(row.id), String(row.tempId)].includes(String(id)) || String(row.id) === String(resolveSetId(id));
+    const inLists = (fn) => queryClient.setQueriesData({ queryKey: ['session-sets'] }, (rows) => (Array.isArray(rows) ? fn(rows) : rows));
+    switch (mutation.options.mutationKey?.[0]) {
+      case 'logSet':
+        inLists((rows) => rows.filter((row) => !(row.id === change.tempId || (row.optimistic && row.tempId === change.tempId))));
+        break;
+      case 'editSet': {
+        if (!change.before) break; // queued by a build from before it was kept
+        const later = queryClient
+          .getMutationCache()
+          .getAll()
+          .filter((m) => m.options.mutationKey?.[0] === 'editSet' && m.state.status !== 'success' && !doomed.includes(m) && m.state.variables?.setId === change.setId)
+          .sort(byEnqueueOrder)
+          .find((m) => byEnqueueOrder(mutation, m) < 0);
+        // A newer correction still waits: its numbers stay on screen, and it goes back to these if it is discarded too.
+        if (later) later.state = { ...later.state, variables: { ...later.state.variables, before: change.before } };
+        else {
+          inLists((rows) => rows.map((row) => (isIt(row, change.setId) ? { ...row, ...change.before } : row)));
+          patchPendingLogSetDisplay(queryClient, change.setId, change.before);
+        }
+        break;
+      }
+      case 'deleteSet':
+        if (change.row) {
+          queryClient.setQueryData(queryKeys.sessionSets(change.sessionId, change.exerciseId), (rows) =>
+            Array.isArray(rows) && !rows.some((row) => isIt(row, change.setId)) ? [...rows, change.row] : rows);
+        }
+        break;
+      default:
+    }
+  }
+  takeBack(queryClient, doomed);
+  // And what the server has, when it can be asked.
+  queryClient.invalidateQueries({ queryKey: ['session-sets'] });
 }
 
 // The same for the lists this device kept, once the queue is back: they can be older than it.

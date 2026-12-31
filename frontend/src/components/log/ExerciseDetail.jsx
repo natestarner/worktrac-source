@@ -1660,6 +1660,7 @@ export default function ExerciseDetail({
       sessionId: contextSessionId,
       exerciseId: exercise.id,
       exerciseName: exercise.name,
+      row: set, // put back if this is discarded before it is sent
       // So the workout bar doesn't take a set off its count for it (hooks/useLastExercise.js).
       ...(isWorkingSet(set) ? {} : { warmup: true }),
     });

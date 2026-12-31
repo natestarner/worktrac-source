@@ -1,5 +1,5 @@
 import { EDIT_SET_MUTATION_KEY, dispatchDurableWrite } from './queryClient';
-import { patchPendingLogSetDisplay, patchSessionSets } from './offlineSetEdits';
+import { numbersOf, patchPendingLogSetDisplay, patchSessionSets } from './offlineSetEdits';
 
 // Marks a logged set as a warm-up, or takes the mark off: an edit of the set like any other (EditSetModal), so it
 // shows at once, waits its turn behind the set's own save and reaches the server in every connectivity mode.
@@ -18,6 +18,7 @@ export function markWarmup(queryClient, set, warmup, { personId, sessionId, exer
     reps: set.reps,
     durationSeconds: set.durationSeconds ?? null,
     warmup,
+    before: numbersOf(set),
     personId,
     sessionId,
     exerciseId,

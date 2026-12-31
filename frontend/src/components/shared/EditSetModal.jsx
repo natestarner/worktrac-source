@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { dispatchDurableWrite, EDIT_SET_MUTATION_KEY } from '../../lib/queryClient';
-import { patchPendingLogSetDisplay, patchSessionSets } from '../../lib/offlineSetEdits';
+import { numbersOf, patchPendingLogSetDisplay, patchSessionSets } from '../../lib/offlineSetEdits';
 import { formatRestTime, MIN_HOLD_SECONDS } from '../../utils/datetime';
 import {
   DISTANCE_MAX,
@@ -114,7 +114,7 @@ export default function EditSetModal({
     // editing a synced set in every connectivity mode. Dispatched against the same context
     // `queryClient` used above (not the app-singleton-only enqueueOutboxWrite) so it lands in the
     // exact mutation cache holding the matching pending create.
-    dispatchDurableWrite(queryClient, EDIT_SET_MUTATION_KEY, { setId: set.id, weight, ...measure, ...sentDistance, personId, sessionId, exerciseId, exerciseName });
+    dispatchDurableWrite(queryClient, EDIT_SET_MUTATION_KEY, { setId: set.id, weight, ...measure, ...sentDistance, before: numbersOf(set), personId, sessionId, exerciseId, exerciseName });
     onSaved();
   }
 

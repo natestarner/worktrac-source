@@ -232,6 +232,10 @@ export function isDeadWrite({ status, errorStatus, errorCode, errorTerminal }) {
   return errorStatus >= 400 && errorStatus < 500 && !RETRYABLE_4XX.has(errorStatus);
 }
 
+/** The same question of a write in the queue. */
+export const isDeadMutation = ({ state }) =>
+  isDeadWrite({ status: state.status, errorStatus: state.error?.status, errorCode: state.error?.code, errorTerminal: state.error?.terminal });
+
 // Thrown by a dependent write's mutationFn (log-set, note, favorite) when the exercise id it needs
 // is still an unresolved temp id -- i.e. the exercise-create it depends on hasn't synced yet. It
 // never carries a `.status`, so it is never mistaken for a server answer, and the raw

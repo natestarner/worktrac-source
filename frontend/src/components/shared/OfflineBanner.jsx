@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useOfflinePin } from '../../hooks/useOfflinePin';
-import { useOutboxCount, getUnsyncedWriteCount } from '../../hooks/useOutboxCount';
+import { useOutboxCount, getUnsyncedWriteCount, useStuckCount } from '../../hooks/useOutboxCount';
 import { useOutboxItems, discardOutboxItem } from '../../hooks/useOutboxItems';
 import { useJustSynced } from '../../hooks/useJustSynced';
 import { useOfflineRecoveryHeartbeat } from '../../hooks/useOfflineRecoveryHeartbeat';
 import { useUI } from '../../context/UIContext';
 import { unpinOffline } from '../../lib/offlineMode';
-import { takeBackEverything } from '../../lib/outboxPersistence';
+import { discardChanges } from '../../lib/offlineSetEdits';
+import { waitingIn } from '../../lib/outboxPersistence';
 import { probeReachability } from '../../lib/reachabilityProbe';
 import Button from './Button';
 import OutboxModal from './OutboxModal';
@@ -27,6 +28,7 @@ export default function OfflineBanner() {
   const online = useOnlineStatus();
   const pinned = useOfflinePin();
   const queued = useOutboxCount();
+  const stuck = useStuckCount();
   const justSynced = useJustSynced(online, queued);
   // While Offline mode is on, the heartbeat says when the server answers again. It is said HERE,
   // beside "Go back online": a second green banner ("Looks like you're back online", with its own
@@ -45,6 +47,8 @@ export default function OfflineBanner() {
   // Every other state in this banner is an ongoing condition; this one is a completed event, so it
   // takes the check rather than the pulseless status dot.
   const caughtUp = online && queued === 0;
+  // Nothing left is on its way: "Syncing…" stood for good over a change the server will never take.
+  const allStuck = online && stuck > 0 && stuck === queued;
 
   // One word or three for the state. While pinned it is also where the two answers about the connection
   // go, in place of "Offline": the heartbeat's "it's back", and a failed "Go back online".
@@ -80,7 +84,7 @@ export default function OfflineBanner() {
           <span className={`status-bar-dot${tone}`} aria-hidden="true" />
         )}
         <span className="status-bar-text">
-          <b>{state}</b>
+          {!allStuck && <b>{state}</b>}
           {!online && queued === 0 && state === 'Offline' && <span className="status-bar-more">Saved on this device</span>}
           {queued > 0 && (
             <button
@@ -88,9 +92,9 @@ export default function OfflineBanner() {
               className={`status-bar-count${online ? '' : ' status-bar-count--dot'}`}
               onClick={() => setShowOutbox(true)}
               aria-haspopup="dialog"
-              aria-label={queued === 1 ? '1 change waiting to sync' : `${queued} changes waiting to sync`}
+              aria-label={allStuck ? undefined : queued === 1 ? '1 change waiting to sync' : `${queued} changes waiting to sync`}
             >
-              {queued} waiting
+              {allStuck ? `${stuck} couldn’t be saved` : `${queued} waiting`}
             </button>
           )}
         </span>
@@ -121,7 +125,7 @@ function OutboxModalContainer({ online, onClose }) {
   function handleDiscard(item) {
     onClose();
     openConfirm(
-      `${item.personName}${item.exerciseName ? `, ${item.exerciseName}` : ''}: ${item.detail}. It won't be sent, and it can't be recovered.`,
+      `${item.personName}${item.exerciseName ? `, ${item.exerciseName}` : ''}: ${item.detail}. ${item.sets > 0 ? `The ${item.sets === 1 ? 'set' : `${item.sets} sets`} you logged on it ${item.sets === 1 ? 'goes' : 'go'} too. ` : ''}It won't be sent, and it can't be recovered.`,
       () => discardOutboxItem(queryClient, item.id),
       { title: 'Discard this change?', confirmLabel: 'Discard' },
     );
@@ -148,9 +152,8 @@ function OutboxModalContainer({ online, onClose }) {
     openConfirm(
       message,
       () => {
-        // What AuthContext.logout() does: out of the live mutation cache AND off this device. The first
-        // alone lets the next reload restore everything.
-        takeBackEverything(queryClient);
+        // Out of the queue, off this device (else the next reload restores everything) and off the set lists.
+        discardChanges(queryClient, waitingIn(queryClient));
       },
       { title, confirmLabel: atRisk === 0 ? 'Clear' : 'Discard' },
     );
