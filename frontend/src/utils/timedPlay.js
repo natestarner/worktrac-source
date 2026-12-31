@@ -210,11 +210,13 @@ function totalMs(segment, run) {
 // A step Back reopened (`undone`, below) that is left again as a skip keeps what it had before: the
 // person already did it, and going back to it then moving on (or leaving, or ending) before the redo
 // was under way is not "didn't do it" (Duet, Dec 17: Max had done Air Squat, Nate tapped Back to it,
-// Max left, and Air Squat came into Max's review skipped).
-function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTimed }) {
+// Max left, and Air Squat came into Max's review skipped). Nor is it for someone who checked it and then
+// dropped out (removePerson), whatever the others do with it.
+function recordStep(run, segIndex, segment, { seconds, skipped: skippedByAll, endedAt, clockTimed }) {
   if (segment.kind !== STEP) return run.results;
   const forStep = { ...(run.results[segment.step] ?? {}) };
   for (const personId of presentAt(run, segIndex)) {
+    const skipped = skippedByAll && !leftHavingDone(run, personId, segIndex);
     // A set saved from the Log page stays with its step through a Back (undone keeps it too), so the
     // review never saves it twice.
     const set = forStep[personId]?.set ?? run.undone?.[segment.step]?.[personId]?.set ?? null;
@@ -232,6 +234,14 @@ function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTi
         };
   }
   return { ...run.results, [segment.step]: forStep };
+}
+
+function hasChecked(run, personId) {
+  return (run.checks ?? []).some((id) => String(id) === String(personId));
+}
+
+function leftHavingDone(run, personId, segIndex) {
+  return hasChecked(run, personId) && run.people.some((p) => String(p.personId) === String(personId) && p.to === segIndex + 1);
 }
 
 // What a person did at a step before Back reopened it, when that was more than a skip.
@@ -399,7 +409,7 @@ export function toggleCheck(run, personId, now) {
   const caught = catchUp(run, now);
   if (!waitsOnStep(caught)) return caught;
   const checks = caught.checks ?? [];
-  const has = checks.some((id) => String(id) === String(personId));
+  const has = hasChecked(caught, personId);
   return touched({ ...caught, checks: has ? checks.filter((id) => String(id) !== String(personId)) : [...checks, personId] }, now);
 }
 
@@ -407,7 +417,8 @@ export function toggleCheck(run, personId, now) {
 export function checkAll(run, now) {
   const caught = catchUp(run, now);
   if (!waitsOnStep(caught)) return caught;
-  return touched({ ...caught, checks: currentPeople(caught) }, now);
+  const left = (caught.checks ?? []).filter((id) => leftHavingDone(caught, id, caught.seg));
+  return touched({ ...caught, checks: [...currentPeople(caught), ...left] }, now);
 }
 
 function waitsOnStep(run) {
@@ -507,13 +518,15 @@ export function withPersonSteps(run, personId, theirs) {
   return { ...run, steps };
 }
 
-// Someone drops out: gone from the segment on screen. The last person can't be removed -- End ends a
-// run nobody is doing.
+// Someone drops out: gone from the segment on screen, or from the next one when they had checked this one, which they
+// then did (Duet, 2026-12-31, F03: it was saved as skipped, so not at all). Their check stays, for recordStep and for
+// when they come back. The last person can't be removed -- End ends a run nobody is doing.
 export function removePerson(run, personId, now) {
   const stillIn = currentPeople(run);
   if (stillIn.length <= 1 || !stillIn.some((id) => String(id) === String(personId))) return run;
+  const out = waitsOnStep(run) && hasChecked(run, personId) ? run.seg + 1 : run.seg;
   const people = run.people.map((p) =>
-    String(p.personId) === String(personId) ? { ...p, to: Math.max(p.from, run.seg) } : p,
+    String(p.personId) === String(personId) ? { ...p, to: Math.max(p.from, out) } : p,
   );
   return touched({ ...run, people }, now);
 }
@@ -633,7 +646,8 @@ export function viewOf(run, now) {
     partIndex,
     stepInPart: Math.max(1, stepInPart),
     stepsInPart: part?.steps ?? run.steps.length,
-    checks: segment.kind === STEP && total == null ? (run.checks ?? []) : [],
+    // Someone who ticked and then dropped out is not one of those still in it ("3 of 2 done").
+    checks: segment.kind === STEP && total == null ? (run.checks ?? []).filter((id) => people.some((p) => String(p) === String(id))) : [],
     // Time worked so far: since the start, less any pause.
     workedMs: Math.max(0, (run.endedAt ?? run.pausedAt ?? now) - run.startedAt - (run.pausedMs ?? 0)),
   };

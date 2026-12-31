@@ -59,11 +59,16 @@ const toServer = (t, offset) => (t == null ? null : t + offset);
 const toLocal = (t, offset) => (t == null ? null : t - offset);
 
 // Each step's result, once: everyone present at a step shares its result (timedPlay.js#recordStep).
+// Of those still in it, that is: somebody who checked a step and dropped out did it, whatever came of it after.
 // `byStep` is the run's results, or what Back set aside (`undone`, timedPlay.js#back).
 export function stepLogOf(run, byStep = run.results) {
   const log = {};
   for (const [step, byPerson] of Object.entries(byStep ?? {})) {
-    const result = Object.values(byPerson ?? {}).find((r) => r && (r.seconds != null || r.skipped));
+    const isOut = ([personId]) => run.people.some((p) => String(p.personId) === personId && p.to != null);
+    const result = Object.entries(byPerson ?? {})
+      .sort((a, b) => isOut(a) - isOut(b))
+      .map(([, r]) => r)
+      .find((r) => r && (r.seconds != null || r.skipped));
     if (result) {
       log[step] = { seconds: result.seconds ?? null, skipped: !!result.skipped, endedAt: result.endedAt ?? null, clockTimed: !!result.clockTimed };
     }
