@@ -31,6 +31,13 @@ describe('routinesDone', () => {
     expect(new Set(times.map((t) => t.id)).size).toBe(2);
   });
 
+  it('counts a second start that only did what was left as the same time', () => {
+    const part = (exerciseId, over) => push({ parts: [{ exerciseId, sets: [0] }], ...over });
+    const log = { 1: { 1: [lift(135, 5)], 3: [lift(0, 9)] } };
+    const { times } = routinesDone(sessionsOf(log, { 1: [part(1, { seconds: 600 }), part(3, { seconds: null })] })).get(3);
+    expect(times.map((t) => [t.entries.map((e) => e.exerciseId), t.seconds])).toEqual([[[1, 3], 600]]);
+  });
+
   it('keeps two routines with one name apart, and gives one the name it has now', () => {
     const history = sessionsOf({ 1: { 1: [lift(145, 5)] }, 8: { 1: [lift(135, 5)] } }, { 1: [push()], 8: [routineRun(4, 'Push Day')] });
     const done = routinesDone(history, { routines: [{ ...PUSH, name: 'Push Hard' }] });

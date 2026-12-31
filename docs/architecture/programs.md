@@ -60,7 +60,8 @@ the slot is what this device thought was next; and a device that has never held 
 changes before the iPhone has heard of a start, the Watch is without that routine until it has.
 
 The workout that finishes a program ends on the program's card instead of the workout's: how many, how long, and what
-got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
+got heavier between the first time and the last. It finds each workout's sets in History by routine and time (one moved to another
+day since by the program and week its run was started from), because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
 ## Looking at another week, and Back

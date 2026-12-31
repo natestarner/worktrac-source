@@ -9,7 +9,8 @@ import { MAIN, isTimedRoutine, roundsAt, sectionOf } from './timedSteps';
 // Read off the same History every other number there is. Each workout is cut down to the sets done in the routine
 // (HistorySessionDto.runs), in the shape a workout has, so the folds Trends and an exercise's page use work on a
 // routine unchanged. One cut is one TIME the routine was done: twice in a workout is two times, and two routines
-// in a workout are one time each, with their own sets.
+// in a workout are one time each, with their own sets. A second start that only carried on, with exercises the first
+// hadn't done (a trainer began it on the iPad, the client went on with it on their phone), is the same time.
 //
 // A routine is its ID. It shows the name it has now, so renaming it keeps its history; one since deleted shows
 // the last name it had. Nothing from before runs were kept (2.2) can be tied to a routine, and neither can a set
@@ -21,7 +22,7 @@ const partsOf = (run, session) =>
 
 // [{ routineId, name, time }], the first done first.
 function timesIn(session) {
-  return (session.runs ?? []).map((run, nth) => {
+  return carriedOn((session.runs ?? []).map((run, nth) => {
     const byExercise = new Map(session.entries.map((e) => [e.exerciseId, e]));
     const entries = partsOf(run, session)
       .map(({ exerciseId, sets }) => {
@@ -41,7 +42,21 @@ function timesIn(session) {
         entries,
       },
     };
-  });
+  }));
+}
+
+function carriedOn(done) {
+  const times = [];
+  for (const next of done) {
+    // Its last time so far. (Not findLastIndex, which iOS has only since 15.4; the app supports 15.0.)
+    const at = times.map((t) => t.routineId).lastIndexOf(next.routineId);
+    const { time } = times[at] ?? {};
+    if (time && !next.time.entries.some((e) => time.entries.some((had) => had.exerciseId === e.exerciseId))) {
+      const seconds = (time.seconds ?? 0) + (next.time.seconds ?? 0) || null;
+      times[at] = { ...times[at], time: { ...next.time, ...time, seconds, entries: [...time.entries, ...next.time.entries] } };
+    } else times.push(next);
+  }
+  return times;
 }
 
 // { routineId: { name, times } } for a run of workouts, newest first as History is.
