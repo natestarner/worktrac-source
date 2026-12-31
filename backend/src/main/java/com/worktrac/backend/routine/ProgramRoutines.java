@@ -98,41 +98,44 @@ public class ProgramRoutines {
      * Routines list is copied, with everybody's targets and choices. The program is there already; its workouts may
      * still name a listed one (a program from before this), and what everybody aims for in those moves with them.
      *
-     * @param asked  the routines, each on somebody's Routines list or living in this program
+     * @param asked  the routines by the id the save gave each, on somebody's Routines list or living in this program.
+     *               An id below 0 is a further copy of a listed one, beside whatever copy the program has
      * @param copied the program's own copies that the save calls by the listed routine's id, by that id: a save sent
      *               again after its answer was lost doesn't make a second copy
-     * @param edits  changes made while the program was being built, by the listed routine's id. A step new in them has
+     * @param edits  changes made while the program was being built, by the id the save gave each. A step new in them has
      *               an id of the save's own making, below 0, so a week's targets can name it
      * @param before the routines the program's workouts named until now
      */
     public Taken takeIn(AccountAccess access, Person person, Person owner, Long programId, boolean family,
-                        Collection<Routine> asked, Map<Long, Routine> copied, Map<Long, RoutineRequest> edits,
+                        Map<Long, Routine> asked, Map<Long, Routine> copied, Map<Long, RoutineRequest> edits,
                         Set<Long> before) {
         Map<Long, Routine> routines = new HashMap<>();
         Map<Long, Map<Long, Long>> steps = new HashMap<>();
         boolean edited = false;
-        for (Routine listed : asked) {
+        for (Map.Entry<Long, Routine> named : asked.entrySet()) {
+            Long id = named.getKey();
+            Routine listed = named.getValue();
             if (listed.getProgramId() != null) {
-                routines.put(listed.getId(), listed);
+                routines.put(id, listed);
                 continue;
             }
-            Routine there = copied.get(listed.getId());
+            Routine there = copied.get(id);
             Routine copy = there != null ? there : routineService.copyIntoProgram(access, listed, owner, programId);
             Map<Long, Long> renamed = RoutineExercise.stepsByPlace(listed, copy);
-            if (before.contains(listed.getId())) {
+            if (before.contains(id)) {
                 programTargets.moveSteps(programId, renamed);
                 programTargets.moveCopies(programId, listed, copy, renamed);
             }
             if (family) {
                 routineService.shareForProgram(access, copy);
             }
-            RoutineRequest changes = edits.get(listed.getId());
+            RoutineRequest changes = edits.get(id);
             if (changes != null) {
                 edited = true;
                 renamed.putAll(routineService.editInProgram(access, person, copy, changes, renamed));
             }
-            routines.put(listed.getId(), copy);
-            steps.put(listed.getId(), renamed);
+            routines.put(id, copy);
+            steps.put(id, renamed);
         }
         return new Taken(routines, steps, edited);
     }

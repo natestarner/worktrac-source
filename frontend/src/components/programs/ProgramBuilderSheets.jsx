@@ -8,7 +8,7 @@ import TextArea from '../shared/TextArea';
 import { IconCheck, IconSwap } from '../shared/icons';
 import { StepSheetHead } from '../routines/RoutineParts';
 import SettingButton, { AddRow } from '../routines/SettingButton';
-import { MenuRow } from './ProgramSheets';
+import MenuRow from './MenuRow';
 import RoutinePickList from './RoutinePickList';
 import { moveWeek, setWeekWords } from './programDraft';
 

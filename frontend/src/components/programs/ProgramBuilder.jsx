@@ -36,7 +36,6 @@ import {
   addWorkouts,
   asWeeks,
   changedSinceOpened,
-  changedRoutines,
   copyIntoRest,
   copyWeekInto,
   copyWorkoutInto,
@@ -46,6 +45,7 @@ import {
   hasOwnTargets,
   isProgramDraftDirty,
   isUsableProgramDraft,
+  draftRoutines,
   isWaitingFor,
   moveToWeek,
   placeOfRow,
@@ -207,18 +207,18 @@ export default function ProgramBuilder() {
   }
 
   // Each routine as it is in this program, one changed here and not saved yet too.
-  const routineById = new Map([...everyRoutine, ...changedRoutines(draft)].map((r) => [r.id, r]));
+  const routineById = new Map([...everyRoutine, ...draftRoutines(draft, routines)].map((r) => [r.id, r]));
   const listedIds = new Set(routines.map((r) => r.id));
-  const inProgram = [
-    ...draft.weeks.flatMap((w) => w.rows.map((r) => r.routineId)),
-    ...everyRoutine.filter((r) => programId != null && r.programId === programId).map((r) => r.id), // taken out of every week, and not saved
+  const uses = [
+    ...draft.weeks.flatMap((w, i) => w.rows.map((r) => ({ routineId: r.routineId, week: i + 1 }))),
+    ...everyRoutine.filter((r) => programId != null && r.programId === programId).map((r) => ({ routineId: r.id, week: null })), // taken out of every week, and not saved
   ];
 
   if (route.adding) {
     return (
       <AddWorkouts
         weekNumber={addingTo + 1}
-        choices={routineChoices({ inProgram, routineById, routines })}
+        choices={routineChoices({ uses, routineById, routines })}
         room={MAX_PROGRAM_WORKOUTS - workoutCount(draft)}
         onFull={() => showToast(FULL)}
         onAdd={(picked) => {
@@ -240,7 +240,7 @@ export default function ProgramBuilder() {
     <BuilderPage
       draft={draft}
       routineById={routineById}
-      choicesFor={(except) => routineChoices({ inProgram, routineById, routines, except })}
+      choicesFor={(except) => routineChoices({ uses, routineById, routines, except })}
       canEdit={(routine) => listedIds.has(routine.id) || routine.editable !== false}
       errors={errors}
       nameRef={nameRef}
@@ -261,7 +261,7 @@ export default function ProgramBuilder() {
       // One of the person's own is changed for this program alone, with its save; the program's own at once.
       onEditRoutine={(id, weekKey) => {
         leftAt = { programId, opened: openWeeks, weekKey };
-        openBuilder(id, { state: { fromProgram: listedIds.has(id) ? { forProgram: true } : {} } });
+        openBuilder(id, { state: { fromProgram: listedIds.has(id) || id < 0 ? { forProgram: true } : {} } });
       }}
       // Undone from its toast, whatever else has changed since.
       onRemove={(name, remove, putBack) => {

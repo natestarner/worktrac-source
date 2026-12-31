@@ -3,36 +3,16 @@ import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import PersonCircle from '../shared/PersonCircle';
-import { IconCheck, IconChevronRight } from '../shared/icons';
+import { IconChevronRight } from '../shared/icons';
 import { COVER_HINT, canChooseCover } from '../covers/coverMenu';
 import { hasReminders } from '../../lib/native';
 import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
 import RemindMe from './RemindMe';
+import MenuRow from './MenuRow';
 import RoutinePickList from './RoutinePickList';
 import { daysMeaning, slotName, slotText, trainingDaysHint, trainingDaysText, weekLine } from '../../utils/programWords';
 
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
-
-// `opens`: it goes to another page.
-export function MenuRow({ label, hint, onClick, disabled, title, style, danger = false, checked = null, opens = false }) {
-  return (
-    <button
-      type="button"
-      className={`routine-menu-item pressable${danger ? ' routine-menu-item--danger' : ''}`}
-      onClick={onClick}
-      disabled={disabled}
-      style={style}
-      aria-current={checked ? 'true' : undefined}
-    >
-      <span className={checked ? 'program-menu-checked' : opens ? 'program-menu-opens' : undefined}>
-        {label}
-        {checked && <IconCheck size={18} />}
-        {opens && <IconChevronRight size={18} />}
-      </span>
-      {(disabled && title ? title : hint) && <small>{disabled && title ? title : hint}</small>}
-    </button>
-  );
-}
 
 // One workout still to do, or skipped: do it now, or say it is done, or leave it. `nextName` is what stays next when this one is done early.
 export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSwap, onUndo, onSee, onClose }) {

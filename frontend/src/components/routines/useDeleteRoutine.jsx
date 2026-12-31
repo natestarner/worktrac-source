@@ -7,7 +7,7 @@ import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { planOf } from '../../utils/programPlan';
 import { placeText } from '../../utils/programWords';
-import { MenuRow } from '../programs/ProgramSheets';
+import MenuRow from '../programs/MenuRow';
 import { useOpenProgram } from '../programs/programRoutes';
 import Modal from '../shared/Modal';
 

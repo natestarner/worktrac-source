@@ -27,7 +27,7 @@ export function builderRouteFromPath(pathname) {
   const adding = pathname.endsWith(ADD_SUFFIX);
   const base = adding ? pathname.slice(0, -ADD_SUFFIX.length) : pathname;
   if (base === NEW_ROUTINE_PATH) return { routineId: null, adding };
-  const match = /^\/app\/routines\/(\d+)\/edit$/.exec(base);
+  const match = /^\/app\/routines\/(-?\d+)\/edit$/.exec(base);
   if (!match) return null;
   return { routineId: Number(match[1]), adding };
 }

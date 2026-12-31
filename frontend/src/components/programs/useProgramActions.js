@@ -44,7 +44,7 @@ export function useProgramActions(personId, program) {
     // Another routine wherever this one comes up in the program.
     swapEvery: run(
       async (slot, routine) => {
-        const saved = await updateProgram(personId, program.id, swapRequest(program, slot.workout.routineId, routine.id));
+        const saved = await updateProgram(personId, program.id, swapRequest(program, slot.workout.routineId, routine));
         await holdProgram(queryClient, personId, saved);
         showToast(`${routine.name} is in ${program.name} now`);
         return true;

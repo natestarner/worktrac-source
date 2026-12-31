@@ -14,7 +14,7 @@ import { routinesDone } from '../../utils/routineTrends';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
 import SetPillRow from '../shared/SetPillRow';
-import { MenuRow } from './ProgramSheets';
+import MenuRow from './MenuRow';
 
 // A workout of the program they finished: the sets done in it that day, read as History reads them. One marked as
 // done, or not in the History this device holds yet, has only the rows below. `onUndo` is left out for whoever can't.

@@ -136,7 +136,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const canChange = canWrite && program.editable;
   const choicesFor = (slot) =>
     routineChoices({
-      inProgram: program.workouts.map((w) => w.routineId),
+      uses: program.workouts,
       routineById: new Map(everyRoutine.map((r) => [r.id, r])),
       routines,
       except: slot.workout.routineId,

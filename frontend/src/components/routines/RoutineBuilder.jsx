@@ -74,7 +74,7 @@ import StepAlternatives from './StepAlternatives';
 import { SetTargets, TimedTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 import { refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
-import { addWorkouts, carryReplaced, changeRoutine, isWaitingFor } from '../programs/programDraft';
+import { addWorkouts, carryReplaced, changeRoutine, draftRoutines, isWaitingFor } from '../programs/programDraft';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
 import {
@@ -201,7 +201,8 @@ export default function RoutineBuilder() {
   const queryClient = useQueryClient();
 
   const routineId = route?.routineId ?? null;
-  const routine = routineId == null ? null : routines.find((r) => r.id === routineId) ?? null;
+  // Below 0: a program's further copy of a listed one, before its first save (programDraft.js, `again`).
+  const routine = routineId == null ? null : [...routines, ...(routineId < 0 ? draftRoutines(programDraft, listed) : [])].find((r) => r.id === routineId) ?? null;
   const usable = isUsableDraft(routineDraft);
   // Changing a routine of the person's own for the program being built. It is that program's copy that changes, with
   // the program's save, so nothing here goes to the server, and it is another draft than the routine's own.

@@ -183,8 +183,13 @@ or everywhere?") was turned down: it would still leave two kinds of program.
   can list both routines, when both were done.
 - **The one on the list is still the program's next workout when it is started** (`RoutineDto.listedRoutineId`), because to
   whoever taps it that is the same workout. Siri and the Watch have the program's in its place, never both.
-- **The lists to pick from** show "In this program" first and then "Your routines" (`routineChoices.js`), so any
-  program, one from Explore too, can have one of its routines in another week.
+- **The list to pick from names each routine once** (`routineChoices.js`), so any program, one from Explore too, can have
+  one of its routines in another week. A routine edited in the program has two versions then, and tapping it asks
+  "Which Push Day?", says why there are two and which exercise differs (`RoutinePickList.jsx`). One never edited
+  there never asks. Nate, 2026-12-31: "I want it to be clear to someone that isn't familiar with the app what is going
+  on here. Why is there two routines, why is one different"; and of this answer, "Yes, very nice". Before that the list
+  hid the person's own routine whenever the program had a copy; two lists, "In this program" and "Your routines",
+  showed the same name twice without saying why.
 
 ## The note
 

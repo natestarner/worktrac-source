@@ -11,7 +11,7 @@ export default function AddWorkouts({ weekNumber, choices, room, onFull, onAdd, 
   const [picked, setPicked] = useState([]); // routines, in order
 
   function toggle(routine) {
-    if (picked.some((r) => r.id === routine.id)) setPicked((list) => list.filter((r) => r.id !== routine.id));
+    if (picked.some((r) => r.choice === routine.choice)) setPicked((list) => list.filter((r) => r.choice !== routine.choice));
     else if (picked.length >= room) onFull();
     else setPicked((list) => [...list, routine]);
   }
@@ -27,7 +27,7 @@ export default function AddWorkouts({ weekNumber, choices, room, onFull, onAdd, 
           {picked.length > 0 ? `Add ${picked.length}` : 'Add'}
         </Button>
       </div>
-      <RoutinePickList choices={choices} copies selected={picked.map((r) => r.id)} onSelect={toggle}>
+      <RoutinePickList choices={choices} copies selected={picked.map((r) => r.choice)} onSelect={toggle}>
         <OfflineDisabledWrap message="Creating a routine needs a connection.">
           <Button variant="ghost" className="program-pick-new" onClick={() => onMakeNew(picked)}>
             <IconPlus size={16} />

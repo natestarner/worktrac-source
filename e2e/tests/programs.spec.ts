@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { addExercisesToRoutine, routineBuilder, showMyPrograms, showMyRoutines } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
 import { call, endToTheLog, finishRoutine, householdWithProgram, programOnLog } from './support/programs';
@@ -147,6 +147,55 @@ test("a program keeps its own copy of a routine, whatever happens to the one on 
 });
 
 // Nate, 2026-12-30: "does the browser navigation work as you would expect?"
+// Nate, 2026-12-31: "If you build a standalone routine, why would it ever be hidden?"
+test("a routine changed in a program and the person's own both go in it", async ({ page, request }) => {
+  const { signed, personId, programId } = await householdWithProgram(page, request, 'Nora', {
+    name: 'Zorp Strong',
+    routines: { 'Push Day': ['Barbell Bench Press'], 'Leg Day': ['Barbell Back Squat'] },
+    weeks: [['Push Day'], ['Leg Day']],
+  });
+  await programOnLog(page, 'Zorp Strong').getByRole('button', { name: /done$/ }).click();
+  await page.getByRole('button', { name: 'More: Zorp Strong' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit program' }).click();
+  const program = page.getByRole('region', { name: 'Program builder' });
+  const change = async (row: Locator, exercise: string) => {
+    await row.click();
+    await page.getByRole('button', { name: 'Edit this routine' }).click();
+    await addExercisesToRoutine(page, [exercise]);
+    await routineBuilder(page).getByRole('button', { name: /^(Save|Done)$/ }).click();
+    await expect(program).toBeVisible();
+  };
+  const rows = program.getByRole('button', { name: /^Details: Push Day/ });
+  await change(rows.first(), 'Dumbbell Bicep Curl');
+
+  await program.getByRole('button', { name: 'Open week 2' }).click();
+  await program.getByRole('button', { name: 'Add routines to week 2' }).click();
+  await expect(page.getByRole('region', { name: 'Your routines' }).getByRole('button')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Push Day', exact: true }).click();
+  const which = page.getByRole('dialog', { name: 'Which Push Day?' });
+  await expect(which.getByText('Push Day was edited in this program, which doesn’t change your own. So there are two now.')).toBeVisible();
+  await expect(which.getByRole('button', { name: /^The one in week 1/ })).toContainText('2 exercises, with Dumbbell Bicep Curl');
+  await which.getByRole('button', { name: /^The one on your Routines tab/ }).click();
+  await page.getByRole('button', { name: 'Add 1', exact: true }).click();
+  await change(rows.nth(1), 'Barbell Back Squat');
+  await page.reload();
+  await program.getByRole('button', { name: 'Open week 2' }).click();
+  await expect(program.locator('.routine-step-name')).toHaveText(['Push Day', 'Leg Day', 'Push Day']);
+  await program.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(program).toHaveCount(0);
+
+  // Each week has its own, and the one on the Routines tab is as it was.
+  const routines: { id: number; programId: number | null; exercises: { exerciseName: string }[] }[] = await call(request, signed, 'get', `/api/people/${personId}/routines?programs=true`);
+  const holds = (id?: number) => routines.find((r) => r.id === id)!.exercises.map((e) => e.exerciseName);
+  const { workouts } = (await call(request, signed, 'get', `/api/people/${personId}/programs`)).find((p: { id: number }) => p.id === programId);
+  expect(workouts.map((w: { routineId: number }) => holds(w.routineId))).toEqual([
+    ['Barbell Bench Press', 'Dumbbell Bicep Curl'],
+    ['Barbell Back Squat'],
+    ['Barbell Bench Press', 'Barbell Back Squat'],
+  ]);
+  expect(holds(routines.find((r) => r.programId == null && r.exercises[0].exerciseName === 'Barbell Bench Press')?.id)).toEqual(['Barbell Bench Press']);
+});
+
 test('Back, Forward and a reload keep the week that was opened', async ({ page, request }) => {
   await householdWithProgram(page, request, 'Nora', {
     name: 'Zorp Strong',

@@ -309,19 +309,27 @@ public class ProgramService {
     }
 
     private ProgramRoutines.Taken takeIn(AccountAccess access, Person person, Program program, ProgramRequest request) {
-        Map<Long, Routine> asked = programRoutines.requireUsable(access, person, program.getId(),
-                request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet()));
         Map<Long, RoutineRequest> edits = new HashMap<>();
+        Map<Long, Long> again = new HashMap<>(); // a further copy of a routine, by the name the save gave it
         if (request.routines() != null) {
-            request.routines().forEach(routine -> edits.putIfAbsent(routine.routineId(), routine.changes()));
+            request.routines().forEach(routine -> {
+                edits.putIfAbsent(routine.name(), routine.changes());
+                if (routine.namedAs() != null) {
+                    again.putIfAbsent(routine.namedAs(), routine.routineId());
+                }
+            });
         }
+        Set<Long> named = request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet());
+        Map<Long, Routine> usable = programRoutines.requireUsable(access, person, program.getId(),
+                named.stream().map(id -> again.getOrDefault(id, id)).collect(Collectors.toSet()));
+        Map<Long, Routine> asked = named.stream().collect(Collectors.toMap(id -> id, id -> usable.get(again.getOrDefault(id, id))));
         Map<Long, Routine> copied = new HashMap<>();
         for (ProgramRequest.Workout row : request.workouts()) {
             program.getWorkouts().stream().filter(workout -> workout.getId().equals(row.id())).map(ProgramWorkout::getRoutine)
                     .filter(routine -> routine.isProgramsCopy() && routine.getSourceRoutineId().equals(row.routineId()))
                     .forEach(routine -> copied.put(row.routineId(), routine));
         }
-        return programRoutines.takeIn(access, person, program.getPerson(), program.getId(), program.isFamily(), asked.values(),
+        return programRoutines.takeIn(access, person, program.getPerson(), program.getId(), program.isFamily(), asked,
                 copied, edits, routinesOf(program).stream().map(Routine::getId).collect(Collectors.toSet()));
     }
 
@@ -492,7 +500,8 @@ public class ProgramService {
         requireMayChange(access, program, "Only whoever manages this program can share it with the family.");
         // Its own copies, never what is on somebody's Routines list: that would put them on everybody's.
         Set<Routine> routines = routinesOf(program);
-        nameOwn(program, programRoutines.takeIn(access, person, program.getPerson(), program.getId(), false, routines,
+        nameOwn(program, programRoutines.takeIn(access, person, program.getPerson(), program.getId(), false,
+                routines.stream().collect(Collectors.toMap(Routine::getId, routine -> routine)),
                 Map.of(), Map.of(), routines.stream().map(Routine::getId).collect(Collectors.toSet())));
         programRoutines.shareWithFamily(access, routinesOf(program));
         program.shareWithFamily(programRoutines.primaryPersonOf(program.getPerson()));

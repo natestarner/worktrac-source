@@ -16,7 +16,7 @@ import {
 } from '../routines/routineDraft';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
-import { MenuRow } from './ProgramSheets';
+import MenuRow from './MenuRow';
 
 // One workout's own targets in the program's builder: the routine's exercises with what they aim for that week,
 // and each one's boxes a tap away, the routine builder's own (StepTargets.jsx). A step is this week's own as soon as

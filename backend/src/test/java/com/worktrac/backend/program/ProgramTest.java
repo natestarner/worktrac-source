@@ -196,6 +196,8 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "My Legs");
         JsonNode inside = routineById(natePersonId, own);
         assertThat(inside.get("listedRoutineId").asLong()).isEqualTo(legs);
+        assertThat(inside.get("editedInProgram").asBoolean()).isTrue();
+        assertThat(routineById(natePersonId, gym.get("workouts").get(0).get("routineId").asLong()).get("editedInProgram").asBoolean()).isFalse();
         assertThat(inside.get("programId").asLong()).isEqualTo(home.get("id").asLong());
 
         send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null).andExpect(status().isNoContent());
@@ -226,6 +228,37 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(texts(targets, "stepId")).isEqualTo(texts(inside.get("exercises"), "id"));
         assertThat(routineById(natePersonId, legs).get("exercises")).hasSize(1);
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+    }
+
+    // Nate, 2026-12-31: "why would it ever be hidden?" The changed version and the person's own can both be in a program.
+    @Test
+    @DisplayName("a routine changed in the program and the person's own can both be in it, in one save and in a later one")
+    void bothVersions() throws Exception {
+        long exercise = json(send(HttpMethod.GET, nate, "/api/exercises", null)).get(0).get("id").asLong();
+        long step = routineById(natePersonId, legs).get("exercises").get(0).get("id").asLong();
+        Map<String, Object> changes = Map.of("name", "Short Legs", "exercises", List.of(Map.of("id", step, "exerciseId", exercise)));
+        Map<String, Object> request = new HashMap<>(program("Plan", 1, row(1, legs), row(2, -5), row(3, -5)));
+        request.put("routines", List.of(Map.of("routineId", legs, "changes", changes), Map.of("routineId", legs, "namedAs", -5)));
+
+        JsonNode made = ok(send(HttpMethod.POST, nate, programs(natePersonId), request));
+
+        assertThat(texts(made.get("workouts"), "name")).containsExactly("Short Legs", "Legs", "Legs");
+        List<String> ids = texts(made.get("workouts"), "routineId");
+        assertThat(ids.get(1)).isEqualTo(ids.get(2)).isNotEqualTo(ids.get(0)).isNotEqualTo(legs + "");
+
+        // Later, the changed one's workout becomes the person's own, and keeps its place and what was done in it.
+        long first = made.get("workouts").get(0).get("id").asLong();
+        Map<String, Object> later = new HashMap<>(program("Plan", 1, row(1, -9, first),
+                row(2, Long.parseLong(ids.get(0)), made.get("workouts").get(1).get("id").asLong())));
+        later.put("routines", List.of(Map.of("routineId", legs, "namedAs", -9)));
+        JsonNode saved = ok(send(HttpMethod.PUT, nate, program(natePersonId, made), later));
+
+        assertThat(texts(saved.get("workouts"), "name")).containsExactly("Legs", "Short Legs");
+        assertThat(saved.get("workouts").get(0).get("id").asLong()).isEqualTo(first);
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+
+        Map<String, Object> unknown = program("Plan", 1, row(1, -3));
+        send(HttpMethod.POST, nate, programs(natePersonId), unknown).andExpect(status().isNotFound());
     }
 
     // Nate's test copy, 2026-12-30: "have to keep their place, ticks and history when they get their own copies".

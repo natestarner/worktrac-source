@@ -21,6 +21,9 @@
 // routine from the person's list, which the server copies when the program is saved. One of those can be changed
 // before that, and the change is the program's alone: it waits in `changed`, by the listed routine's id, as
 // routineDraft.js#heldEdit gives it, and goes with the save. A step new in it has an id below 0.
+//
+// A program can also have a second copy of a listed routine, just like it, beside a version changed here. Until the save
+// its rows name it by an id of its own, below 0, and `again` says which listed routine each of those is of.
 
 import { planBeneath } from '../../utils/planTargets';
 import { carriedTarget } from '../../utils/stepAlternatives';
@@ -124,16 +127,35 @@ function contentOf(draft) {
 const usesRoutine = (draft, routineId) => draft.weeks.some((w) => w.rows.some((r) => r.routineId === routineId));
 
 // The changes to routines that are still in the program, as a save sends them.
-const changesOf = (draft) =>
-  Object.values(draft.changed ?? {})
-    .filter(({ routine }) => usesRoutine(draft, routine.id))
-    .map(({ routine, request }) => ({ routineId: routine.id, changes: request }));
+// So are its further copies of one (`again`), changed or not.
+const changesOf = (draft) => [
+  ...Object.values(draft.changed ?? {})
+    .filter(({ routine }) => draft.again?.[routine.id] == null && usesRoutine(draft, routine.id))
+    .map(({ routine, request }) => ({ routineId: routine.id, changes: request })),
+  ...Object.entries(draft.again ?? {})
+    .filter(([id]) => usesRoutine(draft, Number(id)))
+    .map(([id, routineId]) => ({ routineId, namedAs: Number(id), ...(draft.changed?.[id] ? { changes: draft.changed[id].request } : {}) })),
+];
 
 /** Whether this is a listed routine being made the program's own here, whose changes wait for the program's save. */
 export const isWaitingFor = (draft, routineId) => isUsableProgramDraft(draft) && usesRoutine(draft, routineId);
 
-/** Listed routines changed in this draft, as they will be in the program. */
-export const changedRoutines = (draft) => Object.values(draft?.changed ?? {}).map(({ routine }) => routine);
+/** The listed routines changed in this draft, and its further copies of them, as they will be in the program. */
+export function draftRoutines(draft, routines) {
+  const copies = Object.entries(draft?.again ?? {}).flatMap(([id, routineId]) => {
+    const listed = routines.find((r) => r.id === routineId);
+    return listed ? [{ ...listed, id: Number(id), listedRoutineId: routineId }] : [];
+  });
+  return [...copies, ...Object.values(draft?.changed ?? {}).map(({ routine }) => ({ ...routine, editedInProgram: true }))];
+}
+
+/** What was picked, by the id the program is to know it by (routineChoices.js#takes): { draft, id }. */
+function withCopyOf(draft, routine) {
+  if (routine.takes === undefined) return { draft, id: routine.id };
+  if (routine.takes != null) return { draft, id: routine.takes };
+  const id = -draft.nextKey;
+  return { draft: { ...draft, nextKey: draft.nextKey + 1, again: { ...draft.again, [id]: routine.id } }, id };
+}
 
 /** The builder's changes to a listed routine, kept for the program's save. `held`: routineDraft.js#heldEdit. */
 export function changeRoutine(draft, held) {
@@ -234,8 +256,14 @@ const inWeek = (draft, weekKey, change) => withWeeks(draft, draft.weeks.map((w) 
 export function addWorkouts(draft, weekKey, routines) {
   const fits = routines.slice(0, MAX_PROGRAM_WORKOUTS - workoutCount(draft));
   if (fits.length === 0 || !draft.weeks.some((w) => w.key === weekKey)) return draft;
-  const added = fits.map((r, i) => ({ key: draft.nextKey + i, id: null, routineId: r.id, name: r.name }));
-  return { ...inWeek(draft, weekKey, (rows) => [...rows, ...added]), nextKey: draft.nextKey + added.length };
+  let next = draft;
+  const ids = fits.map((r) => {
+    const taken = withCopyOf(next, r);
+    next = taken.draft;
+    return taken.id;
+  });
+  const added = fits.map((r, i) => ({ key: next.nextKey + i, id: null, routineId: ids[i], name: r.name }));
+  return { ...inWeek(next, weekKey, (rows) => [...rows, ...added]), nextKey: next.nextKey + added.length };
 }
 
 /** Longer adds empty weeks at the end; shorter takes the last ones away, with what is in them. */
@@ -390,11 +418,17 @@ export function moveToWeek(draft, key, weekKey) {
 
 // The workout stays, with what people did in it; from here on it is another routine, with that one's own targets.
 export function swapRow(draft, key, routine) {
-  return withWeeks(draft, draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.key === key ? { key, id: r.id, routineId: routine.id, name: routine.name } : r)) })));
+  const { draft: next, id } = withCopyOf(draft, routine);
+  return withWeeks(next, next.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.key === key ? { key, id: r.id, routineId: id, name: routine.name } : r)) })));
 }
 
 // The program with one routine swapped for another everywhere it comes up (the program page's Swap).
-export function swapRequest(program, fromRoutineId, toRoutineId) {
-  const request = programRequest(draftOf(program)); // its length stays as it is, however it was made
-  return { ...request, workouts: request.workouts.map((w) => (w.routineId === fromRoutineId ? { id: w.id, week: w.week, routineId: toRoutineId } : w)) };
+export function swapRequest(program, fromRoutineId, routine) {
+  const { draft, id } = withCopyOf(draftOf(program), routine);
+  const request = programRequest(draft); // its length stays as it is, however it was made
+  return {
+    ...request,
+    workouts: request.workouts.map((w) => (w.routineId === fromRoutineId ? { id: w.id, week: w.week, routineId: id } : w)),
+    ...(id < 0 ? { routines: [{ routineId: routine.id, namedAs: id }] } : {}),
+  };
 }

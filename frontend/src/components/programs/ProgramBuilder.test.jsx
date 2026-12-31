@@ -303,16 +303,31 @@ it('says so when the program is somebody else’s to change', async () => {
 });
 
 // Nate, 2026-12-30: a program always has its own copy of every routine, and any of them can go into another week.
-it('offers what the program has first, then the person’s own, each routine once', async () => {
-  const own = { ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20 };
-  listRoutines.mockResolvedValue([own, routine(2, 'Push'), routine(20, 'Leg Day'), routine(21, 'Pull')]);
+// Nate, 2026-12-31: "If you build a standalone routine, why would it ever be hidden?"
+it('lists every one of the person’s own once, and asks which when the program’s has been edited', async () => {
+  const own = { ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20, exercises: [] };
+  listRoutines.mockResolvedValue([own, routine(2, 'Push'), routine(20, 'Legs'), routine(21, 'Pull')]);
   open('/app/routines/program/3/edit/add');
-  const has = async (group) => within(await screen.findByRole('region', { name: group })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
-  expect((await has('In this program')).map((t) => t.slice(0, 4))).toEqual(['Legs', 'Push']);
-  expect((await has('Your routines')).map((t) => t.slice(0, 4))).toEqual(['Pull']);
-  fireEvent.click(button(/^Legs/));
+  const list = within(await screen.findByRole('region', { name: 'Your routines' }));
+  expect(list.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Push', 'Legs', 'Pull']);
+  expect(button('Legs')).toHaveTextContent('2 versions');
+  fireEvent.click(button('Legs'));
+  const which = within(screen.getByRole('dialog', { name: 'Which Legs?' }));
+  expect(which.getByText('Legs was edited after it was added to this program. So there are two now.')).toBeInTheDocument();
+  expect(which.getByRole('button', { name: /^The one in week 1/ })).toBeInTheDocument();
+  fireEvent.click(which.getByRole('button', { name: /^The one on your Routines tab/ }));
+  expect(button('Legs')).toHaveAttribute('aria-pressed', 'true');
+  expect(button('Legs')).toHaveTextContent('from Routines tab');
+  // Again takes it off, without asking.
+  fireEvent.click(button('Legs'));
+  expect(button('Legs')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(button('Legs'));
+  fireEvent.click(button(/^The one on your Routines tab/));
   fireEvent.click(button('Add 1'));
-  await waitFor(() => expect(held.weeks[1].rows.map((r) => r.routineId)).toEqual([2, 1]));
+  await waitFor(() => expect(held.weeks[1].rows.map((r) => r.name)).toEqual(['Push', 'Legs']));
+  const original = held.weeks[1].rows[1].routineId;
+  expect(original).toBeLessThan(0);
+  expect(held.again).toEqual({ [original]: 20 });
 });
 
 it('asks before saving over what another device changed meanwhile', async () => {

@@ -37,7 +37,8 @@ say "assign a routine".
 - **A program always has its own copy of every routine** (Nate, 2026-12-30): the server takes listed ones in on any save
   (`ProgramRoutines#takeIn`), and nothing done inside a program changes the Routines tab. Never save a workout that keeps a
   listed routine. A routine changed before that save waits in the program's draft (`heldEdit`).
-- Compare a program's routine to a list by `listedRoutineId` too, or the same routine shows twice.
+- Compare a program's routine to a list by `listedRoutineId` too, or the same routine shows twice. The pick list names a
+  routine once and never hides the person's own: edited in the program, it asks which version (Nate, 2026-12-31).
 - **A routine a program's weeks name can't be deleted**, a finished program or somebody else's included (Nate, 2026-12-28), nor
   stop being Family while somebody else's program needs it. The server's refusal names every program; `useDeleteRoutine` says it first.
 - **Reminders belong to the device** (`lib/programReminders.js`), are set only by `ProgramReminders.jsx`, and name what `planOf` says
