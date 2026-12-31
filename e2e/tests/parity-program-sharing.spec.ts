@@ -157,7 +157,7 @@ forEachConnectivityMode<{ programUrl: string }>("a program's changes read the sa
   async assert(page, _state, { mode }) {
     const sheet = page.getByRole('dialog', { name: `Pat updated ${NAME}` });
     await expect(sheet.getByRole('region', { name: 'Added' })).toContainText('Weeks 1 and 2');
-    await expect(sheet.getByText(/You carry on from where you are/)).toBeVisible();
+    await expect(sheet.getByText(/What you’ve done stays done/)).toBeVisible();
     const offline = mode === 'hard-offline' || mode === 'pinned-offline';
     for (const name of ['Keep mine', 'Update my copy']) {
       await expect(sheet.getByRole('button', { name })).toBeEnabled({ enabled: !offline });
