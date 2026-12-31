@@ -14,6 +14,7 @@ import { keepRoutinesView } from '../../lib/routinesView';
 import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import { DONE, nextDay, planOf } from '../../utils/programPlan';
 import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
@@ -27,8 +28,10 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconEllipsis, IconShare } from '../shared/icons';
+import JoinRow from '../routines/JoinRow';
 import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
+import { useJoinableGroups } from '../routines/useJoinableGroups';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import { useSettledIn } from '../routines/addedMotion';
@@ -142,6 +145,12 @@ function Program({ program, programs, backTo, goBack, notices }) {
       routines,
       except: slot.workout.routineId,
     });
+  // Its workouts somebody is doing now on their own phone. As on Log, a program of one's own asks nothing.
+  const joinableGroups = useJoinableGroups({
+    enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
+    personId: activePersonId,
+  });
+  const joinable = everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id) && joinableGroups.has(String(r.id)));
   const close = () => setOpen(null);
 
   function start(slot, routine = routineOf(slot)) {
@@ -242,6 +251,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
       )}
       {program.note && <ProgramNote note={program.note} />}
       <ProgramUpdateLine program={program} personId={activePersonId} />
+      {joinable.length > 0 && (
+        <div className="program-joins">
+          {joinable.map((r) => (
+            <JoinRow key={r.id} group={joinableGroups.get(String(r.id))} personId={activePersonId} routineName={r.name} />
+          ))}
+        </div>
+      )}
 
       {plan.finished && progress}
       <div ref={openWeek.weeks} className="program-weeks">
@@ -257,6 +273,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
               text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
               onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
               onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
+              quietStart={joinableGroups.has(String(routineOf(slot)?.id))}
             />
           ))}
         </ProgramWeeks>

@@ -17,6 +17,7 @@ import JoinRow from '../routines/JoinRow';
 import RoutineCard from '../routines/RoutineCard';
 
 const NO_GROUPS = new Map();
+const NO_ROUTINES = [];
 
 // How many routines the quick-start row offers (Duet loop 4): the first four in the person's own
 // order, in a sideways row, then a last card for the rest (AllRoutinesCard). A row rather than a stack,
@@ -70,6 +71,8 @@ export default function ExercisePicker({
   // Family routines running on someone else's phone that this person could join, by routine id
   // (useJoinableGroups). Each is offered above the list, by name.
   joinableGroups = NO_GROUPS,
+  // The routines inside programs, which are on no list, to join.
+  programRoutines = NO_ROUTINES,
   personId = null,
   // Their program's next workout (programs/ProgramNext.jsx), or null.
   programCard = null,
@@ -106,8 +109,8 @@ export default function ExercisePicker({
 
 
   const rowRoutines = routines.filter((r) => r.id !== programRoutine?.id && r.id !== programRoutine?.listedRoutineId);
-  // Joining somebody has no card of its own above, so it is offered for the program's routine too.
-  const joinable = routines.filter((r) => joinableGroups.has(String(r.id)));
+  // The program's next workout has its own Join, on its card above.
+  const joinable = [...routines, ...programRoutines].filter((r) => joinableGroups.has(String(r.id)) && r.id !== programRoutine?.id);
   const showRoutineQuickStart = !hasActiveRoutine && (rowRoutines.length > 0 || joinable.length > 0);
   const hasList = personExercises.length > 0;
   // Resolved even while the catalog is still loading, so a cached library paints the rows on

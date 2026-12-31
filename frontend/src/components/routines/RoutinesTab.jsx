@@ -399,6 +399,8 @@ export default function RoutinesTab() {
           narrow={narrow}
           newButton={newButton(undefined, { compact: true })}
           playing={inPlayer}
+          joinableGroups={joinableByRoutine}
+          personId={activePersonId}
           onStart={canWritePerson(activePersonId) ? handleStart : null}
           onOpenPlayer={timedPlay.openPlayer}
         />

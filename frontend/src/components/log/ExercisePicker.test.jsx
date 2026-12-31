@@ -355,10 +355,14 @@ describe('ExercisePicker routine quick-start row', () => {
       expect(screen.getByText('Or pick an exercise')).toBeInTheDocument();
     });
 
-    it('still offers to join somebody who is doing it', () => {
-      const joinableGroups = new Map([['1', { groupKey: 'g-1', routineId: 1, starterName: 'Nate' }]]);
-      const view = renderPicker({ routines: routines(1), ...doing, joinableGroups });
-      expect(screen.getByRole('button', { name: 'Join Nate on their phone' })).toBeInTheDocument();
+    // On the program's card itself (ProgramNext.jsx); any other of its routines, and the one on their list, here.
+    it('offers to join somebody who is doing another of its routines, and not that one a second time', () => {
+      const group = { groupKey: 'g-1', starterName: 'Nate' };
+      const programRoutines = [{ id: 1, name: 'Routine 1', exercises: [] }, { id: 40, name: 'Leg Day', exercises: [] }];
+      const joinableGroups = new Map([['1', group], ['40', group]]);
+      const view = renderPicker({ routines: [], ...doing, programRoutines, joinableGroups });
+      expect(screen.getByText('Nate is doing Leg Day now')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Join Nate on their phone' })).toHaveLength(1);
       expect(cards(view)).toEqual([]);
     });
   });

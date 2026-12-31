@@ -20730,6 +20730,10 @@ button.player-lane-open:active,
   overflow: hidden;
 }
 
+.program-joins {
+  margin-top: var(--space-4);
+}
+
 .program-bar > span {
   display: block;
   height: 100%;
