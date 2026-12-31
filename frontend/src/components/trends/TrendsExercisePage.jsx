@@ -6,6 +6,7 @@ import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useExerciseProgress } from '../../hooks/useExerciseProgress';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
@@ -24,6 +25,7 @@ import Card from '../shared/Card';
 import ChartHelp from '../shared/ChartHelp';
 import EmptyState from '../shared/EmptyState';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import WaitingWorkouts from '../shared/WaitingWorkouts';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import PrBadge from '../shared/PrBadge';
 import RefreshIndicator from '../shared/RefreshIndicator';
@@ -101,6 +103,8 @@ function ExercisePage({ personId, exerciseId }) {
   const [picked, setPicked] = useState(() => location.state?.pickedWorkout ?? null);
   const [showingAbout, setShowingAbout] = useState(false);
 
+  const waiting = useWaitingWorkouts(personId, exerciseId);
+
   useOpensAtTop(progress != null);
 
   const back = (
@@ -119,7 +123,9 @@ function ExercisePage({ personId, exerciseId }) {
     return (
       <div>
         {back}
-        {unavailable ? (
+        {waiting.length > 0 ? (
+          <WaitingWorkouts workouts={waiting} title={exercise?.name ?? 'Waiting to sync'} sets />
+        ) : unavailable ? (
           <EmptyState
             icon={IconTrendingUp}
             title="Trends need a connection"

@@ -8,6 +8,7 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { flattenHistory } from '../../lib/historySync';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { useViewerZone } from '../../hooks/useViewerZone';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { formatDay } from '../../utils/dateRange';
 import { formatDayHeading } from '../../utils/datetime';
 import { buildFamily, familyJournal, familyWeek, sinceTheyStarted, timeTogether } from '../../utils/familyPage';
@@ -27,6 +28,7 @@ import PageTitle from '../shared/PageTitle';
 import PersonCircle from '../shared/PersonCircle';
 import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
+import WaitingWorkouts from '../shared/WaitingWorkouts';
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconFlag, IconHouse, IconStar, IconTrophy } from '../shared/icons';
 import { usePlayPeople } from '../timed/playPeople';
 import { trendsExercisePath } from '../trends/trendsRoutes';
@@ -128,6 +130,9 @@ function Family({ people, plan }) {
     );
   }
 
+  const unsynced = people
+    .flatMap((p) => (held[p.id].unsynced ?? []).map((w) => ({ ...w, who: p.name })))
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
   const anyWorkouts = family.people.some((p) => p.workouts.length > 0);
   const period = windowStart ? windowHeading(windowStart) : null;
 
@@ -147,6 +152,8 @@ function Family({ people, plan }) {
           </div>
           <Journal journal={parts.journal} onMore={() => setDays((n) => n + DAYS_AT_A_TIME)} />
         </div>
+      ) : unsynced.length > 0 ? (
+        <WaitingWorkouts workouts={unsynced} />
       ) : (
         <EmptyState icon={IconHouse} title="Nothing here yet" body="When anyone trains, their week shows up here." />
       )}
@@ -157,17 +164,18 @@ function Family({ people, plan }) {
 // One per person, drawing nothing: their History through the hook Trends and the widgets read, so the sets
 // still waiting to sync are in it and it comes from the device with no signal (WidgetSync does the same).
 function PersonFeed({ personId, report }) {
-  const { digests, history, live: unsynced, status, historyWindow } = useStatsFromHistory(personId);
+  const unsynced = useWaitingWorkouts(personId);
+  const { digests, history, live: queued, status, historyWindow } = useStatsFromHistory(personId);
   // The workout in progress while its sets wait to sync, and the routines History already has in it
   // (familyPage.js#runsIn), so one started together reads the same before the sync as after.
   const live = useMemo(() => {
-    if (!unsynced) return null;
-    const id = unsynced.id ?? null;
+    if (!queued) return null;
+    const id = queued.id ?? null;
     return { id, runs: id == null ? null : flattenHistory(history).find((s) => s.id === id)?.runs ?? null };
-  }, [unsynced, history]);
+  }, [queued, history]);
   useEffect(() => {
-    report(personId, { digests, status, historyWindow, live });
-  }, [personId, digests, status, historyWindow, live, report]);
+    report(personId, { digests, status, historyWindow, live, unsynced });
+  }, [personId, digests, status, historyWindow, live, unsynced, report]);
   return null;
 }
 

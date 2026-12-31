@@ -93,6 +93,8 @@ function queuedWorkouts(personId, sets, ends, known) {
 // lists only the workout in progress. So "Last time", the prefill and the records all read the workout
 // before it until the queue drained (2026-12-27). A queued set of the workout in progress never counts here.
 //
+// `waitingIds`: the workouts in it that hold a set still queued (useWaitingWorkouts).
+//
 // `exceptSessionId` is the workout on screen. Its sets are ExerciseDetail's displaySets already, and
 // they must not become the prior a set is judged against.
 //
@@ -167,14 +169,15 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
   const edits = useMutationState({ filters: { mutationKey: EDIT_SET_MUTATION_KEY }, select: selectChange });
   const deletes = useMutationState({ filters: { mutationKey: DELETE_SET_MUTATION_KEY }, select: selectChange });
 
-  const merged = useMemo(() => {
+  const { merged, waitingIds } = useMemo(() => {
     const isFor = (s) => (change) => !change.dead && (change.setId === s.tempId || change.setId === s.set.id);
     const fetchedAt = updatedAt ?? 0;
     const landed = saved.filter((s) => s.set && s.session?.id != null);
     const waiting = queuedWorkouts(personId, queued, ends, [...(history || []), ...landed.map((s) => s.session)]);
     const wanted =
       exerciseId != null ? [resolveExerciseId(exerciseId)] : [...new Set([...landed, ...waiting].map((s) => resolveExerciseId(s.exerciseId)))];
-    return wanted.reduce((held, exercise) => {
+    const ids = new Set();
+    const withThem = wanted.reduce((held, exercise) => {
       const isHere = (s) => resolveExerciseId(s.exerciseId) === exercise;
       const row = exercises?.find((e) => resolveExerciseId(e.id) === exercise);
       const inHistory = setsHeld(history, exercise);
@@ -195,17 +198,19 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
           // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
           const its = edits.filter(isFor(s));
           const edit = its[its.length - 1];
-          if (!edit) return { session: s.session, set: s.set };
+          if (!edit) return s;
           const { weight, reps, durationSeconds, distance, distanceUnit } = edit;
           // No distance on the edit leaves the set's own, as the server does.
           const went = distance != null ? { distance: distance || null, distanceUnit: distance ? distanceUnit : null } : {};
           // Nor does one that says nothing of a warm-up take the mark off.
           const warmup = its.filter((e) => e.warmup != null).pop()?.warmup ?? s.set.warmup;
-          return { session: s.session, set: { ...s.set, weight, reps, durationSeconds, ...went, warmup } };
+          return { ...s, set: { ...s.set, weight, reps, durationSeconds, ...went, warmup } };
         });
+      for (const s of missing) if (waiting.some((w) => w.tempId === s.tempId)) ids.add(s.session.id);
       return historyWithSavedSets(held, exercise, missing, row?.name);
     }, history);
+    return { merged: withThem, waitingIds: ids };
   }, [personId, history, updatedAt, saved, queued, ends, exercises, edits, deletes, exerciseId, exceptSessionId]);
 
-  return { history, historyWithSaved: merged, loading };
+  return { history, historyWithSaved: merged, waitingIds, loading };
 }

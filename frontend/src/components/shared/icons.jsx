@@ -769,3 +769,13 @@ export const IconTrendingUpFilled = (props) => (
     <path d="m22 7-8.5 8.5-5-5L2 17" />
   </Icon>
 );
+
+// Something kept on the phone: an arrow down onto its screen. Drawn here, on Lucide's grid.
+export function IconPhoneArrow(props) {
+  return (
+    <Icon {...props}>
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.6" />
+      <path d="M12 7.5v5M9.8 10.4 12 12.6l2.2-2.2M10.5 18.2h3" />
+    </Icon>
+  );
+}

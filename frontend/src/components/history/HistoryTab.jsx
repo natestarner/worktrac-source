@@ -4,6 +4,7 @@ import { useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from '../../hooks/useHistory';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
@@ -33,6 +34,7 @@ import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
+import WaitingWorkouts from '../shared/WaitingWorkouts';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
@@ -171,6 +173,8 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
   // divergence as PRsTab's and TrendsTab's (.claude/rules/resilience.md), keyed on History's own
   // query, not on connectivity. `held === false` rather than `!held`: only the real hook says.
   const unavailable = held === false && (isPaused || isError);
+  const waiting = useWaitingWorkouts(activePersonId);
+  const onlyWaiting = !loading && history.length === 0 && waiting.length > 0;
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   const distanceStyles = useDistanceStyles();
@@ -465,7 +469,7 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
       )}
 
       <RefreshIndicator show={isFetching && !loading} />
-      <OfflineDataNotice updatedAt={updatedAt} />
+      {onlyWaiting ? <WaitingWorkouts workouts={waiting} /> : <OfflineDataNotice updatedAt={updatedAt} />}
 
       {/* The controls block: search, tags, and the key to the badges below. Its rows sit
           --space-3 apart and the whole block sits --space-6 above the first session, so it reads
@@ -555,7 +559,7 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
       {/* Duet loop 5, N21: the drawings, that one line, one filled button to the Log, and a quiet
           Log a past workout under it (gated like the menu's, and only for someone who may write
           here). */}
-      {!loading && !unavailable && history.length === 0 && hiddenFromView === 0 && (
+      {!loading && !unavailable && history.length === 0 && hiddenFromView === 0 && !onlyWaiting && (
         <EmptyState
           fan={EMPTY_FAN}
           title={`No workouts logged yet for ${activePersonName}.`}

@@ -9,6 +9,7 @@ import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
 import { useViewerZone } from '../../hooks/useViewerZone';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useTrendsOverview } from '../../hooks/useTrendsOverview';
 import { formatDay } from '../../utils/dateRange';
 import { exercisesForMuscle } from '../../utils/muscleSets';
@@ -101,6 +102,7 @@ function TrendsContent() {
 
   const { overview, period, exercises, routines, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
     useTrendsOverview(activePersonId, weeks);
+  const waiting = useWaitingWorkouts(activePersonId);
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
   // The bar read under the chart, by its first day; the latest until one is picked.
@@ -187,7 +189,7 @@ function TrendsContent() {
         </div>
       );
     }
-    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} />;
+    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} waiting={waiting} />;
   }
 
   const words = periodWords(period, windowStart);

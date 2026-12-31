@@ -16,5 +16,14 @@ describe('FirstWeek', () => {
     expect(days.map((d) => d.dataset.when)).toEqual(['past', 'past', 'today', 'ahead', 'ahead', 'ahead', 'ahead']);
     expect(days[2]).toHaveTextContent('Today');
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Log a workout']);
+    expect(screen.queryByText('Not synced yet')).not.toBeInTheDocument();
+  });
+
+  it('fills in the days of workouts still only on this phone, and says so', () => {
+    const waiting = [{ id: 'queued:b', startedAt: '2026-12-31T01:00:00Z', entries: [] }, { id: 'queued:a', startedAt: '2026-12-30T01:00:00Z', entries: [] }];
+    render(<MemoryRouter><FirstWeek name="Dana" zone="America/New_York" waiting={waiting} /></MemoryRouter>);
+    expect(screen.getAllByRole('listitem').map((d) => d.dataset.trained)).toEqual([undefined, 'true', 'true', undefined, undefined, undefined, undefined]);
+    expect(screen.getByText('2 workouts so far.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Not synced yetThese are only on this phone.');
   });
 });

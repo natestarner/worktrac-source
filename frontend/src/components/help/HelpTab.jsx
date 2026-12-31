@@ -2684,8 +2684,9 @@ export default function HelpTab() {
         <p>
           A bar at the top says you&rsquo;re offline and counts what&rsquo;s waiting to sync, such as{' '}
           <T>3 waiting</T>. Sets you log while offline appear in your list immediately
-          and can be edited and deleted like any other; they aren&rsquo;t stuck behind a spinner. When
-          the connection returns, everything sends in the order you did it.
+          and can be edited and deleted like any other; they aren&rsquo;t stuck behind a spinner. Your
+          first workouts say <T>Not synced yet</T> on the other pages until they&rsquo;re sent. When the
+          connection returns, everything sends in the order you did it.
         </p>
         <p>
           Tapping that count opens the full list, so you can check nothing you entered was lost. A

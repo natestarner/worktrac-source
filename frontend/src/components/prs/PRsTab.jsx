@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePrs } from '../../hooks/usePrs';
 import { useExercises } from '../../hooks/useExercises';
 import { distanceStyleOf } from '../../utils/distance';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
@@ -21,10 +22,12 @@ import {
   measureUnavailableTitle,
   prMeasureSpec,
 } from './prMeasures';
+import { possessive } from '../../utils/routineUpdate';
 import { prRecordHelp } from '../trends/chartHelp';
 import { trendsExercisePath } from '../trends/trendsRoutes';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
+import WaitingWorkouts from '../shared/WaitingWorkouts';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import EmptyState from '../shared/EmptyState';
@@ -77,6 +80,8 @@ function PRsTabContent({ initialFilter }) {
   const activePersonName = people.find((p) => p.id === activePersonId)?.name || '';
   const defaultUnit = account?.defaultUnit || 'lb';
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
+  const waiting = useWaitingWorkouts(activePersonId);
+  const onlyWaiting = !loading && prs.length === 0 && waiting.length > 0;
   // Named on this tab specifically, because a board of "bests" that silently covers only part of a
   // training life is the most misleading of the three clamped screens: the number on the row is a
   // real record, just not necessarily the person's real record.
@@ -131,7 +136,14 @@ function PRsTabContent({ initialFilter }) {
   return (
     <div>
       <RefreshIndicator show={isFetching && !loading} />
-      <OfflineDataNotice updatedAt={updatedAt} />
+      {onlyWaiting ? (
+        <WaitingWorkouts
+          workouts={waiting}
+          title={`${people.length > 1 ? possessive(activePersonName) : 'Your'} ${hiddenFromView > 0 ? 'next' : 'first'} PRs are on their way`}
+        />
+      ) : (
+        <OfflineDataNotice updatedAt={updatedAt} />
+      )}
 
       {/* The controls block -- see controlsBlockStyle. */}
       {!loading && prs.length > 0 && (
@@ -206,7 +218,7 @@ function PRsTabContent({ initialFilter }) {
         />
       )}
 
-      {!loading && prs.length === 0 && hiddenFromView === 0 && (
+      {!loading && prs.length === 0 && hiddenFromView === 0 && !onlyWaiting && (
         <WhereToStart name={people.length > 1 ? activePersonName : null} trained={trained} />
       )}
 
