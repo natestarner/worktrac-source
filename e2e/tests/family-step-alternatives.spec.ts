@@ -150,6 +150,11 @@ test('replacing an exercise in a family routine keeps your own reps and nobody e
   await picker.getByRole('textbox', { name: 'Search all exercises' }).fill(KNEE);
   await picker.getByRole('button', { name: new RegExp(`^${KNEE}`) }).first().click();
   await sheet(KNEE).getByRole('button', { name: 'Done', exact: true }).click();
+  // The lists are slow to be fetched again: Edit straight after, for either of them, opens what was just saved.
+  await page.route(/\/api\/people\/\d+\/routines(\?.*)?$/, async (route) => {
+    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 6000));
+    await route.continue();
+  });
   await save();
 
   await chooseFromRoutineMenu(page, NAME, 'Edit');

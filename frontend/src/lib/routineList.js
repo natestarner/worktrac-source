@@ -31,6 +31,32 @@ export function showSavedRoutine(client, personId, saved) {
     const kept = Object.fromEntries(LISTED_ONLY.map((field) => [field, held[field]]));
     return withQueued(client, personId, list.map((routine) => (routine === held ? { ...saved, ...kept } : routine)));
   });
+  showToTheOthers(client, personId, saved);
+}
+
+// A Family routine is on everybody's list, so the lists of the others this device holds get the new steps in the same
+// moment. They kept the old ones until fetched again: Petra replaced an exercise, Milo's Edit straight after opened the
+// routine from before, and saving Milo's reps put the old exercise back for everybody (nightly, December 2026).
+//
+// The answer is the saver's. What is each person's own (RoutineExerciseDto) stays as their list has it, and a step
+// they have never seen has nothing of theirs yet. A replaced exercise is a new step on the server too.
+const PERSONAL = {
+  targetWeight: null, targetReps: null, targetRepsMax: null, targetUnit: null, targetSets: null, targetSetCount: null,
+  ownTarget: false, chosen: null, alternativeTargets: [],
+};
+function showToTheOthers(client, saverId, saved) {
+  if (!saved.family) return;
+  for (const [queryKey, list] of client.getQueriesData({ queryKey: queryKeys.routinesForEveryone() })) {
+    const personId = queryKey[1];
+    const held = String(personId) !== String(saverId) && list?.find((routine) => routine.id === saved.id);
+    if (!held) continue;
+    const exercises = saved.exercises.map((step) => {
+      const theirs = held.exercises.find((s) => s.id === step.id && s.exerciseId === step.exerciseId) ?? PERSONAL;
+      return { ...step, ...Object.fromEntries(Object.keys(PERSONAL).map((field) => [field, theirs[field]])) };
+    });
+    const kept = Object.fromEntries([...LISTED_ONLY, 'editable'].map((field) => [field, held[field]]));
+    client.setQueryData(queryKey, withQueued(client, personId, list.map((r) => (r === held ? { ...saved, ...kept, exercises } : r))));
+  }
 }
 
 function withQueued(client, personId, list) {
