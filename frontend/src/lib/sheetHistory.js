@@ -17,7 +17,9 @@ import { UNSAFE_createBrowserHistory as createBrowserHistory } from 'react-route
 // The step has the page's own `idx` (React Router's number for an entry), so useGoBack reads it right.
 
 const KEPT = 'huddle-page-under-sheet'; // sessionStorage: what a page's entry still has to be told, by idx
-const LANDS_WITHIN_MS = 1000; // a go() the browser never answered
+// A go() the browser never answered: what waited for it goes ahead. Long, because a busy iPhone can be slow, and what
+// goes ahead too early is undone when the answer does come.
+const LANDS_WITHIN_MS = 5000;
 const CLOSES_WITHIN_MS = 100; // a sheet that stayed open after Back: it asks something first, or can't be closed now
 
 const withoutStep = ({ step: _step, ...state }) => state;
@@ -47,10 +49,16 @@ export function createSheetHistory(window = globalThis.window) {
   let leaving = null; // taking the step off: { waiting: calls made meanwhile, scroll, timer }
   let passing = false; // off a step that nothing is open for
   let going = null; // a timer, while a go() somebody asked for is on its way
+  // ⚠️ A step back asked for and not answered yet, however long ago. Never ask again meanwhile: a slow browser
+  // answers both, and the second one leaves the page (Nate, 2026-12-31: thrown out of a new routine). If it never
+  // answers at all, the step stays, and costs one Back that does nothing.
+  let asked = false;
   let checking = false;
   let reportAs = null;
   let stepScroll = 0; // where the page was when the step was made, which the browser puts back on the way to it
 
+  // The browser takes no go() from a page it is still loading: HuddleRouter checks again once it has.
+  const loaded = () => window.document.readyState === 'complete';
   const onStep = () => browser.state?.step != null;
 
   function moved() {
@@ -71,7 +79,8 @@ export function createSheetHistory(window = globalThis.window) {
         stepScroll = window.scrollY;
         browser.pushState({ ...browser.state, step: { over: browser.state?.key ?? null } }, '');
         moved();
-      } else if (!closes && onStep()) {
+      } else if (!closes && onStep() && !asked && loaded()) {
+        asked = true;
         leaving = { waiting: [], scroll: window.scrollY, timer: setTimeout(left, LANDS_WITHIN_MS) };
         browser.go(-1);
       }
@@ -100,6 +109,8 @@ export function createSheetHistory(window = globalThis.window) {
   function onPopState(event) {
     clearTimeout(going);
     going = null;
+    const answer = asked;
+    asked = false;
     const from = last;
     const fromUrl = lastUrl;
     const state = browser.state;
@@ -123,7 +134,7 @@ export function createSheetHistory(window = globalThis.window) {
         left();
         return;
       }
-      open[open.length - 1]?.close.current?.();
+      if (!answer) open[open.length - 1]?.close.current?.(); // the answer to an older ask closes nothing opened since
       setTimeout(check, CLOSES_WITHIN_MS);
       return;
     }
@@ -184,12 +195,15 @@ export function createSheetHistory(window = globalThis.window) {
   });
 
   const go = whenSettled((delta) => {
+    // Cancel tapped again because nothing had moved yet: the same Back, not one more.
+    if (going && delta < 0) return;
     // The sheet it was asked from may close before the browser has moved: the step is on its way out already.
     clearTimeout(going);
     going = setTimeout(() => {
       going = null;
       check();
     }, LANDS_WITHIN_MS);
+    if (delta < 0) asked = true;
     inner.go(onStep() && delta < 0 ? delta - 1 : delta);
   });
 
