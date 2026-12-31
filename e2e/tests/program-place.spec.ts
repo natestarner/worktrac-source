@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test';
+import { call, householdWithProgram } from './support/programs';
+
+const PROGRAM = 'Zorp Plan';
+const DAYS = { 'Day A': ['Barbell Bench Press'], 'Day B': ['Barbell Back Squat'], 'Day C': ['Barbell Row'], 'Day D': ['Plank'] };
+
+// A jump is kept as a week's number, and an edit gives the weeks after a removed one another number: the week they were
+// in was passed over, or nothing was left at all (Duet, 2026-12-31, F05).
+test('removing a week leaves you in the week you were in, with what you have done', async ({ page, request }) => {
+  const { signed, personId, programId } = await householdWithProgram(page, request, 'Nora', {
+    name: PROGRAM, routines: DAYS, weeks: [['Day A'], ['Day B'], ['Day C'], ['Day D']],
+  });
+  const path = `/api/people/${personId}/programs/${programId}/entries`;
+  const [program] = await call(request, signed, 'get', `/api/people/${personId}/programs`);
+  await call(request, signed, 'post', path, { key: crypto.randomUUID(), kind: 'DONE', lap: 1, workoutId: program.workouts[0].id });
+  await page.reload();
+
+  // To the last week, from the program's own page.
+  await page.goto(`/app/routines/program/${programId}`);
+  await page.getByRole('button', { name: `More: ${PROGRAM}` }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Go to another week' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Week 4/ }).click();
+  await expect(page.getByRole('button', { name: 'Start Day D' })).toBeVisible();
+  await expect(page.getByText('1 of 2 done')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const builder = page.getByRole('region', { name: 'Program builder' });
+  await builder.getByRole('button', { name: /^Edit Week 2/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await builder.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(page.getByRole('button', { name: 'Start Day D' })).toBeVisible();
+  await expect(page.getByText('1 of 2 done')).toBeVisible();
+  await expect(page.locator('.program-week-head').first()).toContainText('Week 3');
+});

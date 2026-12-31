@@ -459,6 +459,41 @@ class ProgramTest extends AbstractIntegrationTest {
     // ── What they did ───────────────────────────────────────────────────────────────────────
 
     @Test
+    @DisplayName("moving the weeks moves everybody's jump with them, and one queued before that finds its week")
+    void movesTheirPlace() throws Exception {
+        JsonNode made = ok(send(HttpMethod.POST, nate, programs(natePersonId),
+                program("Plan", 1, row(1, legs), row(2, push), row(3, legs))));
+        List<String> ids = texts(made.get("workouts"), "id");
+        start(nate, natePersonId, made, Map.of("personIds", List.of(natePersonId, samPersonId)));
+        done(nate, natePersonId, made, 0);
+        done(nate, natePersonId, made, 2);
+        for (long person : List.of(natePersonId, samPersonId)) {
+            record(nate, person, made, Map.of("key", key(), "kind", "GO_TO", "lap", 1, "week", 2));
+        }
+        JsonNode now = open(nate, natePersonId, made);
+        List<String> own = texts(now.get("workouts"), "routineId");
+
+        // Week 2 goes to the front.
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made), program("Plan", 1,
+                row(1, Long.parseLong(own.get(1)), Long.parseLong(ids.get(1))),
+                row(2, Long.parseLong(own.get(0)), Long.parseLong(ids.get(0))),
+                row(3, Long.parseLong(own.get(2)), Long.parseLong(ids.get(2))))));
+        JsonNode mine = open(nate, natePersonId, made).get("mine").get("entries");
+        // Legs in week 1 stays done; week 3's, which the jump had forgotten, is taken back in words.
+        assertThat(texts(mine, "kind")).containsExactly("DONE", "DONE", "CARRY_ON", "UNDONE");
+        assertThat(texts(mine, "week").get(2)).isEqualTo("1");
+        assertThat(texts(mine, "workoutId").get(3)).isEqualTo(ids.get(2));
+        assertThat(texts(open(sam, samPersonId, made).get("mine").get("entries"), "week")).containsExactly("1");
+
+        // Queued as "week 1" while that was the first workout's week, which is 2 now.
+        record(nate, natePersonId, made, Map.of("key", key(), "kind", "GO_TO", "lap", 1, "week", 1, "workoutId", Long.parseLong(ids.get(0))));
+        assertThat(texts(open(nate, natePersonId, made).get("mine").get("entries"), "week").getLast()).isEqualTo("2");
+        // Never the app's to send.
+        send(HttpMethod.POST, nate, program(natePersonId, made) + "/entries",
+                Map.of("key", key(), "kind", "CARRY_ON", "lap", 1, "week", 1)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("an entry sent twice is kept once, and they come back in the order they happened")
     void entries() throws Exception {
         JsonNode made = make("Plan");

@@ -37,6 +37,12 @@ five-day program is told "5 of 30 done" and about when they will finish.
 - **GO_TO** is one entry for three things: repeat this week, go to another, start over. It forgets what was done from
   that week on. The workouts stay in History; weeks jumped over are left out of the count, not left to do.
 - **Undo** is an entry too. Nothing is ever deleted, so a queued entry can land late, or twice, and mean the same.
+- **CARRY_ON** is a GO_TO after an edit. A jump holds a week's number, and removing or moving a week gives the others new
+  numbers: people were passed over the week they were in, lost their ticks, or were left with "0 of 0 done" and nothing next
+  (Duet, 2026-12-31, F05). On a save that moves or removes workouts, `ProgramPlace#keep` finds the week again by its workouts,
+  writes what the jump had forgotten as UNDONE, and turns the jump into one that forgets nothing, so the new numbers can't change
+  what it forgot. The last week gone, with nothing after it, leaves them in the last one (`planOf`). A jump still queued names a
+  workout of its week, for the same reason.
 - **Dates never run backwards on a device** (`programEntries.js#happenedAfter`): a clock behind the server's would put
   a workout before the "start over" that came before it.
 - Two weeks away, the Log card offers the week again in one line.

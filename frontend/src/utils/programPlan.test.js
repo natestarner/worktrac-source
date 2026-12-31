@@ -75,6 +75,27 @@ describe('going to a week', () => {
     expect([plan.next.weekNumber, plan.done, plan.left]).toEqual([3, 1, 3]);
   });
 
+  it('forgets nothing where the server moved the jump to the week’s new number', () => {
+    const plan = planOf(program([...threeDone(), entry(ENTRY.CARRY_ON, 1, 2)]));
+    expect([plan.next.weekNumber, plan.done]).toEqual([3, 3]);
+  });
+
+  it('finds the week of one still queued by its workout, once the weeks have moved', () => {
+    expect(nextOf(program([entry(ENTRY.GO_TO, 1, 1, 21)]))).toEqual([2, 'Pull']);
+  });
+
+  // "0 of 0 done · Next: undefined", and no way on (Duet, 2026-12-31, F05).
+  it('is in the last week when the one they were in is gone and nothing comes after it', () => {
+    expect(nextOf(program([entry(ENTRY.GO_TO, 3, 1)]))).toEqual([4, 'Pull']);
+    const all = [1, 2].flatMap((lap) => workouts.map((w) => done(lap, w.week, w.id)));
+    expect(planOf(program([...all, entry(ENTRY.CARRY_ON, 3, 1)]))).toMatchObject({ finished: true, done: 6 });
+  });
+
+  it('is finished with every workout skipped', () => {
+    const skipped = [1, 2].flatMap((lap) => workouts.map((w) => entry(ENTRY.SKIPPED, lap, null, w.id)));
+    expect(planOf(program(skipped))).toMatchObject({ finished: true, next: null });
+  });
+
   it('starting over is going to the first week', () => {
     const plan = planOf(program([...threeDone(), entry(ENTRY.GO_TO, 1, 1)]));
     expect([plan.next.weekNumber, plan.done, plan.left]).toEqual([1, 0, 6]);

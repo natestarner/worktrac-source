@@ -18,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -116,7 +115,7 @@ public class ProgramUpdateService {
         }
 
         String before = ProgramService.contentOf(copy);
-        Set<Long> workoutsBefore = ProgramService.workoutIds(copy);
+        ProgramPlace.Layout layoutBefore = ProgramPlace.Layout.of(copy);
         ProgramChanges changes = changesBetween(copy, source);
         Map<Routine, Routine> changed = changes.changedRoutines();
         ProgramRoutines.Copier copier = programRoutines.copier(access, copy.getSourceName());
@@ -133,7 +132,7 @@ public class ProgramUpdateService {
             copy.markContentChanged();
         }
         copy.markUpdatedFromSource(version, stillTheirs(copy, source));
-        programService.saveChanged(access, copy, workoutsBefore);
+        programService.saveChanged(access, copy, layoutBefore);
         // The plan's alone: whatever they aim for themselves in a week stays theirs, over it.
         Map<Long, Map<Long, PlanTarget>> plans = programTargets.plansOf(List.of(copy.getId()));
         programTargets.writePlan(copy.getId(), ProgramPlans.taken(copy, source, programTargets.plansOf(List.of(source.getId()))));

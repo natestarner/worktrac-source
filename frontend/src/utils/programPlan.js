@@ -11,7 +11,9 @@
 
 import { toLocalDateStr } from './datetime';
 
-export const ENTRY = { DONE: 'DONE', SKIPPED: 'SKIPPED', UNDONE: 'UNDONE', GO_TO: 'GO_TO' };
+// CARRY_ON is only ever the server's: a jump whose week has another number since the program was edited, with whatever
+// it had made them forget written down as UNDONE (ProgramPlace.java#keep).
+export const ENTRY = { DONE: 'DONE', SKIPPED: 'SKIPPED', UNDONE: 'UNDONE', GO_TO: 'GO_TO', CARRY_ON: 'CARRY_ON' };
 export const DONE = 'done';
 export const SKIPPED = 'skipped';
 
@@ -80,14 +82,20 @@ export function planOf(program) {
   for (const e of program.mine?.entries ?? []) {
     lastAt = e.happenedAt;
     if (e.kind === ENTRY.GO_TO) {
-      from = placeOf(e.lap, e.week, perLap);
+      // One still queued names a workout of its week, which can have another number by now.
+      from = placeOf(e.lap, weekOf.get(e.workoutId) ?? e.week, perLap);
       states = new Map([...states].filter(([, held]) => placeHeld(held) < from));
+    } else if (e.kind === ENTRY.CARRY_ON) {
+      from = placeOf(e.lap, e.week, perLap);
     } else if (e.kind === ENTRY.UNDONE) {
       states.delete(slotKey(e.lap, e.workoutId));
     } else {
       states.set(slotKey(e.lap, e.workoutId), e);
     }
   }
+
+  // The week they were in can be gone with nothing after it: then they are in the last one.
+  const start = Math.min(from, placeOf(program.timesAround, perLap, perLap));
 
   const weeks = [];
   for (let lap = 1; lap <= program.timesAround; lap += 1) {
@@ -111,7 +119,7 @@ export function planOf(program) {
         done: slots.filter((s) => s.state === DONE).length,
         skipped: slots.filter((s) => s.state === SKIPPED).length,
         // Weeks jumped over are left out, not left to do.
-        left: number < from ? 0 : open.length,
+        left: number < start ? 0 : open.length,
       });
     }
   }
@@ -122,7 +130,7 @@ export function planOf(program) {
   const left = weeks.reduce((sum, w) => sum + w.left, 0);
   const current = weeks.find((w) => w.left > 0) ?? null;
   const next = current?.slots.find((s) => !s.state) ?? null;
-  return { weeks, next, current, done, left, total: done + left, finished: left === 0 && done > 0, lastAt };
+  return { weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt };
 }
 
 // The program this person is doing. Two at once can only come from two devices starting one each: the latest.

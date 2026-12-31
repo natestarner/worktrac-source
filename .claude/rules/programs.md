@@ -19,7 +19,8 @@ say "assign a routine".
 - **`utils/programPlan.js` is the ONE place that decides what is next**, what is done and when it ends. The server
   keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.
   A screen that works any of it out itself is the bug.
-- **An entry names its workout, never its week.** Read the week off the program (`planOf`).
+- **An entry names its workout, never its week.** Read the week off the program (`planOf`). Only a jump holds a week's number, so
+  every change to a program's weeks goes through `ProgramService#saveChanged`, which moves it (`ProgramPlace#keep`, CARRY_ON).
 - **Everything somebody does is one durable entry** (`lib/programEntries.js`), never patched into the list: screens
   read the queue over it (`usePrograms`). Starting, stopping and training days are online-only.
 - **A finished workout's entry carries its RUN's key**, so the end watcher and the timed review can both say it and it

@@ -243,7 +243,8 @@ public class ProgramService {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
-        Set<Long> workoutsBefore = workoutIds(program);
+        ProgramPlace.Layout layoutBefore = ProgramPlace.Layout.of(program);
+        Set<Long> workoutsBefore = layoutBefore.weekOf().keySet();
         ProgramRoutines.Taken taken = takeIn(access, person, program, request);
         // The same routine by another id is no change.
         nameOwn(program, taken);
@@ -253,48 +254,71 @@ public class ProgramService {
         if (contentChanged) {
             program.markContentChanged();
         }
-        saveChanged(access, program, workoutsBefore);
+        saveChanged(access, program, layoutBefore);
         if (writeTargets(person, program, request, taken, rows, workoutsBefore) && !contentChanged) {
             program.markPlanChanged();
         }
         return single(access, person, program);
     }
 
-    /** After any change to what a program holds. {@code workoutsBefore}: {@link #workoutIds} from before it. */
-    void saveChanged(AccountAccess access, Program program, Set<Long> workoutsBefore) {
+    /** After any change to what a program holds. */
+    void saveChanged(AccountAccess access, Program program, ProgramPlace.Layout before) {
         // Not a save: that would put copies of the workouts added here in the program, and leave these with no ids.
         programRepository.flush();
         if (program.isFamily()) {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
         programRoutines.deleteUnused(program.getId(), routinesOf(program));
-        passOver(program, workoutsBefore);
+        keepPlaces(program, before);
     }
 
-    static Set<Long> workoutIds(Program program) {
-        return program.getWorkouts().stream().map(ProgramWorkout::getId).collect(Collectors.toSet());
+    // Everybody doing it stays where they are in it, with what they have done.
+    private void keepPlaces(Program program, ProgramPlace.Layout before) {
+        ProgramPlace.Layout now = ProgramPlace.Layout.of(program);
+        boolean moved = before.movedIn(now);
+        boolean added = !before.weekOf().keySet().containsAll(now.weekOf().keySet());
+        if (!moved && !added) {
+            return;
+        }
+        List<Long> people = programPersonRepository.findByProgramIdInOrderByIdAsc(List.of(program.getId())).stream()
+                .map(ProgramPerson::getId).toList();
+        if (people.isEmpty()) {
+            return;
+        }
+        // First: which of the new workouts are behind them is asked of the week they are in now.
+        if (moved) {
+            entriesOf(people).forEach((personRow, did) -> moveJump(before, now, personRow, did));
+        }
+        if (added) {
+            entriesOf(people).forEach((personRow, did) -> passOver(program.getWorkouts(), before, personRow, did));
+        }
+    }
+
+    private Map<Long, List<ProgramEntry>> entriesOf(List<Long> people) {
+        return entryRepository.findFor(people).stream().collect(Collectors.groupingBy(ProgramEntry::getProgramPersonId));
+    }
+
+    // What the jumps forgot is taken back in words, at the moment of the last one, so that they need forget nothing.
+    private void moveJump(ProgramPlace.Layout before, ProgramPlace.Layout now, Long personRow, List<ProgramEntry> did) {
+        ProgramPlace.Kept kept = ProgramPlace.keep(before, now, did);
+        if (kept == null) {
+            return;
+        }
+        for (ProgramPlace.Slot slot : kept.forgotten()) {
+            entryRepository.addOnce(personRow, UUID.randomUUID().toString(), ProgramEntry.UNDONE, slot.lap(), null,
+                    slot.workoutId(), null, kept.jump().getHappenedAt(), clock.instant());
+        }
+        did.stream().filter(ProgramEntry::isJump).forEach(jump -> jump.carryOnFrom(kept.lap(), kept.week()));
     }
 
     // A workout put in behind where somebody has got to was never theirs to do, so for them it is skipped:
     // without this it would be the first one not done, and send them back weeks. They can still do it.
-    private void passOver(Program program, Set<Long> before) {
-        List<ProgramWorkout> workouts = program.getWorkouts();
-        if (workouts.stream().allMatch(workout -> before.contains(workout.getId()))) {
-            return;
-        }
-        List<ProgramPerson> people = programPersonRepository.findByProgramIdInOrderByIdAsc(List.of(program.getId()));
-        if (people.isEmpty()) {
-            return;
-        }
-        Map<Long, List<ProgramEntry>> entries = entryRepository.findFor(people.stream().map(ProgramPerson::getId).toList())
-                .stream().collect(Collectors.groupingBy(ProgramEntry::getProgramPersonId));
+    private void passOver(List<ProgramWorkout> workouts, ProgramPlace.Layout before, Long personRow, List<ProgramEntry> did) {
         Instant now = clock.instant();
-        entries.forEach((personRow, did) -> {
-            for (ProgramPlace.Behind behind : ProgramPlace.behind(workouts, did, before)) {
-                entryRepository.addOnce(personRow, UUID.randomUUID().toString(), ProgramEntry.SKIPPED, behind.lap(), null,
-                        behind.workout().getId(), shortened(behind.workout().getRoutine().getName()), now, now);
-            }
-        });
+        for (ProgramPlace.Behind behind : ProgramPlace.behind(workouts, did, before.weekOf().keySet())) {
+            entryRepository.addOnce(personRow, UUID.randomUUID().toString(), ProgramEntry.SKIPPED, behind.lap(), null,
+                    behind.workout().getId(), shortened(behind.workout().getRoutine().getName()), now, now);
+        }
     }
 
     /** With its own routines and what everyone did in it. Their workouts, sets and records stay. */
@@ -538,9 +562,16 @@ public class ProgramService {
             Instant at = request.happenedAt() == null || request.happenedAt().isAfter(now) ? now : request.happenedAt();
             entryRepository.addOnce(row.getId(), key, request.kind(),
                     Math.max(1, request.lap() == null ? 1 : request.lap()),
-                    goTo ? Math.max(1, request.week()) : null, goTo ? null : request.workoutId(),
+                    goTo ? weekMeant(programId, request) : null, goTo ? null : request.workoutId(),
                     goTo ? null : shortened(request.routineName()), at, now);
         });
+    }
+
+    // A jump names a workout of its week too, so one queued before the weeks were moved still finds the week it meant.
+    private int weekMeant(Long programId, ProgramEntryRequest request) {
+        return programRepository.findById(programId).stream().flatMap(program -> program.getWorkouts().stream())
+                .filter(workout -> workout.getId().equals(request.workoutId())).map(ProgramWorkout::getWeek).findFirst()
+                .orElse(Math.max(1, request.week()));
     }
 
     private static String shortened(String name) {
