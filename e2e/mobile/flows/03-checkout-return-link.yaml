@@ -61,8 +61,9 @@ name: Checkout return link lands on Billing and lets go
     timeout: 30000
 
 
-# The bounce: leave, wait, and still be where we went.
-- tapOn: 'History'
+# The bounce: leave, wait, and still be where we went. Billing is a full page without the tabs (Nate, 2026-12-30), so
+# the way out is Back, to the page the link was opened on.
+- tapOn: '.*Back'
 - extendedWaitUntil:
     visible: 'No workouts logged yet for .*'
     timeout: 30000
