@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOW, ZONE, digestsOf, every, hold, lift } from '../../test/trendsHistory';
+
+// The words leave the year off only within this year, so today is pinned.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => vi.useRealTimers());
 import { exercisesInPeriod } from '../../utils/exerciseProgress';
 import { trendsPeriod } from '../../utils/trendsPeriod';
 import { lastText, routineComparison, timesText, upCount, withWords } from './routineWords';

@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOW, ZONE, digestsOf, every, hold, lift } from '../../test/trendsHistory';
+
+// The words leave the year off only within this year, so today is pinned.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => vi.useRealTimers());
 import { ALL_WEEKS, trendsPeriod } from '../../utils/trendsPeriod';
 import { comparisonWords, periodWords, rangeOptions, streakWords } from './periodWords';
 import { weeklyMetricSpec } from './weeklyMetrics';
 
-const freeFloor = new Date(Date.now() - 90 * 864e5).toISOString();
+const freeFloor = new Date(NOW - 90 * 864e5).toISOString();
 const period = (log, weeks = 4) => trendsPeriod(digestsOf(log), { weeks, zone: ZONE, now: NOW });
 const said = (log, metric = 'workouts', weeks) => {
   const { direction, amount, rest } = comparisonWords(period(log, weeks), weeklyMetricSpec(metric), 'lb');
