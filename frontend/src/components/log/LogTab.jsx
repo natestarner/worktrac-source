@@ -602,7 +602,7 @@ export default function LogTab() {
 
   // The routine prompt's Start: the one start every routine goes through, which asks "Who's doing
   // this?" first for a family routine (phase 2b, routines/useRoutineStart.jsx).
-  const { startRoutine: handleStartRoutine, startsVersion, whoSheet } = useRoutineStart();
+  const { startRoutine: handleStartRoutine, startsVersion, whoSheet } = useRoutineStart({ joinable: joinableGroups });
 
   // A routine step's exercise. Stepping replaces the exercise screen rather than adding to it, so
   // Back leaves the routine instead of walking back through its steps (the pills are how you move

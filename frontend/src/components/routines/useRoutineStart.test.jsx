@@ -41,10 +41,11 @@ const OWNER = {
 let appState;
 let start;
 let startNew;
+let joinable;
 const where = { pathname: null };
 
 function Harness() {
-  const starts = useRoutineStart({ goToLogWhenEmpty: true });
+  const starts = useRoutineStart({ goToLogWhenEmpty: true, joinable });
   const { whoSheet } = starts;
   start = starts.startRoutine;
   startNew = starts.startNew;
@@ -74,6 +75,7 @@ beforeEach(() => {
     setLastLogPath: vi.fn(),
     setRestTimer: vi.fn(),
   };
+  joinable = null;
   timedPlay = { run: null, isPlaying: false, inReview: false, start: vi.fn(), openPlayer: vi.fn(), includes: () => false };
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue(OWNER);
@@ -91,6 +93,25 @@ describe('useRoutineStart', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(appState.startRoutine).toHaveBeenCalledWith(5, { routineName: 'Push Day', freshWorkout: true });
     expect(where.pathname).toBe('/app/log/exercise/12');
+  });
+
+  // Two starts of one workout save it twice (Duet, 2027-01-01, R10).
+  it('asks about joining somebody who is doing it now, before anything starts', () => {
+    joinable = new Map([['4', { groupKey: 'g-1', starterName: 'Max', routineId: 4 }]]);
+    mount();
+
+    act(() => start(FAMILY));
+
+    const [, join, options] = openConfirm.mock.calls[0];
+    expect(options).toMatchObject({ title: 'Max is doing this now', confirmLabel: 'Join' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => options.other.run());
+    expect(screen.getByRole('dialog', { name: "Who's doing this?" })).toBeTruthy();
+    act(() => join());
+    expect(where.pathname).toBe('/app/follow/g-1');
+
+    act(() => start(PLAIN));
+    expect(openConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('asks who is doing a family routine, with just the starter ticked the first time', () => {

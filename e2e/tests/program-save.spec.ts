@@ -84,7 +84,7 @@ test('with two things to ask, Save asks both and then saves', async ({ page, req
 
   await save(page).click();
   await page.getByRole('dialog', { name: /^Save without your changes to/ }).getByRole('button', { name: 'Save program' }).click();
-  await page.getByRole('dialog', { name: 'Save with the weeks moved?' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save anyway?' }).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(builder(page)).toHaveCount(0);
   const [now] = await call(request, signed, 'get', programs(personId));
   expect(now.workouts.map((w: { week: number; name: string }) => [w.week, w.name])).toEqual([[1, 'Day B'], [1, 'Day C'], [2, 'Day A']]);

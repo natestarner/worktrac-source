@@ -62,6 +62,7 @@ import {
   removeWorkout,
   rowOf,
   savingTakes,
+  takenOut,
   setWeekCount,
   setWorkoutTargets,
   stepRow,
@@ -141,10 +142,12 @@ export default function ProgramBuilder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // And while nothing is changed in it, it follows what somebody else saves (Duet, 2027-01-01, R06).
   useEffect(() => {
-    if (!openingRef.current || !draft || programId == null || !program) return;
+    if (leavingRef.current || !draft || programId == null || !program) return;
+    const follows = openingRef.current || changedSinceOpened(draft, program);
     openingRef.current = false;
-    if (program.editable && !isProgramDraftDirty(draft)) setProgramDraft(draftFromProgram(program));
+    if (follows && program.editable && !isProgramDraftDirty(draft)) setProgramDraft(draftFromProgram(program));
   }, [draft, programId, program, setProgramDraft]);
 
   const [errors, setErrors] = useState({}); // { name, workouts }: the sentences
@@ -159,6 +162,20 @@ export default function ProgramBuilder() {
       if (programId != null && !(anyway && told)) {
         const ids = [activePersonId, ...(people ?? []).map((p) => p.id).filter((id) => id !== activePersonId && program?.people?.includes(id))];
         const theirs = (await Promise.all(ids.map((id) => listPrograms(id)))).map((list) => list.find((p) => p.id === programId));
+        // The server refuses a routine the program no longer has, and "Save mine" could never save (Duet, 2027-01-01, R04).
+        const gone = theirs[0] ? takenOut(draft, theirs[0], request.workouts) : [];
+        if (gone.length > 0 && gone.length < request.workouts.length) {
+          refreshProgramLists(queryClient);
+          const rows = draft.weeks.flatMap((w) => w.rows);
+          const names = [...new Set(gone.map((w) => rows.find((r) => r.routineId === w.routineId).name))];
+          const without = { ...request, workouts: request.workouts.filter((w) => !gone.includes(w)) };
+          openConfirm(`${names.length === 1 ? 'It was' : 'They were'} taken out of this program since you opened it. Saving yours replaces any other changes.`, () => save(without, { anyway: true, told: false }), {
+            title: `Save without ${namesText(names)}?`,
+            confirmLabel: 'Save',
+            destructive: false,
+          });
+          return;
+        }
         if (!anyway && theirs[0] && changedSinceOpened(draft, theirs[0])) {
           refreshProgramLists(queryClient); // Cancel goes back to the page, which shows theirs (Duet, 2027-01-01, R05)
           openConfirm('This program changed since you opened it. Saving yours replaces those changes.', () => save(request, { anyway: true, told: false }), {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY, planOf } from './programPlan';
-import { alsoInText, dayAhead, dayDone, daysMeaning, finishText, isWeekDone, monthDay, slotStateText, trainingDaysText, weekText } from './programWords';
+import { alsoInText, dayAhead, dayDone, daysMeaning, doneText, finishText, isWeekDone, monthDay, slotStateText, trainingDaysText, weekText } from './programWords';
 
 const NOW = new Date(2026, 11, 27, 9); // a Sunday
 const day = (month, date, hour = 12) => new Date(2026, month - 1, date, hour);
@@ -30,6 +30,11 @@ it('says which program has a copy of a listed routine, and when Start is that pr
 });
 
 describe('days', () => {
+  it('doesn’t count to nothing when everything was skipped', () => {
+    expect(doneText({ done: 0, total: 0, finished: true })).toBe('All skipped');
+    expect(doneText({ done: 0, total: 3, finished: false })).toBe('0 of 3 done');
+  });
+
   it('names a day by how near it is', () => {
     expect([day(12, 27), day(12, 28), day(12, 30)].map((d) => dayAhead(d, NOW))).toEqual(['Today', 'Tomorrow', 'Wednesday']);
     expect(dayAhead(new Date(2027, 0, 5, 12), NOW)).toBe('January 5');

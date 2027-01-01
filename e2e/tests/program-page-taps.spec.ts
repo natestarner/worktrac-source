@@ -32,7 +32,7 @@ test('a program opened from Programs goes back there, and its rows open wherever
   await expect(rows).toHaveCount(2);
   await expect(rows.locator('.program-mark')).toHaveCount(0);
 
-  await pressAtTheEnd(page, rows.nth(1));
+  await pressAtTheEnd(page, rows.nth(1), -8); // the card's own edge, outside the row (Duet, 2027-01-01, R18)
   await expect(page.getByRole('heading', { level: 1, name: 'Leg Day' })).toBeVisible();
   await page.getByRole('button', { name: '← Program', exact: true }).click();
   await page.getByRole('button', { name: '← Programs' }).click();

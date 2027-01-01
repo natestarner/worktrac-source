@@ -1120,7 +1120,7 @@ export default function HelpTab() {
             follow on their own phone&rdquo; under them) is invited when you start: a notification on their phone if they use Huddle from the App Store (and have allowed
             notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
             Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list,
-            or at the top of the <T>Log</T> page, while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
+            or at the top of the <T>Log</T> page, while it&rsquo;s running; <T>Start</T> offers it too. Whoever started it controls it: the other phones show &ldquo;Dad controls
             this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own last page. Until you
             save, <T>Back to the routine</T> on that page (or the invitation again) rejoins it; the steps you
             missed count as skipped. Each person logs and saves their own sets on their own phone.

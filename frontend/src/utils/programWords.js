@@ -15,6 +15,7 @@ export function count(n, one, many = `${one}s`) {
 
 // "5 of 30 done".
 export function doneText(plan) {
+  if (plan.finished && plan.total === 0) return 'All skipped'; // not "0 of 0 done"
   return `${plan.done} of ${plan.total} done`;
 }
 

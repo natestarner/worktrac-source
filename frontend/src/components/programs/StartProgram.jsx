@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { usePrograms } from '../../hooks/usePrograms';
+import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { planOf } from '../../utils/programPlan';
 import { startedText } from '../../utils/programWords';
 import Button from '../shared/Button';
@@ -16,8 +18,13 @@ export default function StartProgram({ program, personId, named = false, onStart
   const [asking, setAsking] = useState(false);
   const partway = program.mine && !planOf(program).finished;
   const ask = () => setAsking(true);
+  const { active } = usePrograms(personId);
+  const somebodyElse = useSomebodyElse(personId);
+  // As the sheet that Start opens says it.
+  const stops = partway && active && active.id !== program.id && !planOf(active).finished ? active.name : null;
   return (
     <>
+      {stops && <p className="program-stops">This stops {stops}. It keeps {somebodyElse ? 'their' : 'your'} place.</p>}
       {partway ? (
         <OfflineDisabledWrap explain message="Starting a program needs a connection.">
           <Button variant="primary" style={{ flex: 1 }} onClick={async () => (await actions.start({ trainingDays: program.mine.trainingDays }, `You’re back in ${program.name}`)) && onStarted?.()}>

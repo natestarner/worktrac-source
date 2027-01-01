@@ -3,6 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { useReducer } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { queryKeys } from '../../api/queryKeys';
 import { createProgram, listPrograms, updateProgram } from '../../api/programs';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
@@ -361,16 +362,31 @@ it('asks before saving over what another device changed meanwhile', async () => 
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));
 });
 
-it('asks before saving over what another device changed meanwhile', async () => {
+// "Save mine" could never save: the routine was gone (Duet, 2027-01-01, R04).
+it('names a routine somebody else took out meanwhile, and saves without it', async () => {
   updateProgram.mockResolvedValue(PROGRAM);
   open('/app/routines/program/3/edit');
   fireEvent.change(await screen.findByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
-  listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Theirs' }]);
+  const [{ routineId, name }] = PROGRAM.workouts;
+  const left = PROGRAM.workouts.filter((w) => w.routineId !== routineId);
+  listPrograms.mockResolvedValue([{ ...PROGRAM, workouts: left }]);
   fireEvent.click(button('Save'));
-  await waitFor(() => expect(mockOpenConfirm).toHaveBeenCalledWith('This program changed since you opened it. Saving yours replaces those changes.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
+  await waitFor(() => expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringContaining('taken out of this program'), expect.any(Function), expect.objectContaining({ title: `Save without ${name}?` })));
   expect(updateProgram).not.toHaveBeenCalled();
   await act(async () => mockOpenConfirm.mock.calls[0][1]());
-  expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));
+  expect(updateProgram.mock.calls[0][2].workouts.map((w) => w.routineId)).toEqual(left.map((w) => w.routineId));
+});
+
+// It asked about a change nobody here had made (Duet, 2027-01-01, R06).
+it('follows what somebody else saves until something is changed in it', async () => {
+  const { queryClient: client } = open('/app/routines/program/3/edit');
+  const field = await screen.findByRole('textbox', { name: 'Program name' });
+  const saved = (name) => act(async () => client.setQueryData(queryKeys.programs(7), [{ ...PROGRAM, name }]));
+  await saved('Theirs');
+  await waitFor(() => expect(field).toHaveValue('Theirs'));
+  fireEvent.change(field, { target: { value: 'Mine' } });
+  await saved('Theirs again');
+  expect(field).toHaveValue('Mine');
 });
 
 // One that failed once saved over the next change without a word (Duet, 2027-01-01, R02).

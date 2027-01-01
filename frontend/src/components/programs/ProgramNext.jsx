@@ -40,7 +40,7 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
         <Card className="program-over">
           <div>
             <div className="program-over-title">Program finished</div>
-            <div className="program-row-sub">{count(plan.done, 'workout')} done</div>
+            <div className="program-row-sub">{plan.total === 0 ? 'Every workout skipped' : `${count(plan.done, 'workout')} done`}</div>
           </div>
           <div className="program-over-actions">
             <Button size="sm" onClick={() => startOver()}>Do it again</Button>

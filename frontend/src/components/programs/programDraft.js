@@ -127,6 +127,14 @@ export function changedSinceOpened(draft, program) {
   return withoutTargets(now, draft.editedHere) !== withoutTargets(draft.base, draft.editedHere);
 }
 
+/** The workouts of this save whose routine went with the last place somebody else took it out of, since this was opened. */
+export function takenOut(draft, program, workouts) {
+  const [, , , weeks] = JSON.parse(draft.base);
+  const had = new Set(weeks.flatMap(([, , rows]) => rows.map(([, routineId]) => routineId)));
+  const has = new Set(program.workouts.map((w) => w.routineId));
+  return workouts.filter((w) => had.has(w.routineId) && !has.has(w.routineId));
+}
+
 // `contentOf`'s text with no targets for these routines.
 function withoutTargets(content, routineIds) {
   const [name, note, timesAround, weeks, ...rest] = JSON.parse(content);

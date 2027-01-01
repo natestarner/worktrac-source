@@ -616,6 +616,7 @@ export function TimedPlayProvider({ children }) {
       const started = snapshot.startedAt != null ? snapshot.startedAt - offset : now;
       const startedAt = new Date(started).toISOString();
       const timeZone = deviceTimeZone();
+      const program = picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId);
       const live = queryClient.getQueryData(queryKeys.liveSession(personId));
       const freshWorkout = picked ? !!picked.freshWorkout : !(live && !isSessionEnded(personId, live.id));
       startRoutine(snapshot.routineId, {
@@ -626,7 +627,7 @@ export function TimedPlayProvider({ children }) {
         startedAt,
         groupKey: key,
       });
-      openWorkoutFor({ personId, runKey, groupKey: key, startedAt, timeZone }, snapshot);
+      openWorkoutFor({ personId, runKey, groupKey: key, startedAt, timeZone, program }, snapshot); // History names it (Duet, 2027-01-01, R14)
       update(() =>
         followerRunFrom({
           snapshot,
@@ -637,7 +638,7 @@ export function TimedPlayProvider({ children }) {
           freshWorkout,
           timeZone,
           starterName: view.starterName,
-          program: picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId),
+          program,
           now,
         }),
       );

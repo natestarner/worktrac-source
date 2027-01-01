@@ -126,3 +126,5 @@ Full story: `docs/architecture/log-screen.md`, "Saying the next exercise".
   saves and discards nothing for them.
 - "Can follow on their own phone." needs `hasOwnLogin`, only on a routine that plays.
 - A routine already in this phone's player is Open on the Routines tab, never Join or Start.
+- **Start asks about joining first** while somebody is doing that workout on their own phone (`useRoutineStart`'s
+  `joinable`; Nate, 2027-01-01): two starts of one workout save it twice. Every page that offers Start hands it its list.

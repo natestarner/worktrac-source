@@ -27,6 +27,7 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
 - **Signed-out screens use `.auth-page`, `<AuthScene />` and `.auth-card`.** The scene is decoration: the form
   never depends on it. Its picture must stay the website's (`design-system.md`, "The signed-out screens").
 - **"← Back" is `BackLink` (or `PageTopbar`) with `useGoBack()`**, never a bare `navigate(-1)`.
+  After a switch to somebody else it goes to the page's own home: one step back is the other person's page.
 - App settings pages are `/app/settings/<id>`; the ids are addresses, so don't rename them.
 - **Interactive things carry `className="pressable"`** and reach 44px (40px in dense rows). Press
   feedback and the focus ring are global. A name stretched over its card by `::after` joins the `transform: none` rule

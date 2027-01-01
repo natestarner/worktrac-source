@@ -43,6 +43,7 @@ import { ROUTINES_PATH } from './routineRoutes';
 import { useSettledIn } from './addedMotion';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineMenu } from './useRoutineMenu';
+import { useJoinableGroups } from './useJoinableGroups';
 import { useRoutineStart } from './useRoutineStart';
 
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, a line with every tag and
@@ -81,11 +82,15 @@ export default function RoutinePage() {
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder } = useOpenBuilder(routines);
-  const { startRoutine, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
   const queryClient = useQueryClient();
   const { programs, active } = usePrograms(activePersonId);
   const plain = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const joinable = useJoinableGroups({
+    enabled: plain?.family === true && canWritePerson(activePersonId) && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
+    personId: activePersonId,
+  });
+  const { startRoutine, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable });
   // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
   const opened = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
   const program = programs.find((p) => p.id === (opened?.programId ?? plain?.programId));

@@ -285,7 +285,7 @@ export default function AppShell() {
         setLastTab(location.pathname);
       } else {
         const path = pathOnSwitch(play, activePersonId, lastTab, lastLogPath);
-        navigate(path);
+        navigate(path, { state: { switchedTo: true } }); // useGoBack.js
         // Somebody with nothing open starts at the top of their Log page, where "Working out now" is: it kept the
         // last person's scroll, and on a small phone the card was above the screen. An exercise keeps the scroll,
         // so Log set stays under the thumb when two people take turns.

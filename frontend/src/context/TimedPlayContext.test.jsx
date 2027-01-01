@@ -649,6 +649,18 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: 0, state: 'following' });
   });
 
+  // The program counted it, and History didn't say which (Duet, 2027-01-01, R14).
+  it('tells the server the program it is their next workout in', () => {
+    const program = { programId: 3, workoutId: 31, lap: 1, name: 'Strong', weekNumber: 2 };
+    const view = starterView({ people: [{ personId: 8, runKey: 'sam-run', from: 0, to: null, freshWorkout: true, program }] });
+    mount();
+    act(() => {
+      play.follow({ view, personId: 8, offset: 0 });
+    });
+    expect(play.run.people[0].program).toEqual(program);
+    expect(dispatchDurableWrite.mock.calls[0][2].routineRun).toMatchObject({ programWorkoutId: 31, programWeek: 2 });
+  });
+
   it('keeps the workout the server put the run in, for the review to ask about', async () => {
     dispatchDurableWrite.mockResolvedValueOnce({ id: 77, startedAt: new Date().toISOString(), endedAt: null });
     mount();

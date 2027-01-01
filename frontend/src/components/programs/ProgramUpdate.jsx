@@ -4,6 +4,7 @@ import { dismissProgramUpdate, getProgramUpdate, takeProgramUpdate } from '../..
 import { queryKeys } from '../../api/queryKeys';
 import { refreshExerciseLists } from '../../hooks/useExercises';
 import { refreshProgramLists } from '../../hooks/usePrograms';
+import { ENTRY } from '../../utils/programPlan';
 import { programUpdateGroups } from '../../utils/programUpdate';
 import { useDoingIt } from '../routines/useDoingIt';
 import { UpdateLine, UpdateSheet } from '../routines/UpdateSheet';
@@ -36,7 +37,10 @@ export function ProgramUpdateSheet({ program, personId, onClose }) {
       groupsOf={programUpdateGroups}
       warning={() => null}
       kept={
-        program.mine
+        // Somebody who went to a week is kept at its number, and the weeks can move (Duet, 2027-01-01, R12).
+        program.mine?.entries.some((e) => e.kind === ENTRY.GO_TO)
+          ? 'What you’ve done stays done, and so do your weights and reps. If the weeks move, what’s next may change: pick the right week with “Go to another week”.'
+          : program.mine
           ? 'What you’ve done stays done, and a workout added to an earlier week comes next. Your weights and reps stay too.'
           : 'Workouts you put in yourself stay, and so do your weights and reps.'
       }

@@ -91,8 +91,6 @@ export default function RoutinesTab() {
   const navigate = useNavigate();
   const location = useLocation();
   const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
-  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
-  const { startRoutine: handleStart, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
@@ -147,10 +145,12 @@ export default function RoutinesTab() {
   } = usePrograms(activePersonId);
   const { openProgramBuilder, discardUnsavedProgram, unsavedProgram, unsavedProgramName } = useOpenProgramBuilder(programs);
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const joinableByRoutine = useJoinableGroups({ enabled: familyAccess, personId: activePersonId });
+  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
+  const { startRoutine: handleStart, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableByRoutine });
   const familyWord = capitalize(accountVocab(account?.vocab).group);
 
   // Family routines running right now on someone else's phone, joinable on this one (useJoinableGroups).
-  const joinableByRoutine = useJoinableGroups({ enabled: familyAccess, personId: activePersonId });
   // The routine in this phone's player, playing or waiting for its review (one run per device), for
   // the person on screen when they are in it.
   const timedPlay = useTimedPlay();

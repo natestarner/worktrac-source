@@ -8,7 +8,6 @@ import {
   carryReplaced,
   changeRoutine,
   changedSinceOpened,
-  changedRoutines,
   copyIntoRest,
   copyWeekInto,
   copyWorkoutInto,

@@ -6,6 +6,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { followPath } from '../timed/playRoutes';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -53,7 +54,9 @@ import { buildPlaySteps, routinesDoing } from '../timed/playSteps';
 // Returns `startRoutine(routine)`, `startNew(routine, save)` and `whoSheet`, the sheet to render while it asks (null otherwise).
 // `goToLogWhenEmpty`: a routine with no steps opens the Log page (the Routines tab), or stays put
 // (the Log page itself).
-export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
+// `joinable`: what somebody is doing now on their own phone (useJoinableGroups), by routine id. Start asks about joining
+// them first: two starts of one workout save it twice (Duet, 2027-01-01, R10).
+export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = {}) {
   const navigate = useNavigate();
   const { openExercise } = useExerciseScreen();
   const {
@@ -235,6 +238,20 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   }
 
   function begin(routine, from) {
+    const group = joinable?.get(String(routine.id));
+    if (!group) {
+      startAsking(routine, from);
+      return;
+    }
+    openConfirm('Join to do it together, or start one of your own.', () => navigate(followPath(group.groupKey, activePersonId)), {
+      title: `${group.starterName ?? 'Someone'} is doing this now`,
+      confirmLabel: 'Join',
+      destructive: false,
+      other: { label: 'Start mine', run: () => startAsking(routine, from) },
+    });
+  }
+
+  function startAsking(routine, from) {
     if (asksWho(routine)) {
       setAsking({ routine, from });
       return;

@@ -107,6 +107,19 @@ it('offers to join somebody already doing the next workout, with Start quiet bes
   expect(screen.getByRole('button', { name: 'Start Legs' })).toHaveClass('routine-card-start--quiet');
 });
 
+// Carry on starts at once, and didn't say so (Duet, 2027-01-01, R19).
+it('says which program carrying on with this one stops', async () => {
+  const mine = { startedAt: '2026-12-20T10:00:00Z', trainingDays: null, entries: [] };
+  const stopped = program({ mine: { ...mine, endedAt: '2026-12-22T10:00:00Z' } });
+  const { unmount } = open([program({ id: 4, name: 'Short Plan', mine: { ...mine, endedAt: null } }), stopped]);
+  expect(await screen.findByRole('button', { name: 'Carry on' })).toBeInTheDocument();
+  expect(screen.getByText('This stops Short Plan. It keeps your place.')).toBeInTheDocument();
+  unmount();
+  open([stopped]);
+  expect(await screen.findByRole('button', { name: 'Carry on' })).toBeInTheDocument();
+  expect(screen.queryByText(/^This stops/)).toBeNull();
+});
+
 it('offers somebody who may only look nothing to change', async () => {
   mockCanWrite = false;
   open([program()]);

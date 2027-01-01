@@ -122,12 +122,17 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const { openProgramBuilder } = useOpenProgramBuilder(programs);
   const { exercises } = useExercises();
   const exerciseById = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
-  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
   const { login, reminders } = useProgramReminders();
   const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'share' | a slot | { swap: slot }
 
   const canWrite = canWritePerson(activePersonId);
+  // Its workouts somebody is doing now on their own phone. As on Log, a program of one's own asks nothing.
+  const joinableGroups = useJoinableGroups({
+    enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
+    personId: activePersonId,
+  });
+  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableGroups });
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
   const movedDays = useMovedWorkouts(activePersonId, program);
@@ -153,11 +158,6 @@ function Program({ program, programs, backTo, goBack, notices }) {
       routines,
       except: slot.workout.routineId,
     });
-  // Its workouts somebody is doing now on their own phone. As on Log, a program of one's own asks nothing.
-  const joinableGroups = useJoinableGroups({
-    enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
-    personId: activePersonId,
-  });
   const joinable = everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id) && joinableGroups.has(String(r.id)));
   const close = () => setOpen(null);
   // Somebody it can still be started for.

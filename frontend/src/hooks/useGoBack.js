@@ -12,11 +12,14 @@ import { useNavigate } from 'react-router-dom';
 // React Router's <BrowserRouter> numbers its own history entries in `history.state.idx`, starting
 // at 0 for the entry the document loaded on. Anything else (no state at all) is treated as "nothing
 // to go back to", which is the direction that can't strand anyone.
+//
+// After a switch to somebody else the entry before this one is the last person's page, so it counts as nothing to go
+// back to either (AppShell.jsx's `switchedTo`; Duet, 2027-01-01, R20: "← Program" opened the other person's program).
 export function useGoBack(fallback = '/app/log') {
   const navigate = useNavigate();
   return useCallback(() => {
-    const idx = window.history.state?.idx;
-    if (typeof idx === 'number' && idx > 0) navigate(-1);
+    const { idx, usr } = window.history.state ?? {};
+    if (typeof idx === 'number' && idx > 0 && !usr?.switchedTo) navigate(-1);
     else navigate(fallback, { replace: true });
   }, [navigate, fallback]);
 }
