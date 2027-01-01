@@ -27,6 +27,7 @@ import Skeleton from '../shared/Skeleton';
 import IconButton from '../shared/IconButton';
 import { IconClipboardList, IconEllipsis, IconLock, IconPlay, IconShare } from '../shared/icons';
 import { useQueryClient } from '@tanstack/react-query';
+import { runSlot } from '../../lib/programEntries';
 import { keepStepChoice } from '../../lib/stepChoice';
 import CoverPicture from '../covers/CoverPicture';
 import RoutineDrawings from './RoutineDrawings';
@@ -64,7 +65,8 @@ import { useRoutineStart } from './useRoutineStart';
 // (routinePageNav.js).
 //
 // Opened from a week of a program (`location.state.slot`, lib/programEntries.js#runSlot), it is the routine as it
-// is that week: its own targets, and Start is that workout.
+// is that week: its own targets, and Start is that workout. A program's own routine opened any other way is its next
+// workout, where it is that.
 const BACK_TO = { log: '← Log', progress: '← Progress' };
 
 export default function RoutinePage() {
@@ -84,8 +86,13 @@ export default function RoutinePage() {
   const { programs } = usePrograms(activePersonId);
   const plain = routines.find((r) => String(r.id) === String(idParam)) ?? null;
   // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
-  const slot = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
-  const program = slot && programs.find((p) => p.id === slot.programId);
+  const opened = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
+  const program = programs.find((p) => p.id === (opened?.programId ?? plain?.programId));
+  // Opened from elsewhere (Log's card, Trends, its address, a switch to somebody else and back), a program's own
+  // routine is still that program's: its next workout when this is it, which is what Start would count
+  // (programEntries.js#nextWorkoutAs). Duet, 2027-01-01, R09 and R11.
+  const next = !opened && program ? planOf(program).next : null;
+  const slot = opened || (next && next.workout.routineId === plain.id ? runSlot(program.id, next) : null);
   const routine = routineForSlot(plain, slot, programs);
   const week = routine !== plain && planOf(program).weeks.find((w) => w.lap === slot.lap && w.week === slot.week);
   const doing = program?.mine != null && program.mine.endedAt == null;
@@ -215,7 +222,7 @@ export default function RoutinePage() {
             // On its own it would count for nothing in the program, and somebody new thought they had begun (Duet,
             // 2026-12-31, F10): so the program is started first, and then this workout.
             startsWith={program && !doing ? <StartProgram program={program} personId={activePersonId} named /> : null}
-            onStart={() => startRoutine(plain, doing ? { slot, people: program.people } : null)}
+            onStart={() => startRoutine(plain, doing && slot ? { slot, people: program.people } : null)}
             onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
             onEdit={() => openBuilder(routine.id)}
           />
