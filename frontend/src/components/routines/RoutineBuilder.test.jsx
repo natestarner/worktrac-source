@@ -344,7 +344,7 @@ describe('RoutineBuilder: saving', () => {
     renderAt('/app/routines/9/edit');
     fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day v2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(openConfirm).toHaveBeenCalledWith('This routine changed since you opened it.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
+    await waitFor(() => expect(openConfirm).toHaveBeenCalledWith('This routine changed since you opened it. Saving yours replaces those changes.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
     expect(updateRoutine).not.toHaveBeenCalled();
     await act(async () => openConfirm.mock.calls[0][1]());
     expect(updateRoutine.mock.calls[0][2].name).toBe('Push day v2');

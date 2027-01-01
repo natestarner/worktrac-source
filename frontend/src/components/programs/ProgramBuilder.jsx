@@ -10,7 +10,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
-import { holdProgram, usePrograms } from '../../hooks/usePrograms';
+import { holdProgram, refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
@@ -131,7 +131,8 @@ export default function ProgramBuilder() {
       if (programId != null && !anyway) {
         const now = (await listPrograms(activePersonId)).find((p) => p.id === programId);
         if (now && changedSinceOpened(draft, now)) {
-          openConfirm('This program changed since you opened it.', () => save(request, { anyway: true }), {
+          refreshProgramLists(queryClient); // Cancel goes back to the page, which shows theirs (Duet, 2027-01-01, R05)
+          openConfirm('This program changed since you opened it. Saving yours replaces those changes.', () => save(request, { anyway: true }), {
             title: 'Save yours anyway?',
             confirmLabel: 'Save mine',
             destructive: false,

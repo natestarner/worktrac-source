@@ -321,7 +321,7 @@ it('asks before saving over what another device changed meanwhile', async () => 
   fireEvent.change(await screen.findByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
   listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Theirs' }]);
   fireEvent.click(button('Save'));
-  await waitFor(() => expect(mockOpenConfirm).toHaveBeenCalledWith('This program changed since you opened it.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
+  await waitFor(() => expect(mockOpenConfirm).toHaveBeenCalledWith('This program changed since you opened it. Saving yours replaces those changes.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
   expect(updateProgram).not.toHaveBeenCalled();
   await act(async () => mockOpenConfirm.mock.calls[0][1]());
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));

@@ -305,7 +305,8 @@ export default function RoutineBuilder() {
       if (!isNew && !anyway) {
         const now = (await fetchRoutines(queryClient, activePersonId)).find((r) => r.id === draft.routineId);
         if (now && changedSinceOpened(draft, now)) {
-          openConfirm('This routine changed since you opened it.', () => save(request, { anyway: true }), {
+          refetchRoutines(); // its page shows theirs after Cancel
+          openConfirm('This routine changed since you opened it. Saving yours replaces those changes.', () => save(request, { anyway: true }), {
             title: 'Save yours anyway?',
             confirmLabel: 'Save mine',
             destructive: false,
