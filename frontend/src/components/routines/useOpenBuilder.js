@@ -22,7 +22,11 @@ export function useOpenBuilder(routines) {
   // `options` are navigate's, for the program builder, which is come back to; `onGo` runs only once it opens. One
   // changed for that program (`fromProgram.forProgram`) is another draft than the same routine's own.
   function openBuilder(routineId, options, onGo) {
-    const doing = routineId != null && doingIt([routineId], 'change it');
+    const forProgram = options?.state?.fromProgram?.forProgram === true;
+    // Not for their own targets on a routine somebody else manages, which the server takes at any time, nor for one
+    // changed in a program's draft, where the program's own Save asks.
+    const theirOwnCopy = forProgram || routines?.find((r) => r.id === routineId)?.editable === false;
+    const doing = routineId != null && !theirOwnCopy && doingIt([routineId], 'change it');
     if (doing) {
       showToast(doing);
       return;
@@ -31,7 +35,6 @@ export function useOpenBuilder(routines) {
       onGo?.();
       navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId), options);
     };
-    const forProgram = options?.state?.fromProgram?.forProgram === true;
     if (routineId != null && unsaved?.routineId === routineId && (unsaved.forProgram === true) === forProgram) go();
     else
       overUnsaved(() => {

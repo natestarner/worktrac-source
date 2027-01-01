@@ -303,18 +303,23 @@ export function selectRestTimersByPerson(byPerson) {
   );
 }
 
-// Who is partway through which routine, keyed by personId: { routineId, routineName }. The second
+// Who is partway through which routine, keyed by personId: { routineId, routineName, startedAt, logged }. The second
 // narrow projection across people, for the same reason as the rest timers: "Who's doing this?" has
 // to say that starting a family routine for somebody ends the routine THEY are in (phase 2b), which
-// is a fact about a person who is not the one holding the device. Only those two fields; nothing
-// else about another person's slice is read.
+// is a fact about a person who is not the one holding the device. With `startedAt` and whether anything is
+// logged in it, for whether it is still going (lib/runUnderWay.js); nothing else about another person's slice is read.
 export function selectActiveRoutinesByPerson(byPerson) {
   return Object.fromEntries(
     Object.entries(byPerson)
       .filter(([, slice]) => slice.activeRoutineId != null)
       .map(([personId, slice]) => [
         personId,
-        { routineId: slice.activeRoutineId, routineName: slice.routineRun?.routineName ?? null },
+        {
+          routineId: slice.activeRoutineId,
+          routineName: slice.routineRun?.routineName ?? null,
+          startedAt: slice.routineRun?.startedAt ?? null,
+          logged: slice.routineLoggedSteps?.length > 0,
+        },
       ]),
   );
 }

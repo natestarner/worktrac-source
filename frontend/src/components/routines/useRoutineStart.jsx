@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hasDone, nextWorkoutAs, programsVersionOf } from '../../lib/programEntries';
 import { queryClient } from '../../lib/queryClient';
+import { isRunUnderWay } from '../../lib/runUnderWay';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -51,7 +52,8 @@ import { buildPlaySteps, routinesDoing } from '../timed/playSteps';
 // the same warnings and the same question first, so nothing is added for a start that can't happen, then `save`, the
 // one part that needs a connection, then the same start.
 //
-// Returns `startRoutine(routine)`, `startNew(routine, save)` and `whoSheet`, the sheet to render while it asks (null otherwise).
+// Returns `startRoutine(routine)`, `startNew(routine, save)`, `runUnderWay` and `whoSheet`, the sheet to render while it
+// asks (null otherwise).
 // `goToLogWhenEmpty`: a routine with no steps opens the Log page (the Routines tab), or stays put
 // (the Log page itself).
 // `joinable`: what somebody is doing now on their own phone (useJoinableGroups), by routine id. Start asks about joining
@@ -141,10 +143,11 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
 
   // `from`: the program workout tapped, { slot (lib/programEntries.js#runSlot), people }, the people doing that
   // program. None for a routine started on its own, which still counts where it is what's next (programFor).
-  function startRoutine(tapped, given = null) {
+  // `resume`: a tap that says Open, or Siri, goes back to the one under way also where "Who's doing this?" would ask.
+  function startRoutine(tapped, given = null, { resume = false } = {}) {
     const own = given ? null : programsVersionOf(queryClient, activePersonId, tapped.id);
     const { routine, from } = own && startsVersion(tapped, own.routine) ? { ...own, routine: routineAsDone(own.routine) } : { routine: tapped, from: given };
-    onceClear(routine, () => begin(routine, from), { asks: asksWho(routine), from });
+    onceClear(routine, () => begin(routine, from), { asks: asksWho(routine), from, resume });
   }
 
   // Not where the routine is the family's and the program is one person's: the others have no copy to start.
@@ -152,10 +155,14 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
     return !asksWho(listed) || copy.family === true;
   }
 
-  // Where they are in it, or null when it isn't under way: nothing logged in it yet is nothing to lose.
+  // The run they are partway through, or null.
+  const runUnderWay = activeRoutineId != null
+    && isRunUnderWay({ personId: activePersonId, startedAt: routineRun?.startedAt, logged: routineLoggedSteps?.length > 0 })
+    ? routineRun : null;
+
   function underWay(routine, from) {
-    if (activeRoutineId == null || !(routineLoggedSteps?.length > 0)) return null;
-    const at = routineRun?.program;
+    if (!runUnderWay) return null;
+    const at = runUnderWay.program;
     const same = String(activeRoutineId) === String(routine.id)
       && (!from || !at || (at.workoutId === from.slot.workoutId && at.lap === from.slot.lap));
     return { same, name: activeRoutinesByPerson?.[activePersonId]?.routineName };
@@ -183,7 +190,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
     if (!plays(routine) && !personIds.some((id) => String(id) === String(activePersonId))) navigate(firstPathOf(routine, personIds[0]));
   }
 
-  function onceClear(routine, go, { asks, from = null }) {
+  function onceClear(routine, go, { asks, from = null, resume = false }) {
     if (timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id) && timedPlay.includes(activePersonId)) {
       timedPlay.openPlayer();
       return;
@@ -206,12 +213,12 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
       });
       return;
     }
-    const now = asks ? null : underWay(routine, from);
-    if (now?.same) {
+    const now = underWay(routine, from);
+    if (now?.same && (!asks || resume)) {
       const { exercises } = routineAsDone(routine, routineSwaps);
       const step = exercises?.[routineIndex] ?? exercises?.[0];
       if (step) openExercise(step.exerciseId);
-    } else if (now) {
+    } else if (now && !asks) {
       openConfirm(`${routine.name} will take its place. The sets you logged are kept.`, () => onceTimed(routine, go), {
         title: now.name ? `End ${now.name}?` : 'End the routine you’re doing?',
         confirmLabel: `Start ${routine.name}`,
@@ -320,5 +327,5 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
     />
   ) : null;
 
-  return { startRoutine, startNew, startsVersion, whoSheet };
+  return { startRoutine, startNew, startsVersion, runUnderWay, whoSheet };
 }

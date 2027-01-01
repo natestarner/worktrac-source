@@ -2,6 +2,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { isRunUnderWay } from '../../lib/runUnderWay';
 import { isOwnPerson } from '../../hooks/useSomebodyElse';
 
 // A routine isn't changed, updated or deleted while somebody is doing it, nor is a program with it in (Nate,
@@ -17,7 +18,7 @@ export function useDoingIt() {
 
   return (routineIds, todo) => {
     const ids = new Set(routineIds.map(String));
-    const doing = Object.entries(activeRoutinesByPerson ?? {}).map(([personId, r]) => ({ personId, ...r }));
+    const doing = Object.entries(activeRoutinesByPerson ?? {}).map(([personId, r]) => ({ personId, ...r })).filter(isRunUnderWay);
     if (playing) doing.push({ personId: playing.people?.[0]?.personId, routineId: playing.routineId, routineName: playing.routineName });
     const it = doing.find((r) => r.routineId != null && ids.has(String(r.routineId)));
     if (!it) return null;

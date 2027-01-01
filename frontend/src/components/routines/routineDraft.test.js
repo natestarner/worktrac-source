@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendExercises,
+  changedSinceOpened,
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
@@ -461,6 +462,26 @@ describe('a different target each round', () => {
     const draft = setRowSplit(draftFromRoutine(routineWith(null, set(null, null))), 1, true);
     const typed = setRowRoundTarget(draft, 1, 1, { targetWeight: 40 }, 'kg');
     expect(routineRequest(typed, 'lb').exercises[0].targetSets.map((t) => t.targetUnit)).toEqual([null, 'kg', null]);
+  });
+});
+
+// A question about somebody else's change, never about the person's own save or an older app's draft (2.7's review, N1, N2).
+describe('whether the routine changed since it was opened', () => {
+  const saved = { id: 7, name: 'Push', tags: ['Push'], exercises: [{ id: 31, exerciseId: 1, targetReps: 8 }] };
+  const mine = setDraftName(draftFromRoutine(saved), 'Push Day ');
+
+  it('asks for another change, not for this one already there', () => {
+    expect(changedSinceOpened(mine, saved)).toBe(false);
+    expect(changedSinceOpened(mine, { ...saved, name: 'Theirs' })).toBe(true);
+    expect(changedSinceOpened(mine, { ...saved, name: 'Push Day' })).toBe(false);
+    expect(changedSinceOpened(mine, { ...saved, name: 'Push Day', exercises: [] })).toBe(true);
+  });
+
+  it('leaves tags out for a draft an app kept that never read them', () => {
+    const { tags: _t, ...base } = mine.base;
+    const { tags: _d, ...older } = { ...mine, base };
+    expect(changedSinceOpened(older, saved)).toBe(false);
+    expect(changedSinceOpened(older, { ...saved, name: 'Theirs' })).toBe(true);
   });
 });
 

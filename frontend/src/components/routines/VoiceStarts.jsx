@@ -114,7 +114,8 @@ function VoiceStart({ routineId }) {
       navigate(routinePagePath(routine.id));
       return;
     }
-    startRoutine(routine);
+    // Already doing it: back to where they are, since nobody at a bar can take a restart back by voice.
+    startRoutine(routine, null, { resume: true });
   }
 
   const ready = routine != null || missing;

@@ -103,3 +103,14 @@ it('leaves no step to a program that is gone', async () => {
   await leftProgram();
   expect(window.history.state.idx).toBe(1); // in the program's place, right after the list
 });
+
+// A person switch marks its own entry, where Back has nothing to go back to. Copied onto the week's, Back left the
+// program (2.7's review, 2027-01-01).
+it('keeps a person switch’s mark off the week’s own entry', async () => {
+  window.history.replaceState({ usr: { switchedTo: true, from: 'programs' }, key: 'a', idx: 1 }, '', '/program');
+  render(tree('7:3'));
+  press('Week 4');
+  await shows('4');
+  expect(window.history.state.usr).toMatchObject({ from: 'programs', openWeek: { number: 4 } });
+  expect(window.history.state.usr).not.toHaveProperty('switchedTo');
+});

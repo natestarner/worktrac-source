@@ -171,12 +171,21 @@ describe('a start Siri asks for', () => {
   });
 
   it('goes back to a routine already under way instead of starting it over', () => {
-    appState = { ...appState, activeRoutineId: 5, routineIndex: 1, routineLoggedSteps: [0] };
+    appState = { ...appState, activeRoutineId: 5, routineIndex: 1, routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() } };
     hold(7, [PUSH]);
     render(tree());
     act(() => ask('5'));
     expect(where.pathname).toBe('/app/log/exercise/13');
     expect(appState.startRoutine).not.toHaveBeenCalled();
+  });
+
+  it("goes back to a family routine under way too, where a tap would ask who's doing it", () => {
+    appState = { ...appState, activeRoutineId: 4, routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() } };
+    hold(7, [FAMILY]);
+    render(tree());
+    act(() => ask('4'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(where.pathname).toBe('/app/log/exercise/11');
   });
 
   it('opens the player when it is playing that routine', () => {
@@ -193,6 +202,7 @@ describe('a start Siri asks for', () => {
       ...appState,
       activeRoutineId: 6,
       routineLoggedSteps: [0],
+      routineRun: { startedAt: new Date().toISOString() },
       activeRoutinesByPerson: { 7: { routineId: 6, routineName: 'Upper Pull' } },
     };
     hold(7, [PUSH, PULL]);

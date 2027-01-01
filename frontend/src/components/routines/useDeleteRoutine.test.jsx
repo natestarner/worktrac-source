@@ -110,7 +110,7 @@ it('deletes one that is in no program', async () => {
 it('says who is doing it, in place of the question', async () => {
   useAppState.mockReturnValue({
     activePersonId: 7, routineDraft: null, clearRoutineDraft: vi.fn(),
-    activeRoutinesByPerson: { 8: { routineId: 1, routineName: 'Push Day' } },
+    activeRoutinesByPerson: { 8: { routineId: 1, routineName: 'Push Day', startedAt: new Date().toISOString(), logged: true } },
   });
   useAuth.mockReturnValue({ account: { id: 1, earlyAccess: ['programs'] }, people: [{ id: 8, name: 'Ana', isPrimary: false }] });
   await tapDelete([]);

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -520,7 +520,7 @@ describe('useRoutineStart', () => {
   });
 
   it('goes back to the workout under way, and asks before another takes its place', () => {
-    const going = (program) => ({ ...appState, activeRoutineId: 5, routineIndex: 0, routineLoggedSteps: [0], routineRun: { program }, activeRoutinesByPerson: { 7: { routineId: 5, routineName: 'Push Day' } } });
+    const going = (program, hoursAgo = 1) => ({ ...appState, activeRoutineId: 5, routineIndex: 0, routineLoggedSteps: [0], routineRun: { program, startedAt: new Date(Date.now() - hoursAgo * 3600e3).toISOString() }, activeRoutinesByPerson: { 7: { routineId: 5, routineName: 'Push Day' } } });
     const slot = (workoutId) => ({ programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId });
     appState = going(slot(21));
     mount();
@@ -531,6 +531,26 @@ describe('useRoutineStart', () => {
     act(() => start(PLAIN, { slot: slot(25), people: [] }));
     expect(openConfirm).toHaveBeenCalledWith('Push Day will take its place. The sets you logged are kept.', expect.any(Function), expect.objectContaining({ title: 'End Push Day?' }));
     expect(appState.startRoutine).not.toHaveBeenCalled();
+    // Monday's, never ended, on a Thursday: a new one, as if nothing was under way (2.7's review, 2027-01-01).
+    cleanup();
+    openConfirm.mockClear();
+    appState = going(slot(21), 72);
+    mount();
+    act(() => start(PLAIN, { slot: slot(21), people: [] }));
+    expect(appState.startRoutine).toHaveBeenCalledTimes(1);
+    act(() => start({ ...PLAIN, id: 6 }));
+    expect(openConfirm).not.toHaveBeenCalled();
+    expect(appState.startRoutine).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes back to a family routine under way only for a tap that says Open', () => {
+    appState = { ...appState, activeRoutineId: 4, routineIndex: 0, routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() } };
+    mount();
+    act(() => start(FAMILY));
+    expect(screen.getByRole('dialog', { name: "Who's doing this?" })).toBeTruthy();
+    expect(where.pathname).toBe('/app/routines');
+    act(() => start(FAMILY, null, { resume: true }));
+    expect(where.pathname).toBe('/app/log/exercise/11');
   });
 
   it('counts as the next workout from the Routines tab too', () => {

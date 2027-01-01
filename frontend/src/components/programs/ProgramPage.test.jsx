@@ -77,13 +77,12 @@ it('starts the next workout as this place in the program', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Start Legs' }));
   expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
     slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [],
-  });
+  }, { resume: false });
 });
 
 it('says a workout is under way, and opens it in place of starting it again', async () => {
-  useAppState.mockReturnValue({
-    activePersonId: 7, activeRoutineId: 1, routineLoggedSteps: [10], routineRun: { program: { programId: 3, lap: 1, week: 1, workoutId: 11 } },
-  });
+  useAppState.mockReturnValue({ activePersonId: 7, activeRoutineId: 1 });
+  useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null, runUnderWay: { program: { programId: 3, lap: 1, week: 1, workoutId: 11 } } });
   open([program()]);
   expect(await screen.findByRole('button', { name: 'Open Legs' })).toBeInTheDocument();
   expect(screen.getByText('Under way')).toBeInTheDocument();
@@ -266,7 +265,7 @@ async function swapLegs(held) {
 it('swaps a workout just this time: starts the other one in its place', async () => {
   await swapLegs([program()]);
   fireEvent.click(screen.getByRole('button', { name: /^Just this time/ }));
-  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [] });
+  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [] }, { resume: false });
   expect(updateProgram).not.toHaveBeenCalled();
 });
 

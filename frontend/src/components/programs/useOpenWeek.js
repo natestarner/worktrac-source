@@ -12,7 +12,8 @@ export function useOpenWeek(whose, home) {
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
   const location = useLocation();
-  const { openWeek, listScrollY, ...rest } = location.state ?? {};
+  // `switchedTo` belongs to the entry a person switch made: on the week's own, Back would leave the program.
+  const { openWeek, listScrollY, switchedTo: _switched, ...rest } = location.state ?? {};
   const opened = openWeek?.whose === whose ? openWeek.number : null;
   const here = `${location.pathname}${location.search}`;
 

@@ -114,7 +114,7 @@ export default function ProgramPage() {
 function Program({ program, programs, backTo, goBack, notices }) {
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
-  const { activePersonId, programDraft, clearProgramDraft, activeRoutineId, routineRun, routineLoggedSteps } = useAppState();
+  const { activePersonId, programDraft, clearProgramDraft, activeRoutineId } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
@@ -132,7 +132,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
     enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
     personId: activePersonId,
   });
-  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableGroups });
+  const { startRoutine, runUnderWay, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableGroups });
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
   const movedDays = useMovedWorkouts(activePersonId, program);
@@ -170,11 +170,11 @@ function Program({ program, programs, backTo, goBack, notices }) {
   }
 
   // Partway through it: Start opens it where they are (useRoutineStart.jsx), so it says so (Nate, 2027-01-01).
-  const at = activeRoutineId != null && routineLoggedSteps?.length > 0 ? routineRun?.program : null;
+  const at = runUnderWay?.program;
   const isUnderWay = (slot) => at?.programId === program.id && at.lap === slot.lap && at.workoutId === slot.workout.id;
 
   function start(slot, routine = (isUnderWay(slot) && everyRoutine.find((r) => r.id === activeRoutineId)) || routineOf(slot)) {
-    startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people });
+    startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people }, { resume: isUnderWay(slot) });
   }
 
   async function remove() {

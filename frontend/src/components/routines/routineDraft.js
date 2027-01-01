@@ -374,9 +374,14 @@ export function isDraftDirty(draft) {
 }
 
 // Whether the routine, as it is now, still is what this draft was made from. Changed on another device meanwhile,
-// saving the draft would put those changes back without a word.
+// saving the draft would put those changes back without a word. Not when it already is what this would save: a save
+// that arrived while its answer was lost asked about the person's own. Tags an older app never read aren't compared.
 export function changedSinceOpened(draft, routine) {
-  return isDraftDirty({ ...draftFromRoutine(routine), base: draft.base });
+  const now = draftFromRoutine(routine);
+  if (draft.base?.tags === undefined) delete now.tags;
+  if (draft.base?.suggestedTagOff === undefined) delete now.suggestedTagOff;
+  const mine = { ...draft, name: draft.name.trim(), steps: stepsOf(draft.rows, draft) };
+  return isDraftDirty({ ...now, base: draft.base }) && isDraftDirty({ ...now, base: mine });
 }
 
 export function setDraftName(draft, name) {

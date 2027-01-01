@@ -345,6 +345,7 @@ export default function ProgramBuilder() {
         if (!isProgramDraftDirty(draft)) clearProgramDraft();
         goBack();
       }}
+      saving={pending}
       onSave={(leaveOutEmpty) => {
         if (pending) return undefined; // a new one tapped twice was two programs (Duet, 2027-01-01, R08)
         const request = programRequest(draft);
@@ -372,7 +373,7 @@ export default function ProgramBuilder() {
   );
 }
 
-function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, onSave }) {
+function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, saving, onSave }) {
   const { account } = useAuth();
   const { exercises } = useExercises();
   const exerciseById = new Map((exercises ?? []).map((e) => [e.id, e]));
@@ -446,10 +447,10 @@ function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, c
           Cancel
         </button>
         <h2 className="routine-builder-title">{`${draft.programId == null ? 'New' : 'Edit'} program${somebodyElse && draft.programId == null ? ` for ${somebodyElse}` : ''}`}</h2>
-        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => {
-          const saving = onSave(false);
-          if (saving === 'empty') setOpen({ empty: true });
-          return saving; // what its spinner and its own guard wait for
+        <Button variant="primary" size="sm" className="routine-builder-save" busy={saving} aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => {
+          const save = onSave(false);
+          if (save === 'empty') setOpen({ empty: true });
+          return save; // what its spinner and its own guard wait for
         }}>
           Save
         </Button>

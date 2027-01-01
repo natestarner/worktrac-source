@@ -89,7 +89,7 @@ describe('RoutineUpdateLine', () => {
   });
 
   it('waits while the routine is being played here, by anyone', async () => {
-    useAppState.mockReturnValue({ activeRoutinesByPerson: { 8: { routineId: 5, routineName: 'Push Day' } } });
+    useAppState.mockReturnValue({ activeRoutinesByPerson: { 8: { routineId: 5, routineName: 'Push Day', startedAt: new Date().toISOString(), logged: true } } });
     await openSheet();
     expect(await updateButton()).toBeDisabled();
     expect(screen.getByText('Ana is doing Push Day now. You can update it once Ana has finished.')).toBeInTheDocument();
