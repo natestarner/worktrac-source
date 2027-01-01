@@ -33,7 +33,7 @@ for a single movement that must outlive its moment. Don't call `element.animate`
 | A new PR | `shared/prMotions.js` | Each kind of PR has two or three versions of its own, one at random, never the same twice in a row. A best that stood `STOOD_DAYS` (60) gets the big one, kept for that. With no old best to compare with, or the phone on its side, the number only counts up. The number is cream until it passes the old best |
 | A first set ever | `shared/huddleMotion.js` | The mark's four circles come straight in. No turning, and no confetti: the card promises that for next time |
 | Finishing a workout | `shared/finishMotion.js` | The card builds, a family's cards are dealt, and End files the card into History |
-| Finishing a program | `shared/finishMotion.js` | The workouts count up, and each lift climbs from where it started |
+| Finishing a program | `programs/programFinishMotion.js` | The weeks land on each other, ticked off, and open into the card; or a barbell gets its plates, week by week, and goes overhead with the card under it. Nate liked both (2027-01-01): a program with a barbell exercise gets either at random, any other gets the weeks. Four boxes or plates at most, so a long program groups its weeks. Then the numbers count up and each lift climbs from where it started. On a phone on its side, and for the second person of two, only that last part |
 | Logging a set | `log/openSetRow.js` | The list makes room and the set slides into it |
 | Trends | `trends/chartMotion.js` | The line draws to today, the weeks grow |
 | A program's week | `programs/tickMotion.js` | The last workout ticks itself off |

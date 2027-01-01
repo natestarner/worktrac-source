@@ -3052,6 +3052,10 @@ function ProgramsHelp() {
         from before this was added don&rsquo;t say. <ChipGo />
       </p>
       <p>
+        <strong>At the end:</strong> after the last workout a page shows the whole program: how many workouts and weeks, the time
+        it took, and the weight you started and finished with. <T>Do it again</T> starts it over from week 1. <ChipGo />
+      </p>
+      <p>
         <T>Edit</T> and <T>Share</T> are on the program&rsquo;s page, and <T>Delete</T> is behind its <T>&#8943;</T>. Its routines go
         with it; the ones on your <T>Routines</T> tab stay. <ChipWait />
       </p>

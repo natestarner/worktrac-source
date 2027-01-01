@@ -13,6 +13,7 @@ export function wayIn({ barbell }, random = Math.random) {
 // The page itself: the check, the numbers, and each lift climbing from where it began.
 export function fillIn(play, page, at = 0) {
   const one = (selector) => page.querySelector(selector);
+  play.from(one('.finish-buttons'), { opacity: 0 }, { at: 120, d: 200 });
   play.from(one('.finish-mark'), { transform: 'scale(0)' }, { at: at + 80, d: 460, ease: SPRING });
   play.from(one('.finish-title'), { opacity: 0, transform: 'translateY(14px)' }, { at, d: 380 });
   page.querySelectorAll('.brand-card__stat').forEach((stat, i) => {
@@ -68,8 +69,10 @@ export function weeksLand(play, page, { piles }) {
     const box = node('program-fx-week', { left: `${c.cx - w / 2}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
     const words = node('program-fx-words');
     words.textContent = weekWords(pile);
+    // As many drawings as stand beside the words: "Weeks 10 to 12" on a small phone leaves room for two.
+    const fits = Math.floor((w - 62 - words.textContent.length * 8.6) / 48);
     box.append(words);
-    for (const src of pile.pictures) {
+    for (const src of pile.pictures.slice(0, Math.max(0, fits))) {
       const picture = document.createElement('img');
       picture.alt = '';
       picture.src = src;
@@ -102,6 +105,8 @@ export function weeksLand(play, page, { piles }) {
     { opacity: 1, offset: 0.12 },
     { clipPath: 'inset(0px 0px round 24px)', opacity: 1 },
   ], { at: open + 210, d: 520, ease: OUT });
+  // Not while the card's edge is still passing over it.
+  play.from(card.querySelector('.brand-card__top'), { opacity: 0 }, { at: open + 480, d: 260 });
   fillIn(play, page, open + 330);
 }
 
@@ -127,7 +132,7 @@ export function barbellUp(play, page, { piles }) {
     const [color, tall] = PLATES[i];
     const t = onAt(i);
     for (const side of [-1, 1]) {
-      const plate = node('program-fx-plate', { top: `${75 - tall / 2}px`, height: `${tall}px`, background: color, [side < 0 ? 'left' : 'right']: `${70 - i * 21}px` });
+      const plate = node('program-fx-plate', { top: `${75 - tall / 2}px`, height: `${tall}px`, background: color, [side < 0 ? 'left' : 'right']: `${74 - i * 19}px` });
       loaded.append(plate);
       play.move(plate, [{ transform: `translateX(${side * 130}px)`, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'none', opacity: 1 }], { at: t, d: SLIDE, ease: 'cubic-bezier(.5,0,.8,.6)', fill: 'both' });
     }
@@ -143,6 +148,6 @@ export function barbellUp(play, page, { piles }) {
   play.move(say, [{ opacity: 1 }, { opacity: 0 }], { at: down - 60, d: 160, fill: 'forwards' });
   play.move(bar, [{ transform: 'none' }, { transform: 'translateY(34px)' }], { at: down, d: 260, ease: 'cubic-bezier(.4,0,.4,1)', fill: 'forwards' });
   play.move(bar, [{ transform: 'translateY(34px)' }, { transform: `translateY(${-middle - 120}px)` }], { at: up, d: 620, ease: 'cubic-bezier(.35,0,.25,1)', fill: 'forwards' });
-  play.move(card, [{ transform: `translateY(${page.offsetHeight - c.y}px)`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none', opacity: 1 }], { at: up + 60, d: 680, ease: 'cubic-bezier(.3,.1,.15,1)' });
+  play.move(card, [{ transform: `translateY(${page.offsetHeight - c.y}px)`, opacity: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 1, offset: 0.5 }, { transform: 'none', opacity: 1 }], { at: up + 60, d: 680, ease: 'cubic-bezier(.3,.1,.15,1)' });
   fillIn(play, page, up + 420);
 }

@@ -51,11 +51,16 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
 
   act: async (page) => {
     const ask = await doNext(page, 'Zorp Strong', 'Push Day', 50);
-    const card = ask.locator('.program-finished');
-    await expect(card).toContainText('Program finished');
-    await expect(card).toContainText('2 workouts in 1 week');
-    await expect(card.getByRole('listitem')).toHaveText(/Barbell Bench Press45 .*50 lb/);
-    await endToTheLog(page);
+    await expect(ask.locator('.brand-card')).toContainText(/Zorp Strong\s*2 of 2 done/);
+    await ask.getByRole('button', { name: 'End workout' }).click();
+    // A page of its own, once the workout is kept (Nate, 2027-01-01).
+    const finished = page.getByRole('dialog', { name: 'Program finished' });
+    await expect(finished.getByRole('heading', { name: 'You finished Zorp Strong' })).toBeVisible();
+    await expect(finished.locator('.brand-card')).toContainText(/2\s*workouts\s*2\s*weeks/);
+    await expect(finished.getByRole('listitem')).toHaveText(/Barbell Bench Press45 .*50 lb/);
+    await expect(finished.getByRole('button', { name: /Do it again/ })).toBeVisible();
+    await finished.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(finished).toHaveCount(0);
   },
 
   assert: async (page) => {

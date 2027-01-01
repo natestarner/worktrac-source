@@ -35,6 +35,8 @@ function Headline({ text, emphasis }) {
 // `arrives`: its numbers count in as it comes up (finishMotion.js).
 export default function WorkoutCard({ personName, date, tiles, headline, program = null, arrives = false }) {
   const ref = useArrival(buildCard, { slower: FINISH_PACE, on: arrives });
+  // "Your first workout this week" is the calendar's week, and reads as a contradiction over "Week 2 done".
+  const says = program?.week && !headline?.emphasis ? null : headline;
   return (
     <div ref={ref} className="brand-card">
       <HuddleMark size={112} hairline="transparent" className="brand-card__mark" />
@@ -48,7 +50,7 @@ export default function WorkoutCard({ personName, date, tiles, headline, program
       {/* The one true thing worth saying about this workout (utils/workoutHeadline.js), with the
           words that carry the news in the mark's amber. Absent whenever nothing can honestly be
           said -- History not on this device, say -- and then the card is the numbers alone. */}
-      {headline && <Headline {...headline} />}
+      {says && <Headline {...says} />}
       <div className="brand-card__stats">
         {tiles.map((tile) => (
           <div key={tile.label} className="brand-card__stat">

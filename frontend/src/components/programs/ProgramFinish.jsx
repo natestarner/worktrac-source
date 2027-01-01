@@ -66,9 +66,10 @@ export default function ProgramFinish({ finishers, goesOn = false, onClose }) {
   );
 }
 
-// "9h 20m", short enough to stand beside two other numbers, or "45 min".
+// "45 min", "9h 20m", and "12h" from ten hours on, where the minutes say nothing and have no room on a small phone.
 function totalTime(seconds) {
   const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes >= 600) return `${Math.round(minutes / 60)}h`;
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 

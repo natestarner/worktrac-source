@@ -22052,6 +22052,15 @@ button.program-row {
   font-variant-numeric: tabular-nums;
 }
 
+.program-finished .brand-card__stat {
+  flex: 1 1 auto;
+}
+
+.program-finished .brand-card__value,
+.program-finished .brand-card__label {
+  white-space: nowrap;
+}
+
 .program-finished-to {
   display: inline-block;
 }
@@ -22084,6 +22093,7 @@ button.program-row {
 }
 
 .program-finish-page .finish-title {
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
@@ -22164,7 +22174,7 @@ button.program-row {
 
 .program-fx-rod {
   position: absolute;
-  inset-inline: 14px;
+  inset-inline: 10px;
   top: 71px;
   height: 8px;
   border-radius: 4px;
@@ -22182,7 +22192,7 @@ button.program-row {
 
 .program-fx-plate {
   position: absolute;
-  width: 20px;
+  width: 18px;
   border-radius: 7px;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), inset -5px 0 8px rgba(0, 0, 0, 0.14);
   will-change: transform;

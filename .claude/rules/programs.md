@@ -54,7 +54,8 @@ say "assign a routine", until Nate decides how giving a program is sold.
   leaves History as it was. The week is what the device showed (`weekNumber`, every time around counted).
 - **What went up is `programResult.js#sinceTheStart` everywhere** (Trends' row, the program's page): the best set the first
   time against the best since, never the latest, from the program's own workouts.
-- The card that ends a program leaves out what History can't vouch for (`programResult.js`).
+- **Finishing a program has its own page, AFTER the save** (`ProgramFinish.jsx`; Nate, 2027-01-01), whichever way the last
+  workout ended. It leaves out what History can't vouch for (`programResult.js`).
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
 - **The builder knows weeks, never "times"** (Nate, 2026-12-30): `asWeeks` writes them out and it saves `timesAround` 1.

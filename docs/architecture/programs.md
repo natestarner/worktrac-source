@@ -64,8 +64,12 @@ Accepted, because each is rare and "Mark as done" puts it right: if the same rou
 the slot is what this device thought was next; and a device that has never held the programs list counts nothing. If what is next
 changes before the iPhone has heard of a start, the Watch is without that routine until it has.
 
-The workout that finishes a program ends on the program's card instead of the workout's: how many, how long, and what
-got heavier between the first time and the last. It finds each workout's sets in History by routine and time (one moved to another
+The workout that finishes a program is ended like any other, and then a page of its own opens (`ProgramFinish.jsx`; Nate,
+2027-01-01): how many workouts, weeks and hours, what got heavier between the first time and the last, and "What next?"
+with doing it again or finding another in Explore. It opens after the save, so nothing on it can lose a workout, and every
+way a workout ends leads there: End, a timed routine's Save, and a finish on the Watch. Done together, each person who
+finished has a page. `useProgramAfter.js` works it out before the save, and also gives an ordinary workout's card its
+"Week 2 done · Push Day is next". It finds each workout's sets in History by routine and time (one moved to another
 day since by the program and week its run was started from), because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
