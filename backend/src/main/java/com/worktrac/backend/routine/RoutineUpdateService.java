@@ -47,11 +47,13 @@ public class RoutineUpdateService {
     private final ExerciseImageRepository imageRepository;
     private final RoutineChoices choices;
     private final SharedExercises sharedExercises;
+    private final RoutinesInUse inUse;
 
     public RoutineUpdateService(RoutineRepository routineRepository, RoutineService routineService,
                                 RoutineShareService shareService, RoutineLinks links, PersonService personService,
                                 ExerciseImageRepository imageRepository, RoutineChoices choices,
-                                SharedExercises sharedExercises) {
+                                SharedExercises sharedExercises, RoutinesInUse inUse) {
+        this.inUse = inUse;
         this.sharedExercises = sharedExercises;
         this.choices = choices;
         this.routineRepository = routineRepository;
@@ -92,6 +94,7 @@ public class RoutineUpdateService {
             throw new ConflictException("This routine has just changed again. Have another look before you update.",
                     CHANGED_AGAIN);
         }
+        inUse.requireNobodyDoing(access, List.of(routineId), "update it");
 
         take(access, copy, source, new HashMap<>(), source.isShareHasTargets());
         // It has changed, for anybody who added a program of this person's with it in.

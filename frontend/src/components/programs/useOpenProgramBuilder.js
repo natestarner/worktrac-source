@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { isProgramDraftDirty } from './programDraft';
+import { useDoingIt } from '../routines/useDoingIt';
 import { programBuilderPath } from './programRoutes';
 
 // Opening the program builder, the one way, as useOpenBuilder.js does for a routine: there is one draft for each
@@ -9,11 +10,18 @@ import { programBuilderPath } from './programRoutes';
 export function useOpenProgramBuilder(programs) {
   const navigate = useNavigate();
   const { programDraft, clearProgramDraft } = useAppState();
-  const { openConfirm } = useUI();
+  const { openConfirm, showToast } = useUI();
+  const doingIt = useDoingIt();
   const unsaved = isProgramDraftDirty(programDraft) ? programDraft : null;
   const unsavedName = unsaved ? unsaved.name.trim() || programs.find((p) => p.id === unsaved.programId)?.name || null : null;
 
   function openProgramBuilder(programId) {
+    const workouts = programs.find((p) => p.id === programId)?.workouts ?? [];
+    const doing = doingIt(workouts.map((w) => w.routineId), 'change the program');
+    if (doing) {
+      showToast(doing);
+      return;
+    }
     const go = () => navigate(programBuilderPath(programId));
     if (!unsaved || (programId != null && unsaved.programId === programId)) go();
     else discardUnsavedProgram(go);

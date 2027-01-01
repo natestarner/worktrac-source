@@ -21,6 +21,7 @@ import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
 import com.worktrac.backend.routine.RoutineExercise;
 import com.worktrac.backend.routine.RoutineRequest;
+import com.worktrac.backend.routine.RoutinesInUse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,12 +74,15 @@ public class ProgramService {
     private final AccountMembershipRepository membershipRepository;
     private final QuotaService quotaService;
     private final Covers covers;
+    private final RoutinesInUse inUse;
     private final Clock clock;
 
     public ProgramService(ProgramRepository programRepository, ProgramPersonRepository programPersonRepository,
                           ProgramEntryRepository entryRepository, ProgramRoutines programRoutines,
                           ProgramTargets programTargets, PersonService personService, AccountRepository accountRepository,
-                          AccountMembershipRepository membershipRepository, QuotaService quotaService, Covers covers, Clock clock) {
+                          AccountMembershipRepository membershipRepository, QuotaService quotaService, Covers covers,
+                          RoutinesInUse inUse, Clock clock) {
+        this.inUse = inUse;
         this.programRepository = programRepository;
         this.programPersonRepository = programPersonRepository;
         this.entryRepository = entryRepository;
@@ -243,6 +247,7 @@ public class ProgramService {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
+        requireNobodyDoing(access, program, "change the program");
         Set<Long> workoutsBefore = workoutIds(program);
         ProgramRoutines.Taken taken = takeIn(access, person, program, request);
         // The same routine by another id is no change.
@@ -269,6 +274,11 @@ public class ProgramService {
         }
         programRoutines.deleteUnused(program.getId(), routinesOf(program));
         passOver(program, workoutsBefore);
+    }
+
+    /** Nobody may be in the middle of one of its routines: {@link RoutinesInUse}. */
+    void requireNobodyDoing(AccountAccess access, Program program, String todo) {
+        inUse.requireNobodyDoing(access, routinesOf(program).stream().map(Routine::getId).toList(), todo);
     }
 
     static Set<Long> workoutIds(Program program) {
@@ -303,6 +313,7 @@ public class ProgramService {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can delete it.");
+        requireNobodyDoing(access, program, "delete the program");
         programRepository.deleteWorkouts(program.getId());
         programRoutines.deleteAllOf(program.getId());
         programRepository.deleteProgram(program.getId());

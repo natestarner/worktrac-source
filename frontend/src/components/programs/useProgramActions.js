@@ -5,6 +5,7 @@ import { holdProgram, refreshProgramLists } from '../../hooks/usePrograms';
 import { useUI } from '../../context/UIContext';
 import { goToWeek, markSlot } from '../../lib/programEntries';
 import { ENTRY, planOf } from '../../utils/programPlan';
+import { useDoingIt } from '../routines/useDoingIt';
 import { swapRequest } from './programDraft';
 
 // What somebody can do in a program, from its page or the Log card. Marking, skipping, undoing and going to a week
@@ -16,6 +17,13 @@ export function useProgramActions(personId, program) {
   const { showToast, openConfirm } = useUI();
   const { run } = useGatedMutation({ showServerMessage: true });
   const ids = { personId, programId: program?.id };
+  const doingIt = useDoingIt();
+  // Said and not done, while somebody is doing one of its routines.
+  const beingDone = (todo) => {
+    const doing = doingIt(program.workouts.map((w) => w.routineId), todo);
+    if (doing) showToast(doing);
+    return doing != null;
+  };
   // From the week they go to on, what was done no longer counts. So that is asked first, wherever it is tapped (Nate,
   // 2027-01-01), and only where there is something to lose.
   const goBackTo = ({ lap, week, number }, { title, message, confirmLabel }) => {
@@ -55,6 +63,7 @@ export function useProgramActions(personId, program) {
     // Another routine wherever this one comes up in the program.
     swapEvery: run(
       async (slot, routine) => {
+        if (beingDone('change the program')) return false;
         const saved = await updateProgram(personId, program.id, swapRequest(program, slot.workout.routineId, routine));
         await holdProgram(queryClient, personId, saved);
         showToast(`${routine.name} is in ${program.name} now`);
@@ -64,6 +73,7 @@ export function useProgramActions(personId, program) {
     ),
     remove: run(
       async () => {
+        if (beingDone('delete the program')) return false;
         await deleteProgram(personId, program.id);
         showToast('Program deleted');
         return true;

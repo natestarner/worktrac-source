@@ -846,6 +846,8 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
             long step1 = made.get("exercises").get(0).get("id").asLong();
             String key = UUID.randomUUID().toString();
             logInRun(id, key, step1);
+            mockMvc.perform(put("/api/people/" + ownerPersonId + "/routine-runs/" + key + "/end")
+                    .header("Authorization", bearer(ownerToken))).andExpect(status().isNoContent());
 
             save(ownerToken, ownerPersonId, id, body("Day", null, List.of(
                     withCount(withSets(row(step1, exerciseIds.get(0), 100, 5)), 5)))).andExpect(status().isOk());

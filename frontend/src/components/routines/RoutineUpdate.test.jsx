@@ -12,6 +12,7 @@ import { refreshRoutineLists } from '../../hooks/useRoutines';
 
 vi.mock('../../api/shared', () => ({ getRoutineUpdate: vi.fn(), takeRoutineUpdate: vi.fn(), dismissRoutineUpdate: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Ana', isPrimary: false }] }) }));
 vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
@@ -88,10 +89,10 @@ describe('RoutineUpdateLine', () => {
   });
 
   it('waits while the routine is being played here, by anyone', async () => {
-    useAppState.mockReturnValue({ activeRoutinesByPerson: { 8: { routineId: 5 } } });
+    useAppState.mockReturnValue({ activeRoutinesByPerson: { 8: { routineId: 5, routineName: 'Push Day' } } });
     await openSheet();
     expect(await updateButton()).toBeDisabled();
-    expect(screen.getByText('Update waits until the workout is finished.')).toBeInTheDocument();
+    expect(screen.getByText('Ana is doing Push Day now. You can update it once Ana has finished.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep mine' })).toBeEnabled();
   });
 

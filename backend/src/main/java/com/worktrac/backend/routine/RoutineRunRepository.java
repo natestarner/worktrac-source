@@ -58,6 +58,19 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
     List<Object[]> findDoneRunsByOthers(@Param("routineIds") java.util.Collection<Long> routineIds,
                                         @Param("accountId") Long accountId, @Param("personId") Long personId);
 
+    // [person, routine name] for anyone in the account in the middle of one of these routines: a run nobody ended, with a
+    // set in a workout that is still going.
+    @Query("""
+            SELECT p, r.routineName FROM RoutineRun r JOIN Person p ON p.id = r.personId
+            WHERE r.routineId IN :routineIds AND p.account.id = :accountId AND r.endedAt IS NULL
+              AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.routineRunId = r.id AND s.person.id = p.id
+                            AND s.session.endedAt IS NULL AND s.session.lastActivityAt > :since)
+            ORDER BY r.startedAt DESC, r.id DESC
+            """)
+    List<Object[]> findBeingDone(@Param("routineIds") java.util.Collection<Long> routineIds,
+                                 @Param("accountId") Long accountId, @Param("since") Instant since,
+                                 org.springframework.data.domain.Limit limit);
+
     // [run id, step id (null if unknown), exercise id] for each step or exercise with a set in these runs.
     @Query("""
             SELECT DISTINCT s.routineRunId, s.routineStepId, s.exercise.id FROM WorkoutSet s

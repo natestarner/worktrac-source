@@ -595,6 +595,44 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(runs(sam, samPersonId)).containsExactly(Map.of());
     }
 
+    // ── While somebody is doing it ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("nobody changes or deletes a routine, or the program it is in, while somebody is doing it")
+    void notWhileSomebodyIsDoingIt() throws Exception {
+        JsonNode made = make("Strong at Home");
+        long own = made.get("workouts").get(0).get("routineId").asLong();
+        String key = key();
+        doRoutine(nate, natePersonId, key, own, made.get("workouts").get(0).get("id").asLong(), 1);
+
+        String doing = "You're doing Legs now. You can ";
+        assertThat(message(send(HttpMethod.PUT, nate, routine(natePersonId, own), steps("Legs")).andExpect(status().isConflict())))
+                .isEqualTo(doing + "change it once you've finished.");
+        assertThat(message(send(HttpMethod.PUT, nate, program(natePersonId, made), program("Renamed", 1, row(1, legs)))
+                .andExpect(status().isConflict()))).isEqualTo(doing + "change the program once you've finished.");
+        assertThat(message(send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isConflict())))
+                .isEqualTo(doing + "delete the program once you've finished.");
+        // Another routine is nobody's business, nor is the one on the Routines list that this came from.
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, legs), steps("Legs")));
+
+        send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routine-runs/" + key + "/end", Map.of())
+                .andExpect(status().isNoContent());
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made), program("Renamed", 1, row(1, legs))));
+    }
+
+    @Test
+    @DisplayName("somebody else is named, and a workout nobody ended holds nothing once it is over")
+    void namesWhoIsDoingIt() throws Exception {
+        long sams = routine(nate, samPersonId, "Sam's Day");
+        doRoutine(sam, samPersonId, key(), sams, null, null);
+
+        assertThat(refusedDelete(nate, samPersonId, sams))
+                .isEqualTo("Sam is doing Legs now. You can delete it once Sam has finished.");
+
+        jdbc.update("UPDATE workout_sessions SET last_activity_at = DATEADD(HOUR, -9, last_activity_at) WHERE person_id = ?", samPersonId);
+        send(HttpMethod.DELETE, nate, routine(samPersonId, sams), null).andExpect(status().isNoContent());
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     // One set of a routine, as a place in a program when `workoutId` is given.

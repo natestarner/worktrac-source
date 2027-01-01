@@ -36,7 +36,7 @@ public class WorkoutSessionService {
     // A session is treated as over if its last logged set was more than 8 hours ago --
     // measured from last_activity_at, not started_at, so a long-running live session
     // doesn't get incorrectly auto-closed mid-workout.
-    static final Duration AUTOCLOSE = Duration.ofHours(8);
+    public static final Duration AUTOCLOSE = Duration.ofHours(8);
 
     private final WorkoutSessionRepository workoutSessionRepository;
     private final HistoryMonths historyMonths;

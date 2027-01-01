@@ -7,7 +7,10 @@ export function useSomebodyElse(personId) {
   const { people } = useAuth();
   const { selfPersonId } = useAccountAccess();
   const person = (people ?? []).find((p) => String(p.id) === String(personId));
-  // An owner's login names no person: theirs is the household's first.
-  const isSelf = selfPersonId == null ? person?.isPrimary !== false : String(selfPersonId) === String(personId);
-  return person && !isSelf ? person.name : null;
+  return person && !isOwnPerson(person, selfPersonId) ? person.name : null;
+}
+
+// An owner's login names no person: theirs is the household's first.
+export function isOwnPerson(person, selfPersonId) {
+  return selfPersonId == null ? person.isPrimary !== false : String(selfPersonId) === String(person.id);
 }

@@ -10,6 +10,7 @@ import { placeText } from '../../utils/programWords';
 import MenuRow from '../programs/MenuRow';
 import { useOpenProgram } from '../programs/programRoutes';
 import Modal from '../shared/Modal';
+import { useDoingIt } from './useDoingIt';
 
 // Deleting a routine: the question, the write, the message. The one way, for the Routines list and for a
 // routine's own page (both through useRoutineMenu). `onDeleted` runs once it is gone and before the list
@@ -27,6 +28,7 @@ export function useDeleteRoutine({ from, onDeleted } = {}) {
   const { refetch } = useRoutines(activePersonId);
   const { programs, active, refetch: refetchPrograms } = usePrograms(activePersonId);
   const openProgram = useOpenProgram(from);
+  const doingIt = useDoingIt();
   const { run } = useGatedMutation();
   const [kept, setKept] = useState(null); // { routine, message }: not deleted, and the server's words if it said so
 
@@ -63,6 +65,11 @@ export function useDeleteRoutine({ from, onDeleted } = {}) {
   function confirmDelete(routine) {
     if (programsWith(routine).length > 0) {
       keep(routine);
+      return;
+    }
+    const doing = doingIt([routine.id], 'delete it');
+    if (doing) {
+      keep(routine, doing);
       return;
     }
     const question = routine.family

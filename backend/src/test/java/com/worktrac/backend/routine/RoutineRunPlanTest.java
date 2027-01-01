@@ -99,15 +99,18 @@ class RoutineRunPlanTest extends AbstractIntegrationTest {
     void aNewOneWhenItChanges() throws Exception {
         JsonNode routine = create(false, step(null, push, "main", 40), step(null, squat, "main", 30));
         String before = startBySet(nate, routine, push);
+        end(before);
         long pushStep = stepId(routine, 0);
 
         // A new name isn't a new plan: the run keeps its own.
         save(routine, "Renamed", step(pushStep, push, "main", 40), step(stepId(routine, 1), squat, "main", 30));
-        assertThat(planOf(startBySet(nate, routine, push))).isEqualTo(planOf(before));
+        String again = startBySet(nate, routine, push);
+        assertThat(planOf(again)).isEqualTo(planOf(before));
+        end(again);
 
         save(routine, "Renamed", step(null, jog, "main", 20), step(pushStep, push, "main", 40));
         String after = startBySet(nate, routine, push);
-        // A second set of the run already open never moves it.
+        // A set of the first run that arrives late never moves it.
         log(nate, routine, push, before, null);
 
         assertThat(planOf(after)).isNotEqualTo(planOf(before));
@@ -141,6 +144,7 @@ class RoutineRunPlanTest extends AbstractIntegrationTest {
     void outlivesTheRoutine() throws Exception {
         JsonNode routine = create(false, step(null, push, "main", 40));
         String before = startBySet(nate, routine, push);
+        end(before);
         send(delete("/api/people/" + nate + "/routines/" + routine.get("id").asLong()), null);
 
         assertThat(steps(before)).containsExactly("1 push x3 40s");
@@ -209,6 +213,11 @@ class RoutineRunPlanTest extends AbstractIntegrationTest {
         String key = UUID.randomUUID().toString();
         log(personId, routine, exerciseId, key, null);
         return key;
+    }
+
+    // A routine isn't changed or deleted while somebody is doing it (RoutinesInUse).
+    private void end(String key) throws Exception {
+        send(put("/api/people/" + nate + "/routine-runs/" + key + "/end"), Map.of());
     }
 
     private String startTimed(long personId, JsonNode routine) throws Exception {

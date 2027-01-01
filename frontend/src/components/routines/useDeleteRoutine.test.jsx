@@ -106,3 +106,14 @@ it('deletes one that is in no program', async () => {
   expect(removeRoutine).toHaveBeenCalledWith(7, 1);
   expect(ui.showToast).toHaveBeenCalledWith('Routine deleted');
 });
+
+it('says who is doing it, in place of the question', async () => {
+  useAppState.mockReturnValue({
+    activePersonId: 7, routineDraft: null, clearRoutineDraft: vi.fn(),
+    activeRoutinesByPerson: { 8: { routineId: 1, routineName: 'Push Day' } },
+  });
+  useAuth.mockReturnValue({ account: { id: 1, earlyAccess: ['programs'] }, people: [{ id: 8, name: 'Ana', isPrimary: false }] });
+  await tapDelete([]);
+  expect(within(await sheet()).getByText('Ana is doing Push Day now. You can delete it once Ana has finished.')).toBeInTheDocument();
+  expect(ui.openConfirm).not.toHaveBeenCalled();
+});
