@@ -64,8 +64,14 @@ forEachConnectivityMode<string>('Trends and an exercise’s page read the same i
     // Imported behind the app's back: History must hold it before any mode cuts the network.
     await page.reload();
     await openTrends(page);
-    await expect(activityTotal(page)).toHaveText(/^2\d workouts$/);
-    const total = await activityTotal(page).innerText();
+    // It counts up to its number, so that is read once it stands still: on a day with 21, "20" goes by first.
+    let total = '';
+    await expect(async () => {
+      const was = total;
+      total = await activityTotal(page).innerText();
+      expect(total).toMatch(/^2\d\s+workouts$/);
+      expect(total).toBe(was);
+    }).toPass({ intervals: [500] });
     await page.waitForLoadState('networkidle');
     return total;
   },
