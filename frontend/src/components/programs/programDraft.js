@@ -2,7 +2,7 @@
 // gives the next one, or the same object when nothing changes, so it can run inside the reducer.
 //
 //   { programId, name, note, timesAround, weeks: [{ key, name, note, rows: [{ key, id, routineId, name, targets,
-//     planned }] }], changed, nextKey, base }
+//     planned }] }], changed, editedHere, nextKey, base }
 //
 // Every week is written out: `timesAround` is 1 here, whatever the program was made with (`asWeeks`). "Two weeks, three
 // times" confused people, and a week that repeats can't differ (Nate, 2026-12-30).
@@ -119,7 +119,23 @@ export function savingTakes(program, request) {
 }
 
 // Whether the program, as it is now, still is what this draft was made from (routineDraft.js#changedSinceOpened).
-export const changedSinceOpened = (draft, program) => draftFromProgram(program).base !== draft.base;
+// The targets of a routine edited from inside this builder (`editedHere`) are left out: the server moves them along
+// with its exercises, and somebody alone on one device was asked about their own change (Duet, 2027-01-01, R03).
+export function changedSinceOpened(draft, program) {
+  const now = draftFromProgram(program).base;
+  if (now === draft.base || !draft.editedHere) return now !== draft.base;
+  return withoutTargets(now, draft.editedHere) !== withoutTargets(draft.base, draft.editedHere);
+}
+
+// `contentOf`'s text with no targets for these routines.
+function withoutTargets(content, routineIds) {
+  const [name, note, timesAround, weeks, ...rest] = JSON.parse(content);
+  const bare = ([id, routineId, targets]) => [id, routineId, routineIds.includes(routineId) ? null : targets];
+  return JSON.stringify([name, note, timesAround, weeks.map(([title, text, rows]) => [title, text, rows.map(bare)]), ...rest]);
+}
+
+/** One of the program's own routines was saved while this was being edited. */
+export const editedRoutine = (draft, routineId) => (usesRoutine(draft, routineId) ? { ...draft, editedHere: [...new Set([...(draft.editedHere ?? []), routineId])] } : draft);
 
 // Kept on the device, so it can come from an older or a newer build.
 export function isUsableProgramDraft(draft) {

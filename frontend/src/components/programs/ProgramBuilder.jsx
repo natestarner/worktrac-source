@@ -10,7 +10,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
-import { holdProgram, usePrograms } from '../../hooks/usePrograms';
+import { holdProgram, refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
@@ -96,7 +96,7 @@ export default function ProgramBuilder() {
   const { people } = useAuth();
   const somebodyElse = useSomebodyElse(activePersonId);
   const { openConfirm, showToast } = useUI();
-  const { run } = useGatedMutation();
+  const { pending, run } = useGatedMutation();
   const queryClient = useQueryClient();
 
   const programId = route?.programId ?? null;
@@ -152,15 +152,16 @@ export default function ProgramBuilder() {
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
   const [opened, setOpened] = useState(cameBack?.opened ?? null); // weeks shown in full, by key; null is the first alone
 
-  const sentRef = useRef(false); // RoutineBuilder.jsx's: a save whose answer was lost isn't somebody else's change
+  // Checked before every save, a second try too: one that failed says nothing of what somebody else has saved since
+  // (Duet, 2027-01-01, R02). After an answer that was lost this asks about the person's own save, and both answers are right.
   const save = run(
-    async (request, { anyway = sentRef.current, told = anyway } = {}) => {
+    async (request, { anyway = false, told = anyway } = {}) => {
       if (programId != null && !(anyway && told)) {
         const ids = [activePersonId, ...(people ?? []).map((p) => p.id).filter((id) => id !== activePersonId && program?.people?.includes(id))];
         const theirs = (await Promise.all(ids.map((id) => listPrograms(id)))).map((list) => list.find((p) => p.id === programId));
         if (!anyway && theirs[0] && changedSinceOpened(draft, theirs[0])) {
-          // Not waited for: what it opens can ask a question of its own.
-          openConfirm('This program changed since you opened it.', () => void save(request, { anyway: true, told: false }), {
+          refreshProgramLists(queryClient); // Cancel goes back to the page, which shows theirs (Duet, 2027-01-01, R05)
+          openConfirm('This program changed since you opened it. Saving yours replaces those changes.', () => save(request, { anyway: true, told: false }), {
             title: 'Save yours anyway?',
             confirmLabel: 'Save mine',
             destructive: false,
@@ -169,11 +170,10 @@ export default function ProgramBuilder() {
         }
         const warning = whatASaveChanges(request, ids.map((id, i) => ({ id, program: theirs[i] })).filter((p) => p.program));
         if (!told && warning) {
-          openConfirm(warning, () => void save(request, { anyway: true, told: true }), { title: 'Save anyway?', confirmLabel: 'Save', destructive: false });
+          openConfirm(warning, () => save(request, { anyway: true, told: true }), { title: 'Save anyway?', confirmLabel: 'Save', destructive: false });
           return;
         }
       }
-      sentRef.current = true;
       const saved = programId == null ? await createProgram(activePersonId, request) : await updateProgram(activePersonId, programId, request);
       leavingRef.current = true;
       clearProgramDraft();
@@ -329,12 +329,13 @@ export default function ProgramBuilder() {
         goBack();
       }}
       onSave={(leaveOutEmpty) => {
+        if (pending) return undefined; // a new one tapped twice was two programs (Duet, 2027-01-01, R08)
         const request = programRequest(draft);
         if (request.name && request.workouts.length > 0) {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
           // Changes to one of its routines that were left with Cancel aren't in the program.
           if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
-            openConfirm('They aren’t in the program until you tap Done on them.', () => void save(request), { // not waited for: it can ask a question of its own
+            openConfirm('They aren’t in the program until you tap Done on them.', () => save(request), { // not waited for: it can ask a question of its own
               title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
               confirmLabel: 'Save program',
               destructive: false,
@@ -428,7 +429,11 @@ function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, c
           Cancel
         </button>
         <h2 className="routine-builder-title">{`${draft.programId == null ? 'New' : 'Edit'} program${somebodyElse && draft.programId == null ? ` for ${somebodyElse}` : ''}`}</h2>
-        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => onSave(false) === 'empty' && setOpen({ empty: true })}>
+        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => {
+          const saving = onSave(false);
+          if (saving === 'empty') setOpen({ empty: true });
+          return saving; // what its spinner and its own guard wait for
+        }}>
           Save
         </Button>
       </div>

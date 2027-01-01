@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createProgram, deleteProgram, saveTrainingDays, startProgram, stopProgram, updateProgram } from '../../api/programs';
+import { createProgram, deleteProgram, listPrograms, saveTrainingDays, startProgram, stopProgram, updateProgram } from '../../api/programs';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { holdProgram, refreshProgramLists } from '../../hooks/usePrograms';
 import { useUI } from '../../context/UIContext';
@@ -63,13 +63,21 @@ export function useProgramActions(personId, program) {
       },
       { offlineMessage: 'Training days need a connection to save.', errorMessage: "Couldn't save those days. Try again." },
     ),
-    // Another routine wherever this one comes up in the program.
+    // Another routine wherever this one comes up in the program, as it is now: a save sends the whole of it, and this
+    // page can have been open since before somebody else's change (Duet, 2027-01-01, R01).
     swapEvery: run(
       async (slot, routine) => {
         if (beingDone('change the program')) return false;
-        const saved = await updateProgram(personId, program.id, swapRequest(program, slot.workout.routineId, routine));
+        const { name, routineId } = slot.workout;
+        const now = (await listPrograms(personId)).find((p) => p.id === program.id) ?? program;
+        if (!now.workouts.some((w) => w.routineId === routineId)) {
+          refreshProgramLists(queryClient);
+          showToast(`${name} isn’t in ${now.name} any more`);
+          return false;
+        }
+        const saved = await updateProgram(personId, program.id, swapRequest(now, routineId, routine));
         await holdProgram(queryClient, personId, saved);
-        showToast(`${routine.name} is in ${program.name} now`);
+        showToast(`${routine.name} is in ${now.name} now`);
         return true;
       },
       { offlineMessage: 'Changing a program needs a connection.', errorMessage: "Couldn't change that program. Try again." },

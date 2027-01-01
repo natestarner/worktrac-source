@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { UIProvider, useUI } from '../../context/UIContext';
 import ConfirmDialog from './ConfirmDialog';
@@ -83,4 +83,25 @@ describe('ConfirmDialog pending state', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByText('Delete this set?')).not.toBeInTheDocument();
   });
+});
+
+// A builder's save can have two things to ask: the first one closed the second, and Save did nothing (Duet,
+// 2027-01-01, R07).
+it('leaves a question open that its own confirm asked', async () => {
+  const second = vi.fn();
+  function Chain() {
+    const { openConfirm } = useUI();
+    return (
+      <>
+        <button onClick={() => openConfirm('One', () => openConfirm('Two', second, { confirmLabel: 'Two it is' }), { confirmLabel: 'One it is' })}>open</button>
+        <ConfirmDialog />
+      </>
+    );
+  }
+  render(<UIProvider><Chain /></UIProvider>);
+  fireEvent.click(screen.getByText('open'));
+  await act(async () => fireEvent.click(screen.getByText('One it is')));
+  await act(async () => fireEvent.click(screen.getByText('Two it is')));
+  expect(second).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

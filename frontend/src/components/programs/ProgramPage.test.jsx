@@ -257,11 +257,34 @@ it('swaps a workout just this time: starts the other one in its place', async ()
   expect(updateProgram).not.toHaveBeenCalled();
 });
 
+// The page can have been open since before somebody else's change, and a save sends the whole program (Duet,
+// 2027-01-01, R01).
+it('swaps in the program as it is now, not as the page was opened', async () => {
+  const meanwhile = program({ editable: true, name: 'Theirs', workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }, { id: 13, week: 3, routineId: 2, name: 'Push' }] });
+  updateProgram.mockResolvedValue(meanwhile);
+  await swapLegs([program({ editable: true })]);
+  listPrograms.mockResolvedValue([meanwhile]);
+  fireEvent.click(screen.getByRole('button', { name: /^Every time it comes up/ }));
+  await waitFor(() => expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({
+    name: 'Theirs', workouts: [{ id: 11, week: 1, routineId: 2 }, expect.objectContaining({ id: 13, week: 3, routineId: 2 })],
+  })));
+});
+
+it('changes nothing when the routine has been taken out of the program since', async () => {
+  await swapLegs([program({ editable: true })]);
+  listPrograms.mockClear();
+  listPrograms.mockResolvedValue([program({ editable: true, workouts: [{ id: 12, week: 1, routineId: 2, name: 'Push' }] })]);
+  fireEvent.click(screen.getByRole('button', { name: /^Every time it comes up/ }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Start Legs' })).toBeNull());
+  expect(updateProgram).not.toHaveBeenCalled();
+});
+
 it('swaps it every time by changing the program, for whoever may', async () => {
   const swapped = program({ editable: true, workouts: [{ id: 11, week: 1, routineId: 2, name: 'Push' }, { id: 12, week: 1, routineId: 2, name: 'Push' }] });
   updateProgram.mockResolvedValue(swapped);
   await swapLegs([program({ editable: true })]);
-  listPrograms.mockReturnValue(new Promise(() => {})); // the refetch never comes: the saved answer is enough
+  listPrograms.mockReturnValue(new Promise(() => {})); // after the swap's own read the refetch never comes: the saved answer is enough
+  listPrograms.mockResolvedValueOnce([program({ editable: true })]);
   fireEvent.click(screen.getByRole('button', { name: /^Every time it comes up/ }));
   await waitFor(() => expect(screen.getAllByRole('button', { name: 'Push' })).toHaveLength(2));
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ workouts: [{ id: 11, week: 1, routineId: 2 }, { id: 12, week: 1, routineId: 2 }] }));

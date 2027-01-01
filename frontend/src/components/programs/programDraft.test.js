@@ -7,6 +7,8 @@ import {
   asWeeks,
   carryReplaced,
   changeRoutine,
+  changedSinceOpened,
+  changedRoutines,
   copyIntoRest,
   copyWeekInto,
   copyWorkoutInto,
@@ -14,6 +16,7 @@ import {
   draftRoutines,
   dropRow,
   duplicateRequest,
+  editedRoutine,
   filledWeeks,
   hasOwnTargets,
   isProgramDraftDirty,
@@ -417,5 +420,33 @@ describe('a routine added from the Routines tab', () => {
     const [, added] = next.weeks[0].rows;
     expect(added.routineId).toBeLessThan(0);
     expect(next.again[added.routineId]).toBe(1);
+  });
+});
+
+// One person on one device was asked whether to save over their own change (Duet, 2027-01-01, R03).
+describe('a routine edited from inside the builder', () => {
+  const legs = { id: 11, week: 1, routineId: 1, name: 'Legs', targets: [{ stepId: 5, targetWeight: 20, targetReps: null }] };
+  const push = { id: 12, week: 1, routineId: 2, name: 'Push', targets: [{ stepId: 8, targetReps: 5 }] };
+  const program = (workouts, over) => ({ id: 3, name: 'Plan', note: null, timesAround: 1, workouts, ...over });
+  const draft = { ...draftFromProgram(program([legs, push])), name: 'Renamed' };
+  const moved = { ...legs, targets: [] }; // as the server leaves them once its exercise is gone
+
+  it('is not somebody else’s change, whatever became of its targets', () => {
+    expect(changedSinceOpened(draft, program([moved, push]))).toBe(true);
+    expect(changedSinceOpened(editedRoutine(draft, 1), program([moved, push]))).toBe(false);
+    expect(changedSinceOpened(editedRoutine(draft, 1), program([legs, push]))).toBe(false);
+  });
+
+  it('hides nothing else: another routine’s targets, a name, a week, or another routine in its place', () => {
+    const edited = editedRoutine(draft, 1);
+    expect(changedSinceOpened(edited, program([moved, { ...push, targets: [] }]))).toBe(true);
+    expect(changedSinceOpened(edited, program([moved, push], { name: 'Theirs' }))).toBe(true);
+    expect(changedSinceOpened(edited, program([moved, { ...push, week: 2 }]))).toBe(true);
+    expect(changedSinceOpened(edited, program([{ ...moved, routineId: 9 }, push]))).toBe(true);
+  });
+
+  it('leaves the draft of another program alone', () => {
+    expect(editedRoutine(draft, 99)).toBe(draft);
+    expect(isProgramDraftDirty(editedRoutine(draftFromProgram(program([legs])), 1))).toBe(false);
   });
 });

@@ -236,8 +236,8 @@ export function UIProvider({ children }) {
     try {
       await dlg.onConfirm();
     } finally {
-      // Only its own: what it ran can ask a question too.
-      setConfirmDialog((now) => (now === dlg ? null : now));
+      // Only its own: what it confirmed can have asked a question since (Duet, 2027-01-01, R07).
+      setConfirmDialog((open) => (open === dlg ? null : open));
     }
   }, [confirmDialog]);
 

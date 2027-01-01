@@ -346,10 +346,26 @@ describe('RoutineBuilder: saving', () => {
     renderAt('/app/routines/9/edit');
     fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day v2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(openConfirm).toHaveBeenCalledWith('This routine changed since you opened it.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
+    await waitFor(() => expect(openConfirm).toHaveBeenCalledWith('This routine changed since you opened it. Saving yours replaces those changes.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
     expect(updateRoutine).not.toHaveBeenCalled();
     await act(async () => openConfirm.mock.calls[0][1]());
     expect(updateRoutine.mock.calls[0][2].name).toBe('Push day v2');
+  });
+
+  // One that failed once saved over the next change without a word (Duet, 2027-01-01, R02).
+  it('asks again after a save that failed', async () => {
+    updateRoutine.mockRejectedValue(new Error('offline'));
+    listRoutines.mockResolvedValue([push]);
+    renderAt('/app/routines/9/edit');
+    fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day v2' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalledTimes(1));
+    listRoutines.mockResolvedValue([{ ...push, exercises: [push.exercises[0], { ...push.exercises[1], note: 'Slowly' }] }]);
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' })); // once the first one's spinner is over
+      expect(openConfirm).toHaveBeenCalledWith(expect.any(String), expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' }));
+    });
+    expect(updateRoutine).toHaveBeenCalledTimes(1);
   });
 
   it('saves without a question when nothing else changed it', async () => {

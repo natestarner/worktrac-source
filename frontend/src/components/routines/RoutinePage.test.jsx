@@ -490,6 +490,44 @@ describe('RoutinePage', () => {
       });
     });
 
+    // From Log's card, Trends, its address, or back on this person: nothing says which workout, and the page had the
+    // routine's own numbers and a Start that counted for nothing (Duet, 2027-01-01, R09 and R11).
+    describe('without being told which workout', () => {
+      const targets = [{ stepId: 71, targetWeight: 95, targetReps: 8, targetUnit: 'lb' }];
+      const weeks = [{ id: 11, week: 1, routineId: 7, name: 'Strongman Odds' }, { id: 12, week: 2, routineId: 7, name: 'Strongman Odds', targets }, { id: 13, week: 3, routineId: 9, name: 'Morning Circuit' }];
+      const done = (workoutId) => ({ key: `k${workoutId}`, kind: 'DONE', lap: 1, workoutId, happenedAt: `2026-12-${workoutId + 10}T10:00:00Z` });
+      const openAlone = (held) => {
+        useAuth.mockReturnValue({ account: { earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Nate' }] });
+        useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...strongman, programId: 3 }], loading: false, isFetching: false, updatedAt: 1 }));
+        listPrograms.mockResolvedValue([{ ...program(held), workouts: weeks }]);
+        renderPage(7, { from: 'log' });
+      };
+      const startsAs = async (from) => waitFor(() => {
+        fireEvent.click(screen.getByRole('button', { name: 'Start Strongman Odds' }));
+        expect(startRoutine).toHaveBeenLastCalledWith(expect.objectContaining({ id: 7 }), from);
+      });
+
+      it('still offers the program to somebody who is not doing it', async () => {
+        openAlone(null);
+        expect(await screen.findByRole('button', { name: 'Start program' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Start Strongman Odds' })).toBeNull();
+      });
+
+      it('is their next workout, with that week’s targets', async () => {
+        openAlone({ ...mine, entries: [done(11)] });
+        expect(await screen.findByText('Week 2, with its own targets.')).toBeInTheDocument();
+        expect(screen.getByText(/95 lb/)).toBeInTheDocument();
+        await startsAs({ slot: { programId: 3, lap: 1, week: 2, weekNumber: 2, workoutId: 12 }, people: [] });
+      });
+
+      it('is the routine alone when something else is next', async () => {
+        openAlone({ ...mine, entries: [done(11), done(12)] });
+        await act(async () => {});
+        expect(screen.queryByText(/with its own targets/)).toBeNull();
+        await startsAs(null);
+      });
+    });
+
     it('offers nothing to start to somebody who may only look', async () => {
       useAccountAccess.mockReturnValue({ canWritePerson: () => false });
       open(program(null));
