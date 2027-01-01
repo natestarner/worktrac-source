@@ -32,6 +32,7 @@ import {
   IconMinimize,
   IconPause,
   IconPlay,
+  IconPlus,
   IconSkipBack,
   IconSkipForward,
   IconSwap,
@@ -56,10 +57,11 @@ import { animate } from '../../lib/motion';
 import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { planGroups } from './planGroups';
+import AddSomeoneSheet from './AddSomeoneSheet';
 import PersonSheet from './PersonSheet';
 import SpokenSwitch from './SpokenSwitch';
 import { canSpeak } from '../../lib/native';
-import { useJoinRun } from './useJoinRun';
+import { useCanJoin, useJoinRun } from './useJoinRun';
 import { FollowerControls, StarterPresence, hasFollower } from './FollowAlong';
 import askToLeave from './askToLeave';
 
@@ -148,6 +150,7 @@ function Playing() {
   // may move on under it.
   const [sheet, setSheet] = useState(null);
   const [showPlan, setShowPlan] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [videoFor, setVideoFor] = useState(null);
   const putAwayRun = usePutAwayRun(queryClient);
 
@@ -156,6 +159,10 @@ function Playing() {
   // own phone is that phone's.
   const tiles = run.people.filter((p) => !p.away).map((p) => ({ id: p.personId, gone: p.to != null }));
   const together = view.people.length > 1 || tiles.length > 1;
+  // A family routine with one person in it, and somebody left to add: the routine's list offers "Add someone". With
+  // two or more it is behind a person's name, and a phone that joined somebody else's run adds nobody.
+  const canJoin = useCanJoin();
+  const canAdd = play.role === 'starter' && tiles.length === 1 && !hasFollower(play) && canJoin.length > 0;
   // The exercise this moment is about: the one under way, or (getting ready, resting) the one coming.
   const focusStep = onStep ? view.step : view.nextStep;
   const focusRow = rowOf(focusStep);
@@ -442,7 +449,24 @@ function Playing() {
         )}
       </div>
 
-      {showPlan && <PlanSheet view={view} run={run} personOf={personOf} rowOf={rowOf} onClose={() => setShowPlan(false)} />}
+      {showPlan && (
+        <PlanSheet
+          view={view}
+          run={run}
+          personOf={personOf}
+          rowOf={rowOf}
+          onClose={() => setShowPlan(false)}
+          onAdd={
+            canAdd
+              ? () => {
+                  setShowPlan(false);
+                  setAdding(true);
+                }
+              : null
+          }
+        />
+      )}
+      {adding && <AddSomeoneSheet onClose={() => setAdding(false)} />}
       {sheet && <PersonSheet {...sheet} view={view} together={together} onClose={() => setSheet(null)} />}
       {videoFor && (
         <ExerciseVideoSheet
@@ -776,13 +800,25 @@ function planTarget(run, step, personId, exercise) {
 // rounds really done ("×3", "1/3", the check: Nate, 2026-12-26), and the round under way
 // has no second mark: the step on screen is highlighted with its live time, the ones behind it are muted, and a
 // skipped one says so. Rests are slim lines; each person's target is a tag.
-function PlanSheet({ view, run, personOf, rowOf, onClose }) {
+function PlanSheet({ view, run, personOf, rowOf, onClose, onAdd }) {
   const together = view.people.length > 1;
   const focus = view.kind === SEGMENT.STEP ? view.stepIndex : view.nextStepIndex;
 
   return (
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
       {canSpeak() && <SpokenSwitch sample={spokenWarning(view) ?? 'Voice cues on'} help />}
+      {onAdd && (
+        <div className="settings-switch-row plan-who">
+          <div>
+            <div className="settings-switch-label">Who&rsquo;s doing this</div>
+            <div className="spoken-switch-line">Just {personOf(view.people[0]).name}</div>
+          </div>
+          <Button variant="ghost" size="sm" onClick={onAdd}>
+            <IconPlus size={16} />
+            Add someone
+          </Button>
+        </div>
+      )}
       {planGroups(run, view).map((group) => {
         const { circuit, rounds, loose } = group;
         const repeats = rounds > 1;

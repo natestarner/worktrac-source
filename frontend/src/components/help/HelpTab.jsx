@@ -1114,7 +1114,8 @@ export default function HelpTab() {
           </p>
           <p>
             Tap someone&rsquo;s name to see their exercise, with <T>Swap</T> to change it, <T>Drop out</T>, or{' '}
-            <T>Add someone</T> partway.
+            <T>Add someone</T> partway. Started it on your own? <T>Add someone</T> is under <T>Routine</T> at the top, and they join at
+            the step on screen.
             Whoever drops out stays on screen, dimmed: tap them to rejoin. The big picture is the exercise most
             of you are doing, and anyone doing another has it by their name. On your own, <T>Swap</T> is
             by the exercise when it has alternatives. A swap here covers the rounds still to come, today only.
@@ -3045,7 +3046,8 @@ function ProgramsHelp() {
       <p>
         On Huddle Pro, where your clients can&rsquo;t see each other, tick the clients it is for: each gets their own copy, from
         you, with the sets and reps and not your weights. Change one client&rsquo;s and the others stay as they are. Leave{' '}
-        <T>Let them know</T> on and each client with their own login hears that it is ready.
+        <T>Let them know</T> on and each client with their own login hears that it is ready. An assistant does the same from your
+        own program&rsquo;s page, with <T>Start for clients</T>.
       </p>
       <p>
         Your next workout is the first card on the <T>Log</T> tab, and <T>Start</T> works on any day. It counts once

@@ -54,6 +54,7 @@ class ProgramGivingTest extends AbstractIntegrationTest {
 
     private String trainer;
     private String client;
+    private String trainerEmail;
     private String caseyEmail;
     private long riley;
     private long casey;
@@ -63,7 +64,7 @@ class ProgramGivingTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUpPractice() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        String trainerEmail = "giving-riley-" + suffix + "@example.com";
+        trainerEmail = "giving-riley-" + suffix + "@example.com";
         caseyEmail = "giving-casey-" + suffix + "@example.com";
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, trainerEmail, "Riley");
         trainer = registered.get("token").asText();
@@ -169,6 +170,37 @@ class ProgramGivingTest extends AbstractIntegrationTest {
         start(casey, only(trainer, casey), Map.of("personIds", List.of(drew)));
         assertThat(only(trainer, drew).get("sourceName").asText()).isEqualTo("Riley");
         assertThat(only(trainer, drew).toString()).doesNotContain("Casey");
+    }
+
+    @Test
+    @DisplayName("an assistant starts a client on the trainer's program, which stays as it was, and nobody they can't write for")
+    void fromTheAssistant() throws Exception {
+        String email = "giving-jordan-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        long jordan = ok(send(HttpMethod.POST, trainer, "/api/people", Map.of("name", "Jordan"))).get("id").asLong();
+        mockMvc.perform(post("/api/auth/test/member").header("X-E2E-Test-Key", TEST_KEY)
+                .param("ownerEmail", trainerEmail).param("personName", "Jordan")
+                .param("memberEmail", email).param("password", "password123")).andExpect(status().isNoContent());
+        send(HttpMethod.PUT, trainer, "/api/account/logins/" + jordan + "/role", Map.of("role", "MANAGER")).andExpect(status().is2xxSuccessful());
+        String assistant = ok(send(HttpMethod.POST, null, "/api/auth/login", Map.of("email", email, "password", "password123")))
+                .get("token").asText();
+        JsonNode before = only(trainer, riley);
+        String start = people(riley) + "/programs/" + id(program) + "/start";
+
+        ok(send(HttpMethod.POST, assistant, start, Map.of("personIds", List.of(casey, jordan))));
+        assertThat(only(client, casey).get("copyOfId").asLong()).isEqualTo(id(program));
+        // From whoever gives it, as anything else an assistant gives.
+        assertThat(only(client, casey).get("sourceName").asText()).isEqualTo("Jordan");
+        assertThat(only(assistant, jordan).get("mine").get("endedAt").isNull()).isTrue();
+
+        // Not the trainer, alone, among others or by naming nobody: and then nobody is started.
+        for (Map<String, Object> body : List.<Map<String, Object>>of(Map.of("personIds", List.of(riley)), Map.of("personIds", List.of(drew, riley)), Map.of())) {
+            send(HttpMethod.POST, assistant, start, body).andExpect(status().isForbidden());
+        }
+        assertThat(ok(send(HttpMethod.GET, trainer, people(drew) + "/programs", null))).isEmpty();
+        // The program itself stays the trainer's.
+        send(HttpMethod.DELETE, assistant, people(riley) + "/programs/" + id(program), null).andExpect(status().isForbidden());
+        send(HttpMethod.POST, client, start, Map.of("personIds", List.of(casey))).andExpect(status().isNotFound());
+        assertThat(only(trainer, riley)).isEqualTo(before);
     }
 
     private void start(long personId, JsonNode which, Map<String, Object> body) throws Exception {

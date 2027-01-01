@@ -19719,6 +19719,16 @@ button.history-group-label--program {
   margin-bottom: var(--space-4);
 }
 
+/* Who is in a family routine, in the player's list, when that is one person: "Add someone" ends at the switch's edge. */
+.plan-who {
+  margin-bottom: var(--space-4);
+}
+
+.plan-who > .btn {
+  flex: none;
+  margin-right: calc(-1 * var(--space-3));
+}
+
 .spoken-switch-line {
   margin-top: 2px;
   color: var(--color-muted);

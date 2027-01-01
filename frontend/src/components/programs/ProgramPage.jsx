@@ -116,7 +116,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const keepPlace = useKeepPlace();
   const { activePersonId, programDraft, clearProgramDraft, activeRoutineId } = useAppState();
   const { account, people } = useAuth();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, hasPrivateClients, selfPersonId } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openProgramBuilder } = useOpenProgramBuilder(programs);
@@ -212,7 +212,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
       <Button style={{ flex: 1 }} onClick={() => openProgramBuilder(program.id)}>Edit</Button>
     </OfflineDisabledWrap>
   );
-  const starts = canWrite && (doing ? (
+  // An assistant, on the trainer's own page: they change nothing here, and give it to the clients (Nate, 2027-01-01).
+  const givesToClients = !canWrite && hasPrivateClients && (people ?? []).some((p) => canWritePerson(p.id) && p.id !== selfPersonId);
+  const starts = givesToClients ? (
+    <OfflineDisabledWrap explain message="Starting a program needs a connection.">
+      <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('add')}>{`Start for ${accountVocab(account?.vocab).member}s`}</Button>
+    </OfflineDisabledWrap>
+  ) : canWrite && (doing ? (
     plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.startOver()}>Do it again</Button>
   ) : (
     <StartProgram program={program} personId={activePersonId} onStarted={showWeeks} />

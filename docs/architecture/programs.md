@@ -301,6 +301,10 @@ the program already gets a copy of their own (`ProgramGiving`), made the way Add
 it, the sets and reps come along, and weights don't, because the trainer's are the trainer's. No rule about who sees what
 changed for it.
 
+- **An assistant gives the trainer's own program** with "Start for clients" on the trainer's page (Nate, 2027-01-01). They can
+  read that page but not write for the trainer, so for these accounts the server asks for reading the page's person and for
+  writing everybody ticked. Nobody is ticked for them, and the trainer's own days aren't suggested. It shows only with a
+  client to start; the program and the trainer's place in it stay as they were.
 - It is **from whoever gives it**, by their name here, also when it was another client's program that was given on.
 - Its routines are marked as assigned, so a client can't share them by link, as with a routine from Copy to.
 - Given again, it is the copy they have, with their place, unless the trainer has changed the program since: then it is a new

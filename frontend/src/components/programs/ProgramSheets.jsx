@@ -215,14 +215,17 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 // 2027-01-01); null where it is the one program for everybody.
 export function StartProgramSheet({ program, people, activePersonId, doing, inThis, reminder = null, each = null, onStart, onClose }) {
   const adding = inThis?.has(activePersonId) === true;
+  // From the page of somebody it can't be started for: an assistant on the trainer's.
+  const forOthers = !people.some((p) => p.id === activePersonId);
   const free = people.filter((p) => !inThis?.has(p.id));
-  const [picked, setPicked] = useState(() => new Set(!adding ? [activePersonId] : free.length === 1 ? [free[0].id] : []));
+  const [picked, setPicked] = useState(() => new Set(!adding && !forOthers ? [activePersonId] : free.length === 1 ? [free[0].id] : []));
   const [week, setWeek] = useState(null);
-  const [days, setDays] = useState(adding ? null : (program.mine?.trainingDays ?? null)); // started again, it is on the days it was
+  const [days, setDays] = useState(adding || forOthers ? null : (program.mine?.trainingDays ?? null)); // started again, it is on the days it was
   const [remindAt, setRemindAt] = useState(undefined);
   const [asking, setAsking] = useState(null); // 'week' | 'days'
   const [letThemKnow, setLetThemKnow] = useState(true);
   const hintId = useId();
+  const asksWho = people.length > 1 || forOthers;
   const plan = planOf({ ...program, mine: null });
   const at = week ?? plan.weeks[0];
   const chosen = people.filter((p) => picked.has(p.id) && !inThis?.has(p.id));
@@ -270,8 +273,8 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
   return (
     // The first thing that takes the focus is a tick, which would be scrolled to and leave the question out of sight.
     <Modal title={adding ? 'Add someone' : `Start ${program.name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
-      {people.length > 1 && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
-      {people.length > 1 && (
+      {asksWho && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
+      {asksWho && (
         <div className="program-people" role="group" aria-label="People starting this program">
           {people.map((p) => (
             <label key={p.id} className="who-picker-person pressable">
@@ -294,7 +297,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
           ))}
         </div>
       )}
-      {people.length === 1 && doing[people[0].id] && (
+      {!asksWho && doing[people[0].id] && (
         <p className="program-sheet-sub">This stops {doing[people[0].id]}. It keeps your place.</p>
       )}
       {givesIt && each && <p className="program-copy-note">Each {each} gets their own copy and can’t see the others.</p>}

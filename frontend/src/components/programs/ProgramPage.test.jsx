@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +30,8 @@ vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: mockShowT
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 let mockCanWrite = true;
-vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
+let mockAccess = {};
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite, ...mockAccess }) }));
 let mockJoinable = new Map();
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: ({ enabled }) => (enabled ? mockJoinable : new Map()) }));
 vi.mock('../routines/JoinRow', () => ({ default: ({ group, routineName }) => <p>{`${group.starterName} is doing ${routineName} now`}</p> }));
@@ -64,6 +65,7 @@ function open(held, state = null) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockCanWrite = true;
+  mockAccess = {};
   mockJoinable = new Map();
   useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'loading' });
   window.scrollTo = vi.fn();
@@ -171,6 +173,75 @@ it('gives clients who can’t see each other a copy each, says so, and offers to
   expect(await sheet.findByRole('switch', { name: 'Let them know' })).toBeChecked();
   fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
   await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8], letThemKnow: true })));
+});
+
+// Nate, 2027-01-01: the trainer's assistant starts clients on the trainer's program, from the trainer's own page.
+describe('an assistant on the trainer’s program', () => {
+  const PRACTICE = { id: 1, earlyAccess: ['programs'], plan: 'PRO', membersSeeEveryone: false, vocab: { member: 'client' } };
+  const SAM = { id: 7, name: 'Sam' };
+  const JORDAN = { id: 8, name: 'Jordan' };
+  const ANA = { id: 9, name: 'Ana' };
+  const assistant = { canWritePerson: (id) => id !== 7, hasPrivateClients: true, selfPersonId: 8 };
+  const forClients = () => screen.queryByRole('button', { name: 'Start for clients' });
+  beforeEach(() => listRoster.mockResolvedValue([]));
+
+  it('starts it for the clients they tick, and nobody is ticked for them', async () => {
+    startProgram.mockResolvedValue(program());
+    mockAccess = assistant;
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, JORDAN, ANA] });
+    // The trainer does it themselves, on days of their own.
+    open([program({ mine: { ...program().mine, trainingDays: 5 } })]);
+    listPrograms.mockImplementation(async (id) => (id === 7 ? [program()] : []));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start for clients' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Start Strong at Home' }));
+    expect(sheet.queryByRole('checkbox', { name: 'Sam' })).toBeNull();
+    expect(sheet.getByRole('checkbox', { name: 'Jordan' })).not.toBeChecked();
+    expect(sheet.getByRole('button', { name: 'Start program' })).toBeDisabled();
+    fireEvent.click(sheet.getByRole('checkbox', { name: 'Ana' }));
+    expect(sheet.getByText('Each client gets their own copy and can’t see the others.')).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+    await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, { personIds: [9], startAt: { lap: 1, week: 1 }, trainingDays: null }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Strong at Home started for Ana'));
+    // Nothing else of the trainer's is theirs to change.
+    expect(screen.queryByRole('button', { name: /^More: / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('names the one client there is, ticked', async () => {
+    mockAccess = { ...assistant, selfPersonId: null };
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, ANA] });
+    open([program({ mine: null })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start for clients' }));
+    expect(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Ana' })).toBeChecked();
+  });
+
+  it('is not there without a client, where everyone sees everyone, or for who may change it', async () => {
+    const cases = [
+      [assistant, PRACTICE, [SAM, JORDAN]],
+      [{ ...assistant, hasPrivateClients: false }, { ...PRACTICE, membersSeeEveryone: true }, [SAM, JORDAN, ANA]],
+      [{ canWritePerson: () => true, hasPrivateClients: true }, PRACTICE, [SAM, JORDAN, ANA]],
+      [{ canWritePerson: () => false, hasPrivateClients: false }, PRACTICE, [SAM]],
+    ];
+    for (const [access, account, people] of cases) {
+      mockAccess = access;
+      useAuth.mockReturnValue({ account, people });
+      const { unmount } = open([program()]);
+      await screen.findByRole('heading', { name: 'Strong at Home' });
+      expect(forClients()).toBeNull();
+      unmount();
+    }
+  });
+
+  it('says it needs a connection', async () => {
+    mockAccess = assistant;
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, JORDAN, ANA] });
+    open([program()]);
+    await screen.findByRole('button', { name: 'Start for clients' });
+    act(() => onlineManager.setOnline(false));
+    fireEvent.click(forClients());
+    expect(mockShowToast).toHaveBeenCalledWith('Starting a program needs a connection.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 it('leaves somebody already in this program where they are', async () => {

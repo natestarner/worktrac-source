@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -196,7 +197,7 @@ export default function ExerciseDetail({
   // When the past workout being edited began, or null for today's: "Last time" is the workout before it.
   editingStartedAt = null,
   // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
-  liveSession,
+  liveSession: liveSessionAbove,
   refetchLiveSession,
   // Where to go once this exercise is deleted (back to where it was opened from). The "← Log" link
   // itself is LogTab's, so it
@@ -257,6 +258,10 @@ export default function ExerciseDetail({
   // (utils/distance.js#distanceStyleOf). Like trackingType it varies by exercise, never by connection.
   distanceStyle = null,
 }) {
+  // Read here as well as handed down: a workout's first set says it saved before the Log page above has drawn again
+  // with the new workout's id, and for that frame the set was in neither list (nightly run, 2027-01-01).
+  const { session: liveSessionNow } = useLiveSession(personId);
+  const liveSession = liveSessionAbove?.id == null && liveSessionNow?.id != null ? liveSessionNow : liveSessionAbove;
   const { account, people } = useAuth();
   const { canWritePerson, isMember } = useAccountAccess();
   const canWrite = canWritePerson(personId);

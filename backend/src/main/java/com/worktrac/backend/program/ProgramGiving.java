@@ -49,11 +49,16 @@ public class ProgramGiving {
 
     @Transactional
     public ProgramDto start(AccountAccess access, Long personId, Long programId, StartProgramRequest request) {
-        Person person = personService.requireWritablePerson(personId, access);
+        // Where people can't see each other, whoever may read the page it is on may give it: an assistant, from the
+        // trainer's own page, which stays as it is (Nate, 2027-01-01). Everybody it is started for is theirs to write
+        // for, or it is refused.
+        boolean together = access.membersSeeEveryone();
+        Person person = together
+                ? personService.requireWritablePerson(personId, access) : personService.requireVisiblePerson(personId, access);
         Program program = programService.requireVisible(access, person, programId);
         Set<Long> starting = request.personIds() == null || request.personIds().isEmpty()
                 ? Set.of(person.getId()) : new LinkedHashSet<>(request.personIds());
-        if (access.membersSeeEveryone()) {
+        if (together) {
             programService.start(access, personId, programId, request);
         } else {
             for (Long id : starting) {

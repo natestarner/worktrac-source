@@ -40,6 +40,8 @@ say "assign a routine", until Nate decides how giving a program is sold.
 - **Duplicate sends `copyOf`**: that program's own routines may be named in the save and are copied. Nothing anybody did comes along.
 - **Started for somebody who can't see it, they get a copy of their own** (`ProgramGiving`; Nate, 2027-01-01), from whoever
   gives it and never whose it was: no client is ever in a program with another. Sets and reps go along, weights don't.
+  An assistant gives the trainer's from the trainer's own page ("Start for clients"): seeing the page is enough there, and
+  everybody ticked must be theirs to write for.
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.

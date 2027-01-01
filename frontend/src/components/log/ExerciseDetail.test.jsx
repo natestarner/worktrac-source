@@ -2131,6 +2131,21 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     expect(screen.queryByText(/Saving/)).not.toBeInTheDocument();
   });
 
+  // The Log page hands down the new workout's id a frame after the save is known here: the prop never changes in this
+  // test, and the set must stay all the same (nightly run, 2027-01-01).
+  it("keeps a workout's first set on screen once it is saved, before the page above knows the workout", async () => {
+    listSessionSets.mockResolvedValue([]);
+    let resolveLog;
+    logLiveSet.mockReturnValue(new Promise((resolve) => { resolveLog = resolve; }));
+    renderExerciseDetail({ liveSession: null });
+    fireEvent.click(await screen.findByText('Log set'));
+    expect(await screen.findByText(/Saving/)).toBeInTheDocument();
+    listSessionSets.mockResolvedValue([{ id: 201, weight: 135, reps: 8, unit: 'lb' }]);
+    resolveLog({ isPR: false, best: null, session: { id: 101, startedAt: new Date().toISOString() }, set: { id: 201 } });
+    await waitFor(() => expect(screen.queryByText(/Saving/)).toBeNull());
+    expect(await within(setsList()).findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
   // Logging the very first set of a brand-new workout has no live session yet, so
   // onMutate has nowhere to write an optimistic row (queryKeys.sessionSets needs a real
   // session id). Without a placeholder, the "This workout" section stays entirely absent

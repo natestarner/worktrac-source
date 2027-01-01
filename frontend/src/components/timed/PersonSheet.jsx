@@ -10,9 +10,10 @@ import SectionLabel from '../shared/SectionLabel';
 import { IconPlus, IconSwap } from '../shared/icons';
 import { ExerciseOptions } from '../swap/ExerciseOptions';
 import { SwapChoices } from '../swap/SwapSheet';
+import AddSomeoneSheet from './AddSomeoneSheet';
 import { usePlayPeople } from './playPeople';
 import { barDetail, clockText, targetText } from './playText';
-import { useCanJoin, useJoinRun } from './useJoinRun';
+import { useCanJoin } from './useJoinRun';
 
 // One person's sheet in the player, from their name (Nate, 2026-12-26: it replaced the people button and its
 // drop-out list): the exercise they do here, marking them done, dropping out, and adding somebody. On your
@@ -31,7 +32,6 @@ export default function PersonSheet({ personId, index, view, together, onClose }
   const { exercises } = useExercises();
   const byId = useMemo(() => new Map(exercises.map((e) => [String(e.id), e])), [exercises]);
   const canJoin = useCanJoin();
-  const join = useJoinRun();
   const [adding, setAdding] = useState(false);
   // 'closed', 'open', or 'picked': closed again, with the focus back on Swap.
   const [list, setList] = useState(together ? 'closed' : 'open');
@@ -48,31 +48,7 @@ export default function PersonSheet({ personId, index, view, together, onClose }
   const swapped = step && String(doing.exerciseId) !== String(step.exerciseId);
   const detailOf = (option) => targetText(targetFor(step, personId, option));
 
-  if (adding) {
-    return (
-      <Modal title="Add someone" onClose={onClose} align="bottom" width={480} initialFocus="dialog">
-        <ul className="player-people">
-          {canJoin.map((p) => (
-            <li key={p.id}>
-              <span>{p.name}</span>
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label={`Bring ${p.name} in`}
-                onClick={() => {
-                  join(p.id);
-                  onClose();
-                }}
-              >
-                Join
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <p className="player-people-hint">Joining counts from the step on screen.</p>
-      </Modal>
-    );
-  }
+  if (adding) return <AddSomeoneSheet onClose={onClose} />;
 
   const when = now ? `Now \u00b7 ${clockText(view)}` : coming ? `Next \u00b7 ${barDetail(view)}` : (doing?.exerciseName ?? '');
   const swapTitle = `Swap ${doing?.exerciseName ?? 'exercise'}`;

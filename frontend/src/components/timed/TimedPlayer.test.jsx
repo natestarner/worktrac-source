@@ -298,6 +298,52 @@ describe('TimedPlayer', () => {
     vi.unstubAllGlobals();
   });
 
+  // Nate, 2027-01-01: somebody who started a family routine alone can still bring the others in.
+  describe('"Add someone" in the routine list', () => {
+    const openList = () => fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const addButton = () => screen.queryByRole('button', { name: 'Add someone' });
+    const starter = (extra = {}) => Object.assign(play, { role: 'starter' }, extra);
+
+    it('brings somebody in from the step on screen, and the clock keeps running', () => {
+      setRun(runAt(1, 18_000, { routineId: 5, people: [{ personId: 7, runKey: 'k7', groupKey: 'g', from: 0, to: null }] }));
+      starter();
+      mount();
+      openList();
+      expect(screen.getByText('Just Nate')).toBeInTheDocument();
+      fireEvent.click(addButton());
+      const sheet = screen.getByRole('dialog', { name: 'Add someone' });
+      expect(screen.queryByRole('dialog', { name: 'Intervals' })).toBeNull();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Bring Max in' }));
+      expect(play.addPerson).toHaveBeenCalledWith(expect.objectContaining({ personId: 8, groupKey: 'g' }), null, expect.anything());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(play.pause).not.toHaveBeenCalled();
+    });
+
+    it('is not offered with two in it, nobody left, a routine of your own, or a phone that follows', () => {
+      const two = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+      const one = [two[0]];
+      const cases = [
+        [two, { role: 'starter' }, [7, 8, 9]],
+        // Dropped out: their own tile is the way back.
+        [[two[0], { ...two[1], to: 1 }], { role: 'starter' }, [7, 8, 9]],
+        [one, { role: 'starter' }, [7]],
+        [one, { role: null }, [7, 8]],
+        [one, { role: 'follower' }, [7, 8]],
+        [one, { role: 'starter', group: { heardAt: Date.now(), view: { members: [{ personId: 8, joinedAt: 'x', followState: 'following' }] } } }, [7, 8]],
+      ];
+      for (const [people, extra, household] of cases) {
+        useAuth.mockReturnValue({ people: household.map((id) => ({ id, name: `P${id}` })) });
+        setRun(runAt(1, 18_000, { people }));
+        starter(extra);
+        const { unmount } = mount();
+        openList();
+        expect(screen.getByRole('dialog', { name: 'Intervals' })).toBeInTheDocument();
+        expect(addButton()).toBeNull();
+        unmount();
+      }
+    });
+  });
+
   it('names the round and the step of a circuit', () => {
     const steps = [1, 2].flatMap((round) => [0, 1].map((i) => ({ ...STEPS[i], baseIndex: i, section: 'main', round, restAfterSeconds: 0 })));
     setRun(runAt(3, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));

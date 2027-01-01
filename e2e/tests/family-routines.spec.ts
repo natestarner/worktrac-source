@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, startNewRoutine, tapLogSet } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { openPersonSheet, openProfile } from './support/peopleList';
 import { enterReorder, openRoutineMenu, routineCard, routineMenuItem, routineNames } from './support/routineCards';
@@ -205,6 +205,14 @@ test.describe('Family routines', () => {
     await waitForOutboxDrain(page);
     await routinesTab(page).click();
     await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
+    // Until it is finished its card says "You're doing this now", with no Start.
+    for (const name of ['Lily', 'Nate']) {
+      await personPill(page, name).click();
+      await page.getByRole('button', { name: 'Finish routine' }).first().click();
+      await page.getByRole('dialog', { name: /^End .*workout\?$/ }).getByRole('button', { name: 'End workout' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    await waitForOutboxDrain(page);
     await page.reload();
     await routinesTab(page).click();
     await page.getByRole('button', { name: /^Start / }).click();
@@ -219,8 +227,6 @@ test.describe('Family routines', () => {
     await expect(ask.getByRole('checkbox', { name: 'Sam' })).toBeChecked();
     await expect(ask.getByRole('button', { name: 'Start for 3' })).toBeVisible();
     await ask.getByRole('checkbox', { name: 'Sam' }).uncheck();
-    // Both are still partway through it, and starting begins it again for them.
-    await expect(ask.getByText('Partway through this one. Starting begins it again.', { exact: true })).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
 
