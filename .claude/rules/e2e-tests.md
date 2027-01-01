@@ -34,7 +34,7 @@ Each rule's full story, measurements and reproductions are in `docs/architecture
 - **Before believing a failure**, look for the "died during this run" banner, then run
   `bash scripts/deaths.sh`. Scattered unrelated failures, `smoke.spec.ts` included, mean the stack.
 - Don't run anything heavy beside a full suite. `rc=127` tells you nothing; read `mem-at-exit`.
-- **Don't change how the frontend launches** (`scripts/detach-launch.js`); `nohup` was the bug.
+- **Don't change how the frontend launches** (`scripts/detach-launch.js`, never `nohup`; `dev-stack.md`).
 - An overloaded backend presents as "offline" (15s aborts). Suspect load first when a connectivity
   assertion fails in an unrelated spec.
 - Don't use `--workers=1` to decide whether a failure is real. Read the failure.

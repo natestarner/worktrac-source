@@ -7,8 +7,7 @@ description: Ship the current worktree's branch to the lower environment — doc
 
 Ship the change on the **current worktree's branch** all the way to the **lower**
 environment. Run this only when the user explicitly invokes it (after their own local
-testing) -- or, in the Duet build loop, after a clean Duet round with CI green when Duet's brief
-for that feature allows it (`docs/duet-loop/README.md`, "Shipping"). Once invoked, run **fully autonomously** through all steps below and **auto-fix**
+testing). A yes in Duet's brief doesn't count. Once invoked, run **fully autonomously** through all steps below and **auto-fix**
 failures — subject to the guardrails.
 
 Four steps have their detail in a file beside this one. Read it when you reach the step, not before:
@@ -80,8 +79,8 @@ start of a long skill is kept.
 
 ### 1. Document requirements
 Ensure the change is summarized where it belongs before shipping:
-- Update the decision log `docs/exercise-favorites-redesign.md` if this change alters a
-  recorded decision (append a new dated entry; don't rewrite history).
+- If this change makes or alters a decision, record it where `CLAUDE.md`'s "Where new documentation
+  goes" says. Looks and wording go in `docs/brand/standard.md`, "Decided".
 - Document the change to the narrowest place that fits, and review the end-user handbook. **Read
   [documenting.md](documenting.md)**: it has the routing, and the two handbook questions the PR body
   must answer.
@@ -99,6 +98,10 @@ things before you spend minutes on a stack. **Don't run the whole backend suite 
 minutes on this machine, and the PR runs all of it in a few and must pass before merging.
 
 #### e2e — the only pre-merge e2e gate
+
+**Already passed on this exact code?** If the whole suite passed on this same commit, with a clean tree
+and nothing merged in since, don't run it again: say when it passed and go on. The same goes for the
+service-worker suite.
 
 **Read [local-e2e.md](local-e2e.md) and follow it exactly.** In short: never run
 `npx playwright test` directly, start the stack and run the suite in two separate calls, run the

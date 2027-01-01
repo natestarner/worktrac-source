@@ -40,15 +40,11 @@ if [ -f "$SCRIPT_DIR/worktree-env.sh" ]; then
     echo "NOTE: the backend does not hot-reload -- re-run with --restart after backend changes."
   else
     "$SCRIPT_DIR/up.sh"
-    # Starting the stack from inside this script means up.sh and the long test run share one
-    # shell invocation -- the single surviving correlation for the Vite dev server dying
-    # mid-suite (see the KNOWN UNRESOLVED block in up.sh). Reusing an already-running stack
-    # avoids it entirely, so say so rather than letting a full suite silently take the risky
-    # path. This is advice, not a hard failure: a one-shot run usually completes fine.
+    # Two invocations are still the recommended way to run a full suite, so say so. This is advice,
+    # not a hard failure. The mid-suite deaths once blamed on sharing one invocation were a Node bug
+    # (see the SOLVED 2026-09-01 block in up.sh).
     echo "" >&2
-    echo "NOTE: this run STARTED the stack, so up.sh and the suite share one shell invocation --" >&2
-    echo "  the condition under which the Vite dev server has been seen to die mid-suite. For a" >&2
-    echo "  full-suite run, prefer two separate invocations:" >&2
+    echo "NOTE: this run STARTED the stack. For a full-suite run, prefer two separate invocations:" >&2
     echo "     bash scripts/up.sh      # then, separately:" >&2
     echo "     bash scripts/e2e.sh     # reuses the healthy stack" >&2
     echo "" >&2
