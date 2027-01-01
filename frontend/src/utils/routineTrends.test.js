@@ -208,7 +208,7 @@ describe('a routine and the copies programs made of it', () => {
     const done = counted([PUSH, COPY]);
     expect([...done.keys()]).toEqual([3]);
     expect(done.get(3)).toMatchObject({ routineId: 3, routine: PUSH, name: 'Push Day' });
-    expect(done.get(3).times.map((t) => t.startedAt)).toEqual([1, 4, 8].map((d) => sessionsOf(log, runs).find((s) => s.startedAt === dayAgo(d) || s.entries[0].sets[0].weight === { 1: 145, 4: 140, 8: 135 }[d]).startedAt));
+    expect(done.get(3).times.map((t) => t.entries[0].sets[0].weight)).toEqual([145, 140, 135]);
     const bench = routineExercises(done.get(3), RANGE).find((e) => e.exerciseId === 1);
     expect(bench.points).toHaveLength(3);
   });

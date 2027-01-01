@@ -109,8 +109,9 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
                                     @Param("routineIds") java.util.Collection<Long> routineIds);
 
     // Per routine: [routine_id, times done, the latest run's start (UTC), its key, a person who took part
-    // in it, the listed routine it is a program's own copy of (Routine.isProgramsCopy) or null]. Runs count only with a set. ONE statement for the person's whole Routines list, never one
-    // per routine (the list is opened constantly); the latest run is picked by ROW_NUMBER so its key
+    // in it, the listed routine it is a program's own copy of (Routine.isProgramsCopy) or null].
+    // Runs count only with a set. ONE statement for the person's whole Routines list, never one per routine
+    // (the list is opened constantly); the latest run is picked by ROW_NUMBER so its key
     // comes from the same row as its start. Rows rather than a projection: a native DATETIME2 does not
     // map to Instant, and the database's clock is UTC (application.yml), which RoutineRunService
     // converts from.
