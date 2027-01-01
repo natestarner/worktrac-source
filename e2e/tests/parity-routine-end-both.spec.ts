@@ -54,7 +54,8 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
 
   assert: async (page, { personName }) => {
     await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
-    const ask = page.getByRole('dialog', { name: 'End this workout?' });
+    // Sam is somebody else on Nate's login, and is named (Nate, 2026-12-31).
+    const ask = page.getByRole('dialog', { name: 'End Sam’s workout?' });
     const card = ask.locator('.brand-card');
     await expect(card.getByText(personName, { exact: true })).toBeVisible();
     await expect(card.locator('.brand-card__stat').first()).toHaveText(/^1\s*exercise$/);

@@ -164,7 +164,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1')).toBeVisible();
-    const asking = page.getByRole('dialog', { name: 'End this workout?' });
+    const asking = page.getByRole('dialog', { name: 'End Partner’s workout?' });
     await page.getByRole('button', { name: 'End workout' }).click();
     await asking.getByRole('button', { name: 'End workout' }).click();
     // What to beat next time, and nothing asked.
