@@ -1,5 +1,6 @@
 import { Children } from 'react';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import Facts from '../shared/Facts';
 import SectionLabel from '../shared/SectionLabel';
 import { IconRepeat } from '../shared/icons';
 import { LoopWord, MAIN, SECTION_NAMES } from '../../utils/timedSteps';
@@ -56,7 +57,7 @@ export function StepSheetHead({ exercise, context, contextClassName, end = null,
     <div className="step-editor-head">
       <ExerciseThumb exercise={exercise} />
       <span className="step-editor-head-text">
-        <span className={`step-editor-context${contextClassName ? ` ${contextClassName}` : ''}`}>{context}</span>
+        <span className={`step-editor-context${contextClassName ? ` ${contextClassName}` : ''}`}>{typeof context === 'string' ? <Facts parts={context} /> : context}</span>
         {children}
       </span>
       {end}

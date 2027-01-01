@@ -151,6 +151,12 @@ export function awayText(weeks) {
   return `It’s been ${NUMBERS[weeks]?.toLowerCase() ?? weeks} weeks.`;
 }
 
+// Who else a change to a program is for: everybody's names, or none while it is one person's.
+export function sharedNames(program, people) {
+  const names = program?.family ? (people ?? []).filter((p) => program.people.includes(p.id)).map((p) => p.name) : [];
+  return names.length > 1 ? names : [];
+}
+
 // "From Huddle", "Managed by Nate", or null, as routineCard.js#routineWho says it for a routine.
 export function programWho(program) {
   if (program.sourceName) return `From ${program.sourceName}`;

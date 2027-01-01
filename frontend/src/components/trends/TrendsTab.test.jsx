@@ -268,8 +268,18 @@ describe('the routines', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [PUSH] }));
     renderTrends(twiceAWeek, { runs: { 1: push, 5: push, 8: push } });
     expect(routines().getByRole('heading', { name: 'Your routines · last 12 weeks' })).toBeInTheDocument();
-    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · yesterday.* 1 of 1 exercise up$/ }));
+    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times ?· ?yesterday.* 1 of 1 exercise up$/ }));
     expect(whereabouts()).toEqual({ pathname: '/app/trends/routine/3', state: { from: 'trends' } });
+  });
+
+  // 2.7's end user test, NUM-F11: the listed one deleted, the program's own copy read as the same routine twice.
+  it('says which program a routine is in, where another has its name', () => {
+    const copy = { id: 9, name: 'Push Day', programId: 4, listedRoutineId: 3, exercises: [step(91, 1, 'Bench Press')] };
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [copy] }));
+    const inProgram = [{ ...routineRun(9, 'Push Day'), program: { id: 4, name: 'Spring Build', week: 1 } }];
+    renderTrends(twiceAWeek, { runs: { 1: inProgram, 5: push } });
+    const rows = routines().getAllByRole('button', { name: /^Push Day/ });
+    expect(rows.map((r) => r.textContent.includes('in Spring Build'))).toEqual([true, false]);
   });
 
   it('shows three on a phone and the rest behind All, with a search once there are many', () => {

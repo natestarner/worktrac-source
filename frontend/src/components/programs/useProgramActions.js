@@ -41,7 +41,7 @@ export function useProgramActions(personId, program) {
     skip: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.SKIPPED }),
     undo: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.UNDONE }),
     goTo: ({ lap, week, number }) =>
-      goBackTo({ lap, week, number }, { title: `Go to week ${number}?`, message: `You start again from week ${number}.`, confirmLabel: `Go to week ${number}` }),
+      goBackTo({ lap, week, number }, { title: `Go to week ${number}?`, message: `You start again from week ${number}.`, confirmLabel: 'Go there' }),
     repeat: ({ lap, week, number }) =>
       goBackTo({ lap, week, number }, { title: `Repeat week ${number}?`, message: `Week ${number} starts again from workout 1.`, confirmLabel: 'Repeat' }),
     startOver: (then) => goBackTo({ lap: 1, week: 1, number: 1 }, { title: `Start ${program.name} over?`, message: 'You go back to week 1.', confirmLabel: 'Start over', then }),

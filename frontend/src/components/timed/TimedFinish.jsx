@@ -77,7 +77,9 @@ export default function TimedFinish() {
   const missing = review.missing > 0 && !run.reviewed;
   const takesReps = review.reviewPeople.some((p) => review.linesOf(p.personId).some(lineTakesReps));
   const who = cards[Math.min(shown, cards.length - 1)] ?? review.reviewPeople[0];
-  const openNumbers = () => play.replace((r) => r && { ...r, celebrated: true, reviewOf: who?.personId ?? null });
+  // "Add weights" goes to somebody who misses one, "Log reps" to whoever's card is showing.
+  const asked = (missing && review.missingWeight && review.reviewPeople.find((p) => review.linesOf(p.personId).some((l) => l.rounds.some(needsWeight)))) || who;
+  const openNumbers = () => play.replace((r) => r && { ...r, celebrated: true, reviewOf: asked?.personId ?? null });
   const row = numbersRow(review, { nothingDone, takesReps });
   const askForPerson = householdAsk.due && !nothingDone;
 

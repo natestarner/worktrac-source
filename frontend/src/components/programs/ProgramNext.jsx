@@ -26,6 +26,8 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
 
   const day = nextDay(program);
   const away = weeksAway(plan);
+  // The week they were in, never one they haven't begun: the last with something done in it, up to this one.
+  const again = plan.weeks.slice(0, plan.weeks.indexOf(plan.current) + 1).reverse().find((week) => week.done > 0);
   const group = joinableGroups?.get(String(routine?.id));
   return (
     <section className="program-next" aria-label={program.name}>
@@ -63,15 +65,15 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
           {group && <JoinRow group={group} personId={personId} />}
         </RoutineCard>
       )}
-      {away && (
+      {away && again && (
         <div className="program-away">
           <span>{awayText(away)}</span>
           <button
             type="button"
             className="picker-all-link pressable"
-            onClick={() => repeat(plan.current)}
+            onClick={() => repeat(again)}
           >
-            Repeat week {next.weekNumber}
+            Repeat week {again.number}
           </button>
         </div>
       )}

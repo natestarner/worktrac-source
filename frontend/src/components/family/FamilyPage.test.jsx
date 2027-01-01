@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import Whereabouts from '../../test/Whereabouts';
 import { digestSessions } from '../../utils/statsFromHistory';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import FamilyPage from './FamilyPage';
+import { facts } from '../../test/facts';
 
 // Everything under each person's History is real: the sums, the board and the journal (utils/familyPage.js).
 const state = vi.hoisted(() => ({ account: null, people: [], selectPerson: null }));
@@ -63,6 +65,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('FamilyPage', () => {
+  // 2.7's end user test, GAP-F3: without signal it left out what waits, and didn't say so.
+  it('says without signal how old it is', () => {
+    onlineManager.setOnline(false);
+    const from = (feed) => ({ ...feed, updatedAt: NOW });
+    renderFamily({ 1: from(HOUSE[1]), 2: from(HOUSE[2]), 3: from(HOUSE[3]) });
+    expect(screen.getByText(/^Offline: data as of/)).toBeInTheDocument();
+    onlineManager.setOnline(true);
+  });
+
   it('shows the time together, this week, each person’s own progress, and the days', () => {
     renderFamily();
     expect(screen.getByRole('heading', { level: 1, name: 'Family' })).toBeInTheDocument();
@@ -83,7 +94,7 @@ describe('FamilyPage', () => {
 
     const wednesday = within(screen.getByRole('region', { name: /^Wednesday/ }));
     expect(wednesday.getByText('Family Legs')).toBeInTheDocument();
-    expect(wednesday.getByText('Dad and Sam together · 45 min')).toBeInTheDocument();
+    expect(wednesday.getByText(facts('Dad and Sam together · 45 min'))).toBeInTheDocument();
     expect(wednesday.getByText('New PR')).toBeInTheDocument();
   });
 

@@ -21,9 +21,11 @@ import BackLink from '../shared/BackLink';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import Facts from '../shared/Facts';
 import { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import { windowHeading } from '../shared/historyWindowCopy';
 import IconButton from '../shared/IconButton';
+import OfflineDataNotice from '../shared/OfflineDataNotice';
 import PageTitle from '../shared/PageTitle';
 import PersonCircle from '../shared/PersonCircle';
 import SectionLabel from '../shared/SectionLabel';
@@ -139,6 +141,8 @@ function Family({ people, plan }) {
   return (
     <>
       {feeds}
+      {/* What isn't in these numbers yet, as Trends says it. With no workouts at all the band below says it. */}
+      {anyWorkouts && <OfflineDataNotice updatedAt={Math.min(...ready.map((p) => held[p.id].updatedAt))} />}
       <HistoryWindowHeading plan={plan} historyWindow={windowStart ? { windowStart, hiddenSessions, earliestHiddenAt } : null} />
       {missing.length > 0 && (
         <p className="family-note">{`${namesText(missing.map((p) => possessive(p.name)))} workouts need a connection the first time, so they aren’t counted here yet.`}</p>
@@ -165,7 +169,7 @@ function Family({ people, plan }) {
 // still waiting to sync are in it and it comes from the device with no signal (WidgetSync does the same).
 function PersonFeed({ personId, report }) {
   const unsynced = useWaitingWorkouts(personId);
-  const { digests, history, live: queued, status, historyWindow } = useStatsFromHistory(personId);
+  const { digests, history, live: queued, status, historyWindow, updatedAt } = useStatsFromHistory(personId);
   // The workout in progress while its sets wait to sync, and the routines History already has in it
   // (familyPage.js#runsIn), so one started together reads the same before the sync as after.
   const live = useMemo(() => {
@@ -174,8 +178,8 @@ function PersonFeed({ personId, report }) {
     return { id, runs: id == null ? null : flattenHistory(history).find((s) => s.id === id)?.runs ?? null };
   }, [queued, history]);
   useEffect(() => {
-    report(personId, { digests, status, historyWindow, live, unsynced });
-  }, [personId, digests, status, historyWindow, live, unsynced, report]);
+    report(personId, { digests, status, historyWindow, updatedAt, live, unsynced });
+  }, [personId, digests, status, historyWindow, updatedAt, live, unsynced, report]);
   return null;
 }
 
@@ -449,7 +453,7 @@ function JournalRow({ row, open, catalog }) {
           <span className="family-row-words">
             <b>{row.name || 'Workout'}</b>
             <small>
-              {names} together{length && ` · ${length}`}
+              <Facts parts={[`${names} together`, length]} />
             </small>
             {row.exerciseIds.length > 0 && (
               <span className="family-pictures" aria-hidden="true">
@@ -471,9 +475,7 @@ function JournalRow({ row, open, catalog }) {
           <span className="family-row-words">
             <b>{row.person.name}</b>
             <small>
-              {row.name}
-              {row.exercises > 0 && ` · ${row.exercises === 1 ? '1 exercise' : `${row.exercises} exercises`}`}
-              {length && ` · ${length}`}
+              <Facts parts={[row.name, row.exercises > 0 && (row.exercises === 1 ? '1 exercise' : `${row.exercises} exercises`), length]} />
             </small>
           </span>
           <IconChevronRight size={16} />

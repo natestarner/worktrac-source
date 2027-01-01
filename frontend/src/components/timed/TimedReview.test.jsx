@@ -668,6 +668,14 @@ describe('TimedFinish, one page at the end', () => {
     expect(showToast).toHaveBeenCalledWith('Routine saved to History. 1 line was saved without all its numbers.');
   });
 
+  // 2.7's end user test, TMR-F5: it opened whoever's card was showing, who missed nothing.
+  it('opens the person who misses the weight', () => {
+    const steps = STEPS.map((step) => (step.stepId === 2 ? { ...step, targets: { 7: { weight: 50, unit: 'lb', reps: 8 } } } : step));
+    openFinish([person(7), person(8)], { 1: { 7: did(45, 120_000), 8: did(45, 120_000) } }, { steps });
+    fireEvent.click(screen.getByRole('button', { name: 'Add weights' }));
+    expect(play.replace.mock.calls.at(-1)[0](play.run).reviewOf).toBe(8);
+  });
+
   it('puts a routine with nothing done away, with nothing to discard', () => {
     openFinish([person(7)], { 0: { 7: { seconds: 1, skipped: true, endedAt: T0 + 1000 } } });
     expect(screen.getByRole('heading', { name: 'Nothing logged this time' })).toBeInTheDocument();

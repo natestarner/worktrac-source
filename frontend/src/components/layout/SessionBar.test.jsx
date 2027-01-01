@@ -665,6 +665,21 @@ describe('SessionBar end workout', () => {
     expect(screen.getByText('End it on the phone it was started on, so it’s ticked in Spring Plan.')).toBeInTheDocument();
   });
 
+  // 2.7's end user test, SAV-F9: End's second tap landed on Done, and the card was gone unseen. A keyboard isn't held back.
+  it('keeps the finished workout’s card through a double tap on End', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    render(<SessionBar />);
+    await endTheWorkout();
+    const done = await screen.findByRole('button', { name: 'Done' });
+    now.mockReturnValue(10_300);
+    fireEvent.click(done, { detail: 2 });
+    expect(screen.getByRole('dialog', { name: 'Workout done' })).toBeInTheDocument();
+    now.mockReturnValue(10_600);
+    fireEvent.click(done, { detail: 1 });
+    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
+    now.mockRestore();
+  });
+
   // Without an answer that sticks, someone who trains alone was asked after every workout.
   it('stops asking once a finished workout is closed with the offer on it', async () => {
     const { unmount } = render(<SessionBar />);
@@ -790,7 +805,7 @@ describe('SessionBar end routine', () => {
   const routineSheet = {
     personId: 7,
     ended: false,
-    routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped' },
+    routine: { name: 'Push Day', status: '1 of 2 done', skipped: [2] },
   };
 
   function openRoutineSheet() {
@@ -814,6 +829,14 @@ describe('SessionBar end routine', () => {
       'End routine only',
       'Back to routine',
     ]);
+  });
+
+  // 2.7's end user test, TMR-F8: done on the Watch, it ticks no step here, and it wasn't skipped.
+  it('calls no exercise skipped that has a set in this workout', () => {
+    openRoutineSheet();
+    useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null, live: null, history: [{ ...liveSession, entries: [{ exerciseId: 2, exerciseName: 'Press', sets: [{ id: 1, weight: 50, reps: 8 }] }] }] });
+    render(<SessionBar />);
+    expect(screen.getByText('1 of 2 done')).toBeInTheDocument();
   });
 
   it('"End routine only" ends the routine and leaves the workout and the screen alone', () => {

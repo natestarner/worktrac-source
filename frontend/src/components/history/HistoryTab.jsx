@@ -575,9 +575,11 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBack = 
           title={`No workouts logged yet for ${activePersonName}.`}
           action={
             <>
-              <Button variant="primary" onClick={() => navigate('/app/log')}>
-                Log a workout
-              </Button>
+              {canWritePerson(activePersonId) && (
+                <Button variant="primary" onClick={() => navigate('/app/log')}>
+                  Log a workout
+                </Button>
+              )}
               {canWritePerson(activePersonId) && (
                 <OfflineDisabledWrap message="Logging a past workout needs a connection.">
                   <button type="button" className="empty-state-link pressable" onClick={() => setShowPastSessionModal(true)}>

@@ -295,7 +295,7 @@ const cardStyle = {
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border)',
   borderRadius: 'var(--radius-lg)',
-  padding: 'var(--space-4)',
+  padding: 'var(--space-4) var(--space-5)', // its words start where the other cards' do
   marginBottom: 'var(--space-6)',
 };
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useUI } from '../../context/UIContext';
 import { useBackCloses } from '../../hooks/useBackCloses';
+import { useSettled } from '../../hooks/useSettled';
 import { installFocusTrap } from '../../lib/focusTrap';
 import { playMotion } from '../../lib/motion';
 import { leadRecord } from '../../utils/prCard';
@@ -40,7 +41,6 @@ import { FIRST_SET_PACE, firstSetIn } from './huddleMotion';
 // place, "Nice" and four exits, but quieter: plain rather than NewPrCard's dark keepsake, the Huddle
 // mark, the set itself, why no more cards are coming today, no confetti, and a lighter haptic
 // (UIContext#showCelebration). Words: Nate, 2026-12-27.
-const SETTLE_MS = 500;
 
 export default function PRCelebration() {
   const { celebration, dismissCelebration } = useUI();
@@ -50,14 +50,10 @@ export default function PRCelebration() {
   dismissRef.current = dismissCelebration;
   const open = !!celebration;
   useBackCloses(dismissCelebration, open);
-  // It opens under a finger that may be tapping Log set twice, and the second tap closed it unseen.
-  const openedAt = useRef(0);
-  useLayoutEffect(() => {
-    if (celebration) openedAt.current = performance.now();
-  }, [celebration]);
+  const tooSoon = useSettled(celebration);
   const tapAway = (event) => {
     event.stopPropagation();
-    if (event.detail && performance.now() - openedAt.current < SETTLE_MS) return;
+    if (tooSoon(event)) return;
     dismissCelebration();
   };
 

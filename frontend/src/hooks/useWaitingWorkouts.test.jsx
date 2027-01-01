@@ -55,9 +55,10 @@ describe('useWaitingWorkouts', () => {
     expect(waiting(1)).toEqual([['2026-12-31T07:00:00Z', [[1, 2]]]]);
   });
 
-  it('is nothing while a save is simply on its way', () => {
+  // 2.7's end user test, SAV-F11: on a slow connection History said nothing was logged, right after the first workout.
+  it('is a finished one too while its save is simply on its way', () => {
     log('a', 1, '2026-12-31T07:00:00Z', { isPaused: false });
     end(['a'], '2026-12-31T07:10:00Z');
-    expect(waiting()).toEqual([]);
+    expect(waiting()).toEqual([['2026-12-31T07:00:00Z', [[1, 1]]]]);
   });
 });

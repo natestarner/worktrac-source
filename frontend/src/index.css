@@ -2606,8 +2606,8 @@ p.routine-round-rest .routine-round-rest-value {
   font-weight: var(--weight-semibold);
 }
 
-/* A step's own are held at the sheet's foot (.when-foot): with its number boxes open from the start, Done was below the
-   edge (2.7's end user test, LOOK-F8). */
+/* Only Done is held at the sheet's foot (.when-foot): with the number boxes open from the start it was below the edge
+   (2.7's end user test, LOOK-F8), and held with these two it covered a third of a phone with the keyboard up. */
 .step-editor-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -2618,6 +2618,10 @@ p.routine-round-rest .routine-round-rest-value {
 .step-editor-buttons .step-editor-done {
   flex: 1;
   min-width: 120px;
+}
+
+.when-foot > .step-editor-done {
+  width: 100%;
 }
 
 .step-editor-remove {
@@ -2993,7 +2997,12 @@ body:has(.routine-builder-topbar) .toast {
 /* The hand-off's rhythm: a note hugs the name, the drawings sit a little apart, the last line
    a little below them (Duet, round 1: the card was ~207px tall at 390px, the target ~150). */
 .routine-card-note {
+  display: -webkit-box;
   margin-top: 2px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* "Also in" a program with a long name */
 }
 
 .routine-card .routine-drawings,
@@ -4830,8 +4839,9 @@ body:has(.routine-builder-topbar) .toast {
   flex-shrink: 0;
 }
 
-/* The cards scroll sideways with no scrollbar (as a card's drawings do), and the frame fades the
-   right edge while there is more to see. */
+/* The cards scroll sideways with no scrollbar (as a card's drawings do). On a phone they run to the screen's edge, as
+   "Start a routine" does (.picker-routines): a fade veiled the second card in white haze (2.7's end user test, LOOK-F7).
+   Wider, the row stops at the content's edge, and the frame fades it while there is more to see. */
 .explore-row-frame {
   position: relative;
   margin-top: var(--space-3);
@@ -4849,8 +4859,11 @@ body:has(.routine-builder-topbar) .toast {
 .explore-row {
   display: flex;
   gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-6));
+  padding: 0 var(--space-6);
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-6);
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
@@ -4859,15 +4872,23 @@ body:has(.routine-builder-topbar) .toast {
   display: none;
 }
 
-.explore-row-frame--fade::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 40px;
-  background: linear-gradient(to right, transparent, var(--color-bg));
-  pointer-events: none;
+@media (min-width: 900px) {
+  .explore-row {
+    margin-inline: 0;
+    padding-inline: 0;
+    scroll-padding-inline: 0;
+  }
+
+  .explore-row-frame--fade::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 40px;
+    background: linear-gradient(to right, transparent, var(--color-bg));
+    pointer-events: none;
+  }
 }
 
 /* The Log page's shelf (log/ReadyMadeShelf.jsx): Explore's cards under a heading of their own, with a way to close
@@ -5041,6 +5062,21 @@ body:has(.routine-builder-topbar) .toast {
 @media (max-width: 480px) {
   .roster-row-open {
     grid-template: 'who name name' auto 'who words count' auto / 36px minmax(0, 1fr) auto;
+  }
+}
+
+/* And on the smallest the words under it, which stood five lines tall beside the number. */
+@media (max-width: 350px) {
+  .roster-row-open {
+    grid-template: 'who name' auto 'who words' auto 'who count' auto / 36px minmax(0, 1fr);
+  }
+
+  .roster-row-open .roster-row-count {
+    text-align: left;
+  }
+
+  .roster-row-count span {
+    display: inline;
   }
 }
 
@@ -5454,6 +5490,7 @@ button.search-trigger:active {
    painted by html alone. */
 :root {
   --auth-scene-bg: #f2ede1;
+  --auth-ground: var(--auth-scene-bg);
   --auth-scene-ink: #1c1b19;
   --auth-scene-accent: #a8532c;
 }
@@ -5974,7 +6011,7 @@ button.search-trigger:active {
   html:has(.auth-page),
   body:has(.auth-page),
   .auth-page {
-    background: var(--auth-scene-bg);
+    background: var(--auth-ground);
   }
 
   .auth-card {
@@ -6023,10 +6060,10 @@ button.search-trigger:active {
     padding: var(--space-8) var(--space-6) var(--space-8) calc(var(--auth-scene-width) + var(--space-6));
   }
 
-  html:has(.auth-page),
-  body:has(.auth-page),
-  .auth-page {
-    background: var(--color-surface);
+  /* Through the variable, never the three selectors a second time: the build drops the repeated :has() ones, and the
+     page's strip for the scroll bar stayed cream (2.7's end user test, LOOK-F4). */
+  :root {
+    --auth-ground: var(--color-surface);
   }
 
   .auth-card {
@@ -9627,9 +9664,16 @@ button.person-row {
   outline-color: #fff;
 }
 
+/* "Add set to 11:06 AM" has no room for "workout" on any phone, and can't be smaller: white on orange needs 18.7px or
+   more (2.7's end user test, NEW-F9). */
+@media (max-width: 420px) {
+  .log-set-label-last {
+    display: none;
+  }
+}
+
 /* The smallest phones: the day needs the pencil's room, and a workout of today ("Editing Dec 30, 10:30 PM") smaller
-   type. The button leaves out its last word and comes closer to its edges instead: white on orange needs
-   18.7px or more. */
+   type. The button comes closer to its edges. */
 @media (max-width: 350px) {
   .editing-bar-icon {
     display: none;
@@ -9637,10 +9681,6 @@ button.person-row {
 
   .editing-bar-title {
     font-size: 15px;
-  }
-
-  .log-set-label-last {
-    display: none;
   }
 
   .app-shell:has(.editing-bar) .log-set-button {
@@ -10749,20 +10789,15 @@ button.person-row {
    the chart has a day from another year, which is longer, every day keeps the room the longest one needs, so on a phone
    the button is under them on all of them (2.7's end user test, ACC-F15: it ran off the phone in January). */
 .body-weight-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
   white-space: nowrap;
 }
 
-.body-weight-head > .btn {
-  flex: 0 1 auto;
-}
-
-.body-weight-head--years > div {
-  min-width: 17.5rem;
+.body-weight-head > h2 {
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 350px) {
@@ -12454,6 +12489,18 @@ p.household-plates-note + .household-plates {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* One under the other there is room for the date beside its heading, on a line of their own: the card is as tall with
+     a date as without (see CardLabel). */
+  .summary-card-label {
+    display: flex;
+    flex: 1 0 100%;
+    gap: var(--space-2);
+  }
+
+  .summary-card-date-room {
+    display: none;
+  }
+
   .summary-card--record {
     display: flex;
     flex-wrap: wrap;
@@ -12481,6 +12528,16 @@ p.household-plates-note + .household-plates {
 @container (max-width: 320px) {
   .summary-cards-grid:has(.distance-records) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-cards-grid:has(.distance-records) .summary-card-label {
+    display: flex;
+    flex: 1 0 100%;
+    gap: var(--space-2);
+  }
+
+  .summary-cards-grid:has(.distance-records) .summary-card-date-room {
+    display: none;
   }
 
   .summary-cards-grid:has(.distance-records) .summary-card--record {

@@ -6,6 +6,12 @@ const PROGRAM = { programId: 1, name: 'Strong Base', done: 6, total: 12, finishe
 const CARD = { personName: 'Sam', date: 'Thu, Dec 31', tiles: [{ label: 'sets', value: 3 }] };
 const FIRST = { text: 'Your first workout this week.', emphasis: null };
 
+// 2.7's end user test, LOOK-F7: without signal Safari showed a broken picture for half a second.
+it('holds its logo itself, with nothing to load', () => {
+  render(<WorkoutCard {...CARD} />);
+  expect(screen.getByAltText('Huddle').src).toMatch(/^data:image\/svg/);
+});
+
 it('says when a week of the program is done, and what is next', () => {
   render(<WorkoutCard {...CARD} program={{ ...PROGRAM, week: 2, next: 'Push Day' }} />);
 

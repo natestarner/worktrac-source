@@ -12,6 +12,7 @@ import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
 import RemindMe from './RemindMe';
 import MenuRow from './MenuRow';
 import RoutinePickList from './RoutinePickList';
+import { namesText } from '../../utils/groupRun';
 import { daysMeaning, slotName, slotText, trainingDaysHint, trainingDaysText, weekLine } from '../../utils/programWords';
 
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
@@ -45,8 +46,9 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
 
 // Another routine in place of this workout: which one, then for how long. `onEvery` is left out where the program
 // is somebody else's to change. `weekTargets`: a week has its own targets for this routine, which are for its
-// exercises and can't go to another's. `choices`: routineChoices.js, without this one.
-export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery, onClose }) {
+// exercises and can't go to another's. `sharedBy`: whose program it is besides (programWords.js#sharedNames).
+// `choices`: routineChoices.js, without this one.
+export function SwapSheet({ slot, choices, weekTargets = false, sharedBy = [], onOnce, onEvery, onClose }) {
   const [routine, setRoutine] = useState(null);
   const { name } = slot.workout;
   if (!routine) {
@@ -69,7 +71,7 @@ export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery,
           <OfflineDisabledWrap message="Changing a program needs a connection.">
             <MenuRow
               label="Every time it comes up"
-              hint={`Changes the program. What you’ve done stays as it was.${weekTargets ? ` Targets set for one week of ${name} are removed.` : ''}`}
+              hint={`Changes the program${sharedBy.length > 0 ? ` for ${namesText(sharedBy)}` : ''}. What you’ve done stays as it was.${weekTargets ? ` Targets set for one week of ${name} are removed.` : ''}`}
               onClick={pick(onEvery)}
             />
           </OfflineDisabledWrap>

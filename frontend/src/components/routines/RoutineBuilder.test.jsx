@@ -13,6 +13,7 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
 import { createRoutine, listRoutines, saveRoutineTargets, updateRoutine } from '../../api/routines';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
+import { facts } from '../../test/facts';
 
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
 // (UPDATE_ROUTINE_DRAFT applying a function to the current draft), with none of the provider's
@@ -678,7 +679,7 @@ describe('RoutineBuilder: family routines', () => {
     fireEvent.change(box('reps'), { target: { value: '12' } });
     fireEvent.click(within(group()).getByRole('button', { name: 'Fewer sets' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('2 sets · 45 lb × 12')).toBeInTheDocument();
+    expect(screen.getByText(facts('2 sets · 45 lb × 12'))).toBeInTheDocument();
     open();
     fireEvent.click(screen.getByRole('switch', { name: 'Different weight and reps each set' }));
     fireEvent.change(box('weight, set 2'), { target: { value: '55' } });
@@ -742,6 +743,18 @@ describe('RoutineBuilder: family routines', () => {
     expect(reps()).toHaveValue('10');
     expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
     expect(__routineStore.draft().rows[0]).toMatchObject({ targetWeight: null, targetReps: null });
+  });
+
+  // 2.7's end user test, PRG-F9: a trainer setting a client's numbers read "only for you".
+  it('says whose numbers they are when it is somebody else', () => {
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] },
+      people: [{ id: 7, name: 'Una' }, { id: 8, name: 'Riley', isPrimary: true }],
+      membership: { accountRole: 'MANAGER', personId: 8 },
+    });
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.getByText('The sets and reps are the plan’s. What you change here is only for Una.')).toBeInTheDocument();
   });
 
   it('shows the plan’s reps as the target, and saves only what the person typed', async () => {
@@ -900,8 +913,8 @@ describe('RoutineBuilder: timed routines', () => {
     expect(screen.getByRole('switch', { name: 'Timed' })).toBeChecked();
     expect(screen.getByText('About 9 min')).toBeInTheDocument();
     expect(screen.getByText('plus 2 untimed steps')).toBeInTheDocument();
-    expect(screen.getByText('6:00 · Easy pace')).toBeInTheDocument();
-    expect(screen.getByText('Until done · 135 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText(facts('6:00 · Easy pace'))).toBeInTheDocument();
+    expect(screen.getByText(facts('Until done · 135 lb × 10'))).toBeInTheDocument();
     expect(screen.getByText('No time set')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rest 1:00 after Run (1 of 3)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rest 1:30 after Barbell Bench Press (2 of 3)' })).toBeInTheDocument();
@@ -1409,7 +1422,7 @@ describe('RoutineBuilder: circuits', () => {
     press('More sets');
     expect(screen.getByRole('button', { name: /^Rest between sets/ })).toBeInTheDocument();
     press('Done');
-    expect(screen.getByText('3 sets · 0:40')).toBeInTheDocument();
+    expect(screen.getByText(facts('3 sets · 0:40'))).toBeInTheDocument();
     expect((await saved()).circuits.map((c) => c.rounds)).toEqual([1, 3, 1]);
   });
 

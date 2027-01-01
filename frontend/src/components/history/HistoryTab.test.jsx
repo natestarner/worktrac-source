@@ -924,6 +924,18 @@ describe('HistoryTab and the Free-tier window', () => {
 
   // The other side of the same branch: with nothing hidden, an empty History really is empty and
   // the original copy is the honest one.
+  // 2.7's end user test, JRN-F10: for somebody who may only look, it led nowhere.
+  it('offers Log a workout only to who may log here', async () => {
+    useHistoryWindow.mockReturnValue({ historyWindow: { windowStart: '2026-03-17T12:00:00Z', hiddenSessions: 0, earliestHiddenAt: null } });
+    renderHistoryTab();
+    expect(await screen.findByRole('button', { name: 'Log a workout' })).toBeInTheDocument();
+    cleanup();
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }], account: { plan: 'PLUS' }, membership: { accountRole: 'MEMBER', personId: 8 } });
+    renderHistoryTab();
+    expect(await screen.findByText('No workouts logged yet for Nate.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Log a/ })).toBeNull();
+  });
+
   it('keeps the original copy for a person who really has never logged anything', async () => {
     useHistoryWindow.mockReturnValue({
       historyWindow: { windowStart: '2026-03-17T12:00:00Z', hiddenSessions: 0, earliestHiddenAt: null },

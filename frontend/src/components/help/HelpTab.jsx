@@ -648,8 +648,7 @@ export default function HelpTab() {
           <p>
             A 60-second plank ties another 60-second plank whether or not you wore a weight vest; the
             vest only decides which of the two the board names. Added load is kept as a <strong>separate</strong> record, called &ldquo;heaviest load
-            held,&rdquo; because combining the two would need your bodyweight, which Huddle
-            doesn&rsquo;t store. Put vest weight in the ordinary Weight field; there&rsquo;s no extra
+            held.&rdquo; Put vest weight in the ordinary Weight field; there&rsquo;s no extra
             box for it.
           </p>
         </Note>

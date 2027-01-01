@@ -15,6 +15,7 @@ import { listImports } from '../../api/dataImport';
 import { getHistory, getHistoryWindow } from '../../api/sessions';
 import { getSubscription } from '../../api/billing';
 import { queryKeys } from '../../api/queryKeys';
+import { facts } from '../../test/facts';
 
 // Every setting here is household-wide -- no dependence on which person is active. The rest timer
 // is per-person but shown for everyone at once, persisted account-side (not localStorage).
@@ -115,7 +116,7 @@ describe('AppSettingsTab tag management', () => {
       { id: 2, filename: 'two.csv', personName: 'Sam', createdAt: '2026-12-30T12:00:00Z', setCount: 2, sessionCount: 0 },
     ]);
     renderTab('data');
-    expect(await screen.findByText((_, el) => el.childElementCount === 0 && /· 1,045 sets$/.test(el.textContent))).toBeInTheDocument();
+    expect(await screen.findByText(facts(/· 1,045 sets$/))).toBeInTheDocument();
     for (const button of screen.getAllByRole('button', { name: 'Undo' })) fireEvent.click(button);
     expect(openConfirm.mock.calls.map(([words]) => words.split(' it added')[0])).toEqual([
       'This removes the 1,045 sets and 191 workouts', 'This removes the 2 sets',

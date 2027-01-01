@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg?inline'; // no request: without signal Safari flashed a broken one
 import { useAppState } from '../../context/AppStateContext';
 import { useArrival } from '../../hooks/useArrival';
 import { useDialogFocus } from '../../hooks/useDialogFocus';

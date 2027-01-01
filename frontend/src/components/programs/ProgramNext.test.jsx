@@ -70,6 +70,17 @@ it('offers the week again after two weeks away', () => {
   expect(actions.repeat).toHaveBeenCalledWith(expect.objectContaining({ lap: 1, week: 1, number: 1 }));
 });
 
+it('offers the week they were in, not the one they haven’t begun', () => {
+  const workouts = [1, 2, 3].map((week) => ({ id: week, week, routineId: 1, name: 'Legs' }));
+  const at = (...entries) => render(
+    <ProgramNext program={{ id: 3, name: 'Strong at Home', timesAround: 1, people: [7], workouts, mine: { trainingDays: null, entries } }} routines={routines} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} />,
+  );
+  at(done(1, 22), done(2, 15));
+  expect(screen.getByRole('button', { name: /^Repeat/ })).toHaveTextContent('Repeat week 2');
+  fireEvent.click(screen.getByRole('button', { name: /^Repeat/ }));
+  expect(actions.repeat).toHaveBeenCalledWith(expect.objectContaining({ week: 2, number: 2 }));
+});
+
 it('says it is finished until it is done again or closed', () => {
   show([done(11, 2), done(12, 1)]);
   expect(screen.getByText('Program finished')).toBeInTheDocument();

@@ -10,6 +10,7 @@ import { useHouseholdAsk } from '../../hooks/useHouseholdAsk';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePrograms } from '../../hooks/usePrograms';
+import { useSettled } from '../../hooks/useSettled';
 import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { useWorkoutCard } from '../../hooks/useWorkoutCard';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -210,6 +211,7 @@ export default function EndWorkoutSheet({
   const content = useRef(null);
   // From its top again: on a short screen End was at the foot of what is now a different page.
   const isDone = done != null;
+  const tooSoon = useSettled(isDone);
   useLayoutEffect(() => {
     const panel = content.current?.closest('[data-modal-panel]');
     if (isDone && panel) panel.scrollTop = 0;
@@ -291,7 +293,8 @@ export default function EndWorkoutSheet({
   }
 
   // Done with the offer on screen is an answer to it.
-  function finish() {
+  function finish(event) {
+    if (tooSoon(event)) return;
     if (householdAsk.due) householdAsk.decline();
     close();
   }
@@ -345,7 +348,9 @@ export default function EndWorkoutSheet({
       : somebodyElse
         ? `End ${possessive(somebodyElse)} workout?`
         : 'End this workout?';
-  const routineStatus = routine ? [routine.status, nth ? `${ordinal(nth)} time` : null].filter(Boolean).join(' · ') : null;
+  // Not one that has a set in this workout: it was done on another device, which ticks no step here (TMR-F8).
+  const skipped = routine?.skipped?.filter((id) => !entries.some((e) => e.exerciseId === id)).length;
+  const routineStatus = routine ? [routine.status, skipped > 0 && `${skipped} skipped`, nth ? `${ordinal(nth)} time` : null].filter(Boolean).join(' · ') : null;
 
   return (
     <Modal

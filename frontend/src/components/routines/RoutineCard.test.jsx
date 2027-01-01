@@ -4,6 +4,7 @@ import RoutineCard from './RoutineCard';
 import { useAuth } from '../../context/AuthContext';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { facts } from '../../test/facts';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useStatsFromHistory', () => ({ useStatsFromHistory: vi.fn(() => ({ status: 'loading' })) }));
@@ -58,7 +59,7 @@ describe('RoutineCard', () => {
 
   it('says its size, how it plays and when it was last done', () => {
     renderCard();
-    expect(screen.getByText('2 exercises · Self-paced')).toBeInTheDocument();
+    expect(screen.getByText(facts('2\u00a0exercises · Self-paced'))).toBeInTheDocument();
     expect(screen.getByText('Not done yet')).toBeInTheDocument();
   });
 

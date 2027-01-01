@@ -7,7 +7,7 @@ import { planOf } from '../../utils/programPlan';
 import { count, doneText } from '../../utils/programWords';
 import Card from '../shared/Card';
 import { IconChevronRight } from '../shared/icons';
-import Dotted from './Dotted';
+import Facts from '../shared/Facts';
 import RoutineTile from './RoutineTile';
 
 // The program this person is doing, in one row: where they are and how much of it went up. A finished one stays until
@@ -33,7 +33,7 @@ export default function ProgramCard({ personId, catalogById, onOpen }) {
             <span className="trends-row-text">
               <span className="trends-row-name">{program.name}</span>{' '}
               <span className="trends-row-detail">
-                <Dotted parts={facts} />
+                <Facts parts={facts} />
               </span>
               {up > 0 && (
                 <>

@@ -7,7 +7,7 @@ import ChartHelp from '../shared/ChartHelp';
 import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
 import { IconChevronRight } from '../shared/icons';
-import Dotted from './Dotted';
+import Facts from '../shared/Facts';
 import RoutineTile from './RoutineTile';
 import WeekMarks from './WeekMarks';
 import { ROUTINE_LIST_HELP } from './chartHelp';
@@ -21,7 +21,7 @@ import { lastText, timesText, upCount, withWords } from './routineWords';
 // ExerciseList's rule: below this many, a search field is only in the way.
 const SEARCH_FROM = 8;
 
-function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end, onOpen }) {
+function RoutineRow({ entry, program = null, weeks, windowStart, catalogById, styles, unit, end, onOpen }) {
   const zone = useViewerZone();
   const up = useMemo(
     () => upCount(withWords(routineExercises(entry, { weeks, zone, now: Date.now(), windowStart, styles }), unit, styles)),
@@ -34,8 +34,9 @@ function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end,
         <span className="trends-row-text">
           <span className="trends-row-name">{entry.name}</span>{' '}
           <span className="trends-row-detail">
-            <Dotted parts={[<b key="times">{timesText(entry.inPeriod.length)}</b>, lastText(entry)]} />
+            <Facts parts={[<b key="times">{timesText(entry.inPeriod.length)}</b>, lastText(entry)]} />
           </span>
+          {program && <>{' '}<span className="trends-row-detail">in {program}</span></>}
           {up && (
             <>
               {' '}
@@ -51,6 +52,13 @@ function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end,
   );
 }
 
+// The program a row's routine is in, where another row has its name: a program keeps its own copy of a routine that was
+// deleted, and the two read as one listed twice (2.7's end user test, NUM-F11). They stay two: each was counted.
+function programOfTwin(entry, routines) {
+  if (entry.routine?.programId == null || !routines.some((r) => r !== entry && r.name === entry.name)) return null;
+  return entry.times.find((time) => time.program)?.program.name ?? null;
+}
+
 export default function RoutinesCard({ routines, period, count, place = null, ...row }) {
   const [sheet, setSheet] = useState(place); // null while it is closed
   if (routines.length === 0) return null;
@@ -62,7 +70,7 @@ export default function RoutinesCard({ routines, period, count, place = null, ..
       </div>
       <ul className="trends-rows">
         {routines.slice(0, count).map((entry) => (
-          <RoutineRow key={entry.routineId} entry={entry} {...row} />
+          <RoutineRow key={entry.routineId} entry={entry} program={programOfTwin(entry, routines)} {...row} />
         ))}
       </ul>
       {routines.length > count && (
@@ -105,7 +113,7 @@ function RoutinesSheet({ routines, place, onClose, onOpen, ...row }) {
         )}
         <ul className="trends-rows trends-rows--sheet">
           {found.map((entry) => (
-            <RoutineRow key={entry.routineId} entry={entry} {...row} onOpen={(id) => onOpen(id, leave({ term }))} end={<IconChevronRight size={16} />} />
+            <RoutineRow key={entry.routineId} entry={entry} program={programOfTwin(entry, routines)} {...row} onOpen={(id) => onOpen(id, leave({ term }))} end={<IconChevronRight size={16} />} />
           ))}
         </ul>
         {found.length === 0 && <p className="trends-sheet-note">None of your routines match.</p>}

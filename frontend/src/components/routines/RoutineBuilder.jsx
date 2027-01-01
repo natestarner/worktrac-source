@@ -59,6 +59,7 @@ import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Switch from '../shared/Switch';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import Facts from '../shared/Facts';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
 import SectionLabel from '../shared/SectionLabel';
@@ -1189,7 +1190,7 @@ function StepRow({ row, unit, index, total, rounds, exercise, doing, orLine, nam
   // "3 sets · 1:00 · rest 0:30 between", for one on its own.
   const [setCount, between] = own ? ownSets(rounds, roundRestOf(own.circuit)) : [];
   const target = timed ? stepSummary(aimed, doing, rounds) : (stepTargetText(aimed, doing, rounds) ?? (sectionOf(row) === MAIN ? optionalTargets(doing, rounds > 1) : null));
-  const summary = [setCount, target, between, row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const summary = [setCount, ...(target?.split(' · ') ?? []), between, row.note?.trim()].filter(Boolean);
   const after = onPickAfter ? restText(restAfterCircuit(own.circuit)) : timed && !lastInSection && row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : null;
   const rest = after && `Rest ${after.replace('Until', 'until')}`;
 
@@ -1223,11 +1224,9 @@ function StepRow({ row, unit, index, total, rounds, exercise, doing, orLine, nam
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
             {orLine && <span className="routine-step-or">{orLine}</span>}
-            {(summary || setTime) && (
+            {(summary.length > 0 || setTime) && (
               <span className="routine-step-summary">
-                {setTime && <span className="routine-step-set-time">No time set</span>}
-                {setTime && summary ? ' · ' : ''}
-                {summary}
+                <Facts parts={[setTime && <span key="no-time" className="routine-step-set-time">No time set</span>, ...summary]} />
               </span>
             )}
           </span>
@@ -1406,17 +1405,17 @@ function StepEditor({
           About this exercise
         </Button>
       )}
-      <div className="step-editor-buttons when-foot">
-        {!locked && (
+      {!locked && (
+        <div className="step-editor-buttons">
           <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
             Duplicate
           </Button>
-        )}
-        {!locked && (
           <Button variant="secondary" className="step-editor-remove" onClick={() => onRemove(row.key)} aria-label={`Remove: ${position}`}>
             Remove
           </Button>
-        )}
+        </div>
+      )}
+      <div className="when-foot">
         <Button variant="primary" onClick={onClose} className="step-editor-done">
           Done
         </Button>

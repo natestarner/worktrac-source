@@ -992,6 +992,22 @@ describe('RoutinesTab Join', () => {
     expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
   });
 
+  // Its Start starts the program's own copy, so while that is under way the card goes back to it (2.7's end user test).
+  it('offers Open on a listed routine whose program version is under way', () => {
+    useAppState.mockReturnValue({
+      activePersonId: 7, startRoutine: vi.fn(), setRoutineSort: vi.fn(), activeRoutineId: 40, routineIndex: 0,
+      routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() }, activeRoutinesByPerson: {},
+    });
+    useRoutines.mockReturnValue(routinesAnswer({
+      routines: [routine, { ...routine, id: 2, name: 'Pull day' }],
+      everyRoutine: [routine, { ...routine, id: 40, programId: 3, listedRoutineId: 1 }],
+      loading: false, isFetching: false, refetch: vi.fn(),
+    }));
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(startButtons().map((b) => b.getAttribute('aria-label'))).toEqual(['Start Pull day']);
+    expect(screen.getByText('You’re doing this now').closest('[data-testid="routine-card"]')).toBe(cardNamed('Push day'));
+  });
+
   // The routine this phone is already in (joined, or started here): open it, never Join it again or
   // start it over (Duet, Dec 16).
   it('offers Open in place of Join and Start for the routine in this phone\'s player', async () => {

@@ -176,7 +176,7 @@ function distancePairSize(distanceText, seconds) {
 }
 
 // The button of a past workout being edited: "Add set to Mon, Dec 28", or "Add set to 6:30 PM workout" for one of
-// today. The smallest phones leave out the last word there (index.css), where it would be cut off.
+// today. Phones leave out the last word there (index.css), where it would be cut off.
 function AddSetTo({ startedAt }) {
   if (!isToday(startedAt)) return `Add set to ${editedWorkoutDay(startedAt)}`;
   return (
@@ -2813,7 +2813,7 @@ function CardLabel({ name, date = null, children = null }) {
 
 function CardDateRoom() {
   return (
-    <div style={{ ...cardLabelStyle, marginBottom: 0 }}>
+    <div className="summary-card-date-room" style={{ ...cardLabelStyle, marginBottom: 0 }}>
       <Reserved>Today</Reserved>
     </div>
   );

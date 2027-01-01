@@ -90,7 +90,7 @@ export default function WhoIsDoingThisSheet({
       width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
     >
       <p style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
-        {routine.name} starts for everyone ticked. Each person logs their own sets.
+        {routine.name} starts for everyone ticked.{!followsOnOwnPhone && ' Each person logs their own sets.'}
         {savesIt && ` Saved to ${chosen.length === 1 ? `${chosen[0].name}’s` : 'everyone’s'} routines.`}
       </p>
       <div

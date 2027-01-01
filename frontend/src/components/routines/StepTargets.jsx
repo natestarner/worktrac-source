@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAppState } from '../../context/AppStateContext';
+import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
 import { targetIn } from '../../utils/formulas';
 import { SETS_MAX, setCountOf, targetFieldsFor } from '../../utils/timedSteps';
@@ -63,7 +65,9 @@ function useRange(row, onRange) {
 
 // Under a person's boxes where the sets and reps in them are the plan's (utils/planTargets.js).
 function PlanHint() {
-  return <p className="routine-step-hint">The sets and reps are the plan’s. What you change here is only for you.</p>;
+  const { activePersonId } = useAppState();
+  const somebodyElse = useSomebodyElse(activePersonId);
+  return <p className="routine-step-hint">The sets and reps are the plan’s. What you change here is only for {somebodyElse ?? 'you'}.</p>;
 }
 
 // A step's targets are open while its sheet is, once there is or was one: emptying the last box must not take the

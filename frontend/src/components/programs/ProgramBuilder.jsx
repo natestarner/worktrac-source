@@ -18,7 +18,7 @@ import { namesText } from '../../utils/groupRun';
 import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { ENTRY, planOf } from '../../utils/programPlan';
 import { ownNumbersText } from '../../utils/programNumbers';
-import { count, pictureStep, weeksFromTo } from '../../utils/programWords';
+import { count, pictureStep, sharedNames, weeksFromTo } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -308,7 +308,7 @@ export default function ProgramBuilder() {
     <BuilderPage
       draft={draft}
       somebodyElse={somebodyElse}
-      sharedBy={program?.family ? (people ?? []).filter((p) => program.people.includes(p.id)).map((p) => p.name) : []}
+      sharedBy={sharedNames(program, people)}
       routineById={routineById}
       choicesFor={(except) => routineChoices({ uses, routineById, routines, except })}
       canEdit={(routine) => listedIds.has(routine.id) || routine.editable !== false}
@@ -478,7 +478,7 @@ function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, c
       {/* What a program is, until it has something in it (Nate, 2026-12-30). Here a routine is added; "workout" is
           the word for doing one. */}
       {weeks === 0 && <p className="program-builder-what">A program is a series of routines, week by week.</p>}
-      {sharedBy.length > 1 && <p className="program-builder-what">Changes it for {namesText(sharedBy)}.</p>}
+      {sharedBy.length > 0 && <p className="program-builder-what">Changes it for {namesText(sharedBy)}.</p>}
 
       <div className="routine-builder-options program-builder-card">
         <div className="routine-builder-switch-row">

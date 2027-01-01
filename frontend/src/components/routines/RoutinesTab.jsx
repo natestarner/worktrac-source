@@ -156,6 +156,9 @@ export default function RoutinesTab() {
   const timedPlay = useTimedPlay();
   const inPlayer = (routine) =>
     timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id) && timedPlay.includes(activePersonId);
+  // What a card's tap goes back to: this routine, or its program's own copy, which its Start starts (2.7's end user test).
+  const doingNow = (routine) =>
+    [routine, ...everyRoutine.filter((c) => c.listedRoutineId === routine.id && startsVersion(routine, c))].find((r) => inPlayer(r) || isUnderWay(r));
 
   // One list, in this person's own order, family routines wherever they put them (phase 2a, Nate,
   // Dec 6: a Family tag on the card rather than a Family group). The server keeps each person's place
@@ -546,7 +549,7 @@ export default function RoutinesTab() {
               personId={activePersonId}
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
-              onStart={inPlayer(r) || isUnderWay(r) ? null : () => handleStart(r)}
+              onStart={doingNow(r) ? null : () => handleStart(r)}
               onMenu={() => openMenu(r)}
               note={alsoInText(activeProgram, everyRoutine, r, (copy) => startsVersion(r, copy))}
               showUpdate
@@ -554,10 +557,10 @@ export default function RoutinesTab() {
               {/* The routine this phone's player holds (started here, or joined on this phone): the
                   way back to it, in place of Join, which could only re-enter it (Duet, Dec 16).
                   Kept on the card above the last line (decided, loop 1). */}
-              {inPlayer(r) ? (
+              {doingNow(r) && inPlayer(doingNow(r)) ? (
                 <DoingNowRow label={`Open ${r.name} in the player`} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
-              ) : isUnderWay(r) ? (
-                <DoingNowRow label={`Open ${r.name}`} onOpen={() => resumeRoutine(r)} />
+              ) : doingNow(r) ? (
+                <DoingNowRow label={`Open ${r.name}`} onOpen={() => resumeRoutine(doingNow(r))} />
               ) : joinableByRoutine.has(String(r.id)) ? (
                 <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
               ) : null}

@@ -4,7 +4,7 @@ import { useSideScroll } from '../../hooks/useSideScroll';
 import { doneText } from '../../utils/programWords';
 import ProgramBar from '../programs/ProgramBar';
 import { usePlayPeople } from '../timed/playPeople';
-import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg?inline'; // no request: without signal Safari flashed a broken one
 import { FINISH_PACE, buildCard, dealCards } from './finishMotion';
 import HuddleMark from './HuddleMark';
 import { hideBroken } from '../../utils/missingPicture';

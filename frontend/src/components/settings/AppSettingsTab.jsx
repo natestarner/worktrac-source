@@ -28,6 +28,7 @@ import { DEFAULT_DURATION_INCREMENT_SECONDS, DEFAULT_WEIGHT_INCREMENT } from '..
 import { pinOffline, unpinOffline } from '../../lib/offlineMode';
 import { flattenHistory } from '../../lib/historySync';
 import Button from '../shared/Button';
+import Facts from '../shared/Facts';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import Switch from '../shared/Switch';
 import { IconChevronRight } from '../shared/icons';
@@ -869,9 +870,14 @@ export default function AppSettingsTab() {
                       {batch.filename || 'Imported file'}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>
-                      {batch.personName} &middot; {formatDateLabel(toLocalDateStr(batch.createdAt))} &middot;{' '}
-                      {batch.setCount.toLocaleString('en-US')} {batch.setCount === 1 ? 'set' : 'sets'}
-                      {batch.undoneAt ? ' \u00b7 undone' : ''}
+                      <Facts
+                        parts={[
+                          batch.personName,
+                          formatDateLabel(toLocalDateStr(batch.createdAt)),
+                          `${batch.setCount.toLocaleString('en-US')} ${batch.setCount === 1 ? 'set' : 'sets'}`,
+                          batch.undoneAt && 'undone',
+                        ]}
+                      />
                     </div>
                   </div>
                   {!batch.undoneAt && (

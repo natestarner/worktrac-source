@@ -8,6 +8,7 @@ import { lastDoneLine, routineFacts, routineWho } from '../../utils/routineCard'
 import { onlyStartedAnyToday } from '../../utils/routineTrends';
 import { routineTags, sameTag } from '../../utils/workoutType';
 import Card from '../shared/Card';
+import Facts from '../shared/Facts';
 import IconButton from '../shared/IconButton';
 import { IconEllipsis, IconLock, IconPlay } from '../shared/icons';
 import CardPictures from './CardPictures';
@@ -73,7 +74,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
         <div className="routine-card-foot-text">
           {/* Every routine says how it plays: Timed, or Self-paced for one that isn't (Duet loop 5, N5). */}
           <div className="routine-card-facts">
-            {facts.lead} · {facts.rest[0]}
+            <Facts parts={[facts.lead, facts.rest[0]]} />
           </div>
           <LastLine line={lastLine} routine={routine} personId={personId} />
         </div>

@@ -17,7 +17,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import { DONE, nextDay, planOf } from '../../utils/programPlan';
-import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, startedText, weekText } from '../../utils/programWords';
+import { dayAhead, doneText, finishText, lengthText, programWho, sharedNames, slotName, slotStateText, startedText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -411,6 +411,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           choices={choicesFor(open.swap)}
           onClose={close}
           weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && (w.targets?.length > 0 || w.plan?.length > 0))}
+          sharedBy={sharedNames(program, people)}
           onOnce={(routine) => start(open.swap, routine)}
           onEvery={canChange ? (routine) => actions.swapEvery(open.swap, routine) : null}
         />

@@ -31,7 +31,7 @@ import { IconChevronDown, IconChevronRight, IconClipboardList, IconTrendingUp } 
 import ActivityBars, { barName } from './ActivityBars';
 import { Comparison } from './ActivityCard';
 import { Change, ExerciseRow } from './ExerciseList';
-import Dotted from './Dotted';
+import Facts from '../shared/Facts';
 import PeriodToggle from './PeriodToggle';
 import RoutineTile from './RoutineTile';
 import Sparkline from './Sparkline';
@@ -135,7 +135,7 @@ function RoutineOverTime({ personId, routineId }) {
         <h2>{name}</h2>
         <p>
           {routine
-            ? <Dotted parts={[isTimedRoutine(routine) ? 'Timed' : 'Self-paced', plural(exerciseTotal, 'exercise'), length && `about ${length}`]} />
+            ? <Facts parts={[isTimedRoutine(routine) ? 'Timed' : 'Self-paced', plural(exerciseTotal, 'exercise'), length && `about ${length}`]} />
             : 'No longer in your routines'}
         </p>
       </div>
@@ -338,7 +338,7 @@ function EachTime({ times, showingAll, onShowAll, onOpen }) {
               <span className="trends-row-text">
                 <span className="trends-row-name">{weekdayOf(time)}</span>{' '}
                 <span className="trends-row-detail">
-                  <Dotted
+                  <Facts
                     parts={[plural(time.entries.length, 'exercise'), plural(setCount(time), 'set'), formatRunLength(time.seconds)]}
                   />
                 </span>
