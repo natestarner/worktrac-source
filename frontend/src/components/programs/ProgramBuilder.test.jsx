@@ -336,9 +336,29 @@ it('asks again after a save that failed', async () => {
   expect(updateProgram).toHaveBeenCalledTimes(1);
   expect(mockOpenConfirm).not.toHaveBeenCalled();
   listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Theirs' }]);
-  await act(async () => fireEvent.click(button('Save')));
-  expect(mockOpenConfirm).toHaveBeenCalledWith(expect.any(String), expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' }));
+  await waitFor(() => {
+    fireEvent.click(button('Save')); // once the first one's spinner is over
+    expect(mockOpenConfirm).toHaveBeenCalledWith(expect.any(String), expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' }));
+  });
   expect(updateProgram).toHaveBeenCalledTimes(1);
+});
+
+// Duet, 2027-01-01, R08.
+it.each([['filled', 1], ['with weeks left empty', 2]])('makes one program however often Save is tapped, %s', async (_, length) => {
+  createProgram.mockReturnValue(new Promise(() => {}));
+  open('/app/routines/program/new');
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
+  for (let n = 4; n > length; n -= 1) fireEvent.click(button('Fewer weeks'));
+  fireEvent.click(button('Add routines to week 1'));
+  fireEvent.click(await screen.findByRole('button', { name: /^Legs/ }));
+  fireEvent.click(button('Add 1'));
+  for (let tap = 1; tap <= 2; tap += 1) {
+    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Save program' })));
+    const short = screen.queryByRole('button', { name: /^Save as 1 week/ });
+    if (short) await act(async () => fireEvent.click(short));
+  }
+  expect(createProgram).toHaveBeenCalledTimes(1);
+  expect(button('Save program')).toBeInTheDocument();
 });
 
 // A jump is kept as a week's number, which moving the weeks changes (Duet, 2026-12-31, F05; Nate: warn).

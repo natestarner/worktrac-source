@@ -87,7 +87,7 @@ export default function ProgramBuilder() {
   const { openBuilder } = useOpenBuilder(everyRoutine);
   const { people } = useAuth();
   const { openConfirm, showToast } = useUI();
-  const { run } = useGatedMutation();
+  const { pending, run } = useGatedMutation();
   const queryClient = useQueryClient();
 
   const programId = route?.programId ?? null;
@@ -279,6 +279,7 @@ export default function ProgramBuilder() {
         goBack();
       }}
       onSave={(leaveOutEmpty) => {
+        if (pending) return undefined; // a new one tapped twice was two programs (Duet, 2027-01-01, R08)
         const request = programRequest(draft);
         if (request.name && request.workouts.length > 0) {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
@@ -378,7 +379,11 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
           Cancel
         </button>
         <h2 className="routine-builder-title">{draft.programId == null ? 'New program' : 'Edit program'}</h2>
-        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => onSave(false) === 'empty' && setOpen({ empty: true })}>
+        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => {
+          const saving = onSave(false);
+          if (saving === 'empty') setOpen({ empty: true });
+          return saving; // what its spinner and its own guard wait for
+        }}>
           Save
         </Button>
       </div>
