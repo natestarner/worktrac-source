@@ -28,6 +28,7 @@ import { raiseTarget } from '../../lib/raiseTarget';
 import { keepStepChoice } from '../../lib/stepChoice';
 import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../../utils/stepAlternatives';
 import { formatTime } from '../../utils/datetime';
+import { sessionMatchesDateRange } from '../../utils/exerciseFilter';
 import { shortPersonName } from '../../utils/shortPersonName';
 import { isHeaviestStep } from '../../utils/suggestedTarget';
 import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
@@ -91,6 +92,7 @@ export default function LogTab() {
     routineSwaps,
     routineRun,
     editingSession,
+    editingFrom,
     jumpToRoutineIndex,
     nextExerciseInRoutine,
     endRoutine,
@@ -824,7 +826,17 @@ export default function LogTab() {
               // top with only the newest page drawn.
               const sessionId = editingSession.id;
               doneEditingSession();
-              navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
+              // Opened from a program or from Trends: with the way back there, and on that day still if the workout is.
+              const from = editingFrom;
+              const { dateRange: range = null, ...wayBack } = from ?? {};
+              const dateRange = range && sessionMatchesDateRange(editingSession, range) ? range : null;
+              // One day opens at its top, where the way back is.
+              const oneDay = dateRange != null && dateRange.from === dateRange.to;
+              navigate('/app/history', {
+                state: from
+                  ? { historyPlace: { ...wayBack, filter: { dateRange }, edited: true, sessionId: oneDay ? null : sessionId } }
+                  : { historyRevealSessionId: sessionId },
+              });
             }}
           />
         )}

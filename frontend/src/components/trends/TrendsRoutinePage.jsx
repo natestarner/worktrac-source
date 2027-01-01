@@ -163,7 +163,7 @@ function RoutineOverTime({ personId, routineId }) {
     );
   }
 
-  const openDates = (range) => leave('/app/history', { historyDates: { ...range, backTo: name } });
+  const openDates = (range) => leave('/app/history', { historyDates: { ...range, backTo: name, backPath: location.pathname } });
   const openTime = (time) => openDates({ from: dayOf(time), to: dayOf(time) });
   const openExercise = (exerciseId) => leave(trendsExercisePath(exerciseId), { from: 'routine' });
   const hidden = (historyWindow?.hiddenSessions ?? 0) > 0;

@@ -443,12 +443,14 @@ export function prBoard(digests) {
     if (ex.best == null) continue;
     const volumeSession = ex.bestSession[ex.kind];
     const noVolumeMeasure = ex.bodyweightOnly || ex.durationTracked;
+    // A hold's is "Heaviest load held", so a tie is the longer hold, as on its own page (exerciseRecords).
+    const heaviest = ex.durationTracked ? ex.heaviestLoadHeld : ex.heaviest;
     rows.push({
       exerciseId: id,
       exerciseName: ex.name,
       best: bestDto(ex.best),
       measures: {
-        heaviest: ex.bodyweightOnly ? null : setMeasure(ex.heaviest.lb, E7, ex.heaviest),
+        heaviest: ex.bodyweightOnly ? null : setMeasure(heaviest.lb, E7, heaviest),
         sessionVolume: sessionMeasure(volumeSession, tenths(pointVolume(volumeSession, ex.kind), volumeScale(ex.kind))),
         bestSetVolume: noVolumeMeasure ? null : setMeasure(ex.bestSetVolume.load, E7, ex.bestSetVolume),
         totalReps: ex.durationTracked ? null : sessionMeasure(ex.bestSession.reps, ex.bestSession.reps.reps),

@@ -678,6 +678,21 @@ describe('TimedFinish, one page at the end', () => {
   });
 });
 
+// test-2.6: a hold held until Done was counted as it was, and still read "A countdown counts as held for its whole time."
+it('explains a countdown’s time only where there was a countdown', () => {
+  const hint = (steps) => {
+    setRun([person(7)], { 2: { 7: did(30, 60_000) } });
+    play.run = { ...play.run, steps };
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /^Plank/ }));
+    const shown = screen.queryByText(/^A countdown counts as held/) != null;
+    view.unmount();
+    return shown;
+  };
+  expect(hint(STEPS)).toBe(true);
+  expect(hint([STEPS[0], STEPS[1], { ...STEPS[2], stepMode: 'until_done', durationSeconds: null }])).toBe(false);
+});
+
 describe('TimedReview, somebody did another exercise', () => {
   const GOBLET = { stepId: 2, exerciseId: 22, exerciseName: 'Goblet Squat', trackingType: 'strength', stepMode: 'until_done', durationSeconds: null, targets: { 7: { weight: 50, unit: 'lb', reps: 12 } } };
   const SPLIT = { exerciseId: 24, exerciseName: 'Split Squat', trackingType: 'strength' };

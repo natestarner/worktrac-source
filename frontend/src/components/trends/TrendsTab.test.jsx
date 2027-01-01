@@ -154,7 +154,7 @@ describe('the chart that leads', () => {
     fireEvent.click(activity().getByRole('button', { name: 'Week of Dec 14 2 workouts' }));
     expect(whereabouts()).toEqual({
       pathname: '/app/history',
-      state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Trends' } },
+      state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Trends', backPath: '/app/trends' } },
     });
   });
 
@@ -309,7 +309,7 @@ it('opens a calendar day in History', () => {
   renderTrends(twiceAWeek);
   fireEvent.click(screen.getByTestId(`heat-${dayAgo(1)}`));
   fireEvent.click(screen.getByRole('button', { name: 'See workout' }));
-  expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(1), to: dayAgo(1), backTo: 'Trends' } });
+  expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(1), to: dayAgo(1), backTo: 'Trends', backPath: '/app/trends' } });
 });
 
 describe('TrendsTab and the Free-tier window', () => {

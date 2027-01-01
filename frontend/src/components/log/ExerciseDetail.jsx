@@ -332,6 +332,8 @@ export default function ExerciseDetail({
   const isDuration = exercise.trackingType === 'duration';
 
   const contextSessionId = editingSessionId || liveSession?.id || null;
+  // When the sets on screen were done: a best set while editing a past workout is that day's, not today's.
+  const setsStartedAt = editingStartedAt ?? liveSession?.startedAt;
 
   const [editingCustomField, setEditingCustomField] = useState(null);
   const [showConfigureModal, setShowConfigureModal] = useState(false);
@@ -860,7 +862,7 @@ export default function ExerciseDetail({
   const effectiveBest = mergeBestWithLocalSets(
     mergeBestWithHistory(marked(summary?.best ?? null), marked(derivedSummary?.best ?? null)),
     displaySets,
-    liveSession?.startedAt,
+    setsStartedAt,
   );
 
   // What a set at bodyweight has to beat, which is not the best above once any set had weight on it.
@@ -885,7 +887,7 @@ export default function ExerciseDetail({
 
   // And once more for cardio's two records (V178), for the same reasons.
   const distanceBests = distanceStyle
-    ? effectiveDistanceBests(summary, derivedSummary, displaySets, liveSession?.startedAt)
+    ? effectiveDistanceBests(summary, derivedSummary, displaySets, setsStartedAt)
     : null;
   const hasDistanceRecord = distanceBests?.longestDistance != null;
 
@@ -907,7 +909,7 @@ export default function ExerciseDetail({
   // historyWithSaved: a finished workout still waiting on this phone counts, or a lighter one after it got the badges.
   const prMarksForSession = buildHistoryPrFlags(historyWithSaved, {
     exerciseId: exercise.id,
-    liveSession: { id: contextSessionId, startedAt: editingStartedAt ?? liveSession?.startedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
+    liveSession: { id: contextSessionId, startedAt: setsStartedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
   }).setMarks.get(liveSessionPrFlagKey(contextSessionId, exercise.id)) || [];
 
   // What the DATA says this exercise should prefill to: the same set-index in the most recent
@@ -1579,7 +1581,7 @@ export default function ExerciseDetail({
             current: {
               sets: todaysSets,
               sessionId: contextSessionId,
-              startedAt: editingStartedAt ?? liveSession?.startedAt ?? null,
+              startedAt: setsStartedAt ?? null,
               past: !!editingSessionId,
             },
           }),

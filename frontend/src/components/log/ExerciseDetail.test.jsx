@@ -4164,4 +4164,11 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
     expect(await screen.findByRole('button', { name: 'Add set to Sep 30, 2025' })).toBeInTheDocument();
     expect(await screen.findByText('Sets in this workout')).toBeInTheDocument();
   });
+
+  // test-2.6: with no signal, a better set added to an old workout was dated today.
+  it('dates a best set added to a past workout by that day', async () => {
+    listSessionSets.mockResolvedValue([{ id: 5, exerciseId: exercise.id, weight: 145, reps: 5, unit: 'lb' }]);
+    const { container } = renderExerciseDetail({ editingSessionId: 9, editingStartedAt: '2025-09-30T18:00:00' });
+    await waitFor(() => expect([...container.querySelectorAll('.summary-card')].map((card) => card.textContent).join()).toMatch(/Est. 1RM · Sep 30, 2025/));
+  });
 });

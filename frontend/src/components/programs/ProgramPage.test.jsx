@@ -411,7 +411,7 @@ describe('a finished workout', () => {
     ]);
     fireEvent.click(sheet.getByRole('button', { name: 'Open in History' }));
     expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({
-      pathname: '/app/history', state: { historyDates: { from: '2026-12-21', to: '2026-12-21', backTo: 'Strong at Home' } },
+      pathname: '/app/history', state: { historyDates: { from: '2026-12-21', to: '2026-12-21', backTo: 'Strong at Home', backPath: '/app/routines/program/3' } },
     });
   });
 

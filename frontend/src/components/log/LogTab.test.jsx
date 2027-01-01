@@ -233,6 +233,26 @@ describe('LogTab routine nav button placement', () => {
     expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
   });
 
+  // test-2.6, PRG-F5: fixing a set from a program's finished workout ended on all of History, with no way back to it.
+  it('Done goes back to the day the edit was opened on, with the way back to where that was opened from', () => {
+    const from = { dateRange: { from: '2026-06-10', to: '2026-06-10' }, backTo: 'Strong Start', backPath: '/app/routines/program/3' };
+    const finish = (over) => {
+      useAppState.mockReturnValue(
+        baseAppState({ editingSession: { id: 9, startedAt: '2026-06-10T12:00:00Z', endedAt: '2026-06-10T13:00:00Z' }, doneEditingSession: vi.fn(), ...over }),
+      );
+      const { unmount } = renderWithQuery(logRoutesFor());
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      unmount();
+      return routed.state;
+    };
+    expect(finish({ editingFrom: from }).historyPlace).toMatchObject({ backTo: from.backTo, backPath: from.backPath, filter: { dateRange: from.dateRange }, edited: true, sessionId: null });
+    // Moved to another day: the way back stays, the day it was on doesn't.
+    expect(finish({ editingFrom: { ...from, dateRange: { from: '2026-06-01', to: '2026-06-01' } } }).historyPlace).toMatchObject({
+      filter: { dateRange: null }, backTo: 'Strong Start', sessionId: 9,
+    });
+    expect(finish({ editingFrom: null })).toEqual({ historyRevealSessionId: 9 });
+  });
+
   it('rests in a superset only once it has come around, after its last exercise', () => {
     const superset = selfPacedCircuits(); // Bench and Row, three rounds
     useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench' }, { id: 2, name: 'Row' }], loading: false });

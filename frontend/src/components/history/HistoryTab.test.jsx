@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
+import { toLocalDateStr } from '../../utils/datetime';
 import HistoryTab from './HistoryTab';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -481,6 +482,18 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     // benchSession1 has 2 entries (Bench Press + Squat) even though the on-screen view was
     // filtered down to just Bench Press.
     expect(editedSession.entries).toHaveLength(editedSession.id === benchSession1.id ? 2 : 1);
+    // Opened from nowhere in particular: nothing to go back to.
+    expect(startEditingSession.mock.calls[0][1]).toBeNull();
+  });
+
+  it('Edit remembers the page the day was opened from', async () => {
+    const day = toLocalDateStr(benchSession1.startedAt);
+    const backPath = '/app/routines/program/3';
+    renderHistoryTab({
+      initialEntries: [{ pathname: '/app/history', state: { historyDates: { from: day, to: day, backTo: 'Strong Start', backPath } } }],
+    });
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Edit' }))[0]);
+    expect(startEditingSession.mock.calls[0][1]).toMatchObject({ dateRange: { from: day, to: day }, backTo: 'Strong Start', backPath });
   });
 
   // Reached from an exercise's own menu: "nothing matches this filter" blamed the filter (Duet loop 6).
@@ -587,6 +600,14 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     });
     expect(await screen.findByRole('button', { name: '← Back to Bench Press' })).toBeInTheDocument();
     expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: { from: 'log' } });
+  });
+
+  // test-2.6, PRG-F5: after fixing a set from a program's finished workout there was no way back to the program.
+  it('after an edit, leads to the page it was opened from, and not to the edit', async () => {
+    const place = { filter: { dateRange: { from: '2026-07-01', to: '2026-07-01' } }, backTo: 'Strong Start', backPath: '/app/routines/program/3', edited: true, sessionId: null };
+    renderHistoryTab({ initialEntries: [{ pathname: '/app/history', state: { historyPlace: place } }] });
+    fireEvent.click(await screen.findByRole('button', { name: '← Back to Strong Start' }));
+    expect(mockNavigate).toHaveBeenLastCalledWith('/app/routines/program/3', { state: { switchedTo: true } });
   });
 
   it('opens at the newest of them, however far down the page it came from was, unless a workout is to be landed on', () => {

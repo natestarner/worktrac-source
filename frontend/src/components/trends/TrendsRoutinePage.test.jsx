@@ -95,7 +95,7 @@ describe('a routine’s page on Trends', () => {
     renderPage();
     fireEvent.click(times().getByRole('button', { name: 'Week of Dec 14: 1 time' }));
     fireEvent.click(times().getByRole('button', { name: 'Week of Dec 14 once' }));
-    expect(whereabouts()).toEqual({ pathname: '/app/history', state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Push Day' } } });
+    expect(whereabouts()).toEqual({ pathname: '/app/history', state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Push Day', backPath: '/app/trends/routine/3' } } });
   });
 
   it('opens an exercise’s own page, one of its workouts, and the routine', () => {

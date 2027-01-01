@@ -380,6 +380,8 @@ ENCODE_ONLY=1 node tools/marketing-demo-clip.mjs <workDir> ../marketing/assets/s
 - **A soft ring marks each tap**, like iOS's "Show touches". It is the only thing drawn over the
   app. It fades within about a third of a second, because "Nice" sits exactly where "Log set" was
   tapped, and a lingering ring read as a tap on Nice.
+- **The status bar is painted into the video**, the whole 62pt of it (101 of 1564 pixels), so the app is recorded
+  894 high, not 956. At 44 pixels the names sat under the Dynamic Island (2026-12-30).
 - **Recorded from Chrome's screencast**, frame by frame with timestamps, not Playwright's
   `recordVideo` (a fixed 1 Mbit/s that blurs text).
 - **On a machine without Edge**, `ENCODER=<path to Chrome>` encodes there instead (Chrome 159 on

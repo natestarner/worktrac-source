@@ -24,6 +24,11 @@ describe('exerciseProgress', () => {
     expect(progress({ 1: { 1: [{ ...lift(45, 10), warmup: true }, lift(145, 5), lift(145, 4)] } }, 1).setCount).toBe(2);
   });
 
+  it('counts a day with only a warm-up as no workout, though it is in History', () => {
+    const bar = { ...lift(45, 10), warmup: true };
+    expect(progress({ 1: { 1: [bar, lift(145, 5)] }, 8: { 1: [bar] } }, 1)).toMatchObject({ workoutCount: 1, daysDone: 2 });
+  });
+
   it('marks a record, but never the first workout, which beat nothing', () => {
     const { points } = progress({ 1: { 1: [lift(145, 5)] }, 8: { 1: [lift(120, 5)] }, 15: { 1: [lift(135, 5)] } }, 1);
     expect(points.map((p) => p.isPr)).toEqual([false, false, true]);

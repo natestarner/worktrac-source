@@ -140,7 +140,7 @@ function TrendsContent() {
   const openExercise = (exerciseId, sheet) => open(trendsExercisePath(exerciseId), { from: 'trends' }, sheet);
   const openRoutine = (routineId, sheet) => open(trendsRoutinePath(routineId), { from: 'trends' }, sheet);
   const openProgram = (programId) => open(programPath(programId), { from: 'trends' });
-  const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends' } });
+  const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends', backPath: location.pathname } });
 
   // Nothing held AND nothing coming. Trends is built on this device from the person's History
   // (useStatsFromHistory), so it works offline whenever History is here -- which it is for anyone

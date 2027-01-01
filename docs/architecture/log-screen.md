@@ -789,6 +789,9 @@ opened**. Here nothing moves.
   - **The tour opens its exercise by navigating to its route** and restores the snapshot's path;
     the draft is written in the same handler, and the navigation renders after it.
   - History's "← Back to {exercise}" is `useGoBack()`, so it returns to the exercise's entry.
+    **After an edit it can't be**: the editing page is in between. A day opened from a program or from Trends
+    (`historyDates.backPath`) is remembered with the edit (`editingFrom`), and Done opens that day again with a link
+    straight to that page (test-2.6, PRG-F5).
   - Pinned by `LogTab.test.jsx`'s "Back from an exercise" block and routine tests,
     `AppShell.test.jsx` (relaunch), `AppStateContext.test.js` (`lastLogPath`), `searchRoute.test.js`
     and `keyboard-scroll.spec.ts`; each rule was verified red on its own.

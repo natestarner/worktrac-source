@@ -70,7 +70,7 @@ describe('an exercise’s page on Trends', () => {
     fireEvent.click(chart().getByRole('button', { name: /2 sets · best 150 lb × 5 See workout/ }));
     expect(whereabouts()).toEqual({
       pathname: '/app/history',
-      state: { historyDates: { from: dayAgo(1), to: dayAgo(1), backTo: 'Bench Press' } },
+      state: { historyDates: { from: dayAgo(1), to: dayAgo(1), backTo: 'Bench Press', backPath: '/app/trends/exercise/1' } },
     });
   });
 
@@ -177,7 +177,7 @@ describe('an exercise’s page on Trends', () => {
     expect(rows[0]).toHaveTextContent('Belt on for the last one.');
     expect(rows.map((row) => within(row).queryByRole('img', { name: 'New PR' }) != null)).toEqual([true, false, true]);
     fireEvent.click(within(rows[1]).getByRole('button'));
-    expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(8), to: dayAgo(8), backTo: 'Bench Press' }, from: 'log' });
+    expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(8), to: dayAgo(8), backTo: 'Bench Press', backPath: '/app/trends/exercise/1' }, from: 'log' });
   });
 
   it('offers all of them only when there are more, and says so on Free', () => {

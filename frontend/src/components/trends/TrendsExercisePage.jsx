@@ -160,7 +160,7 @@ function ExercisePage({ personId, exerciseId }) {
     // From Log, History is still a look on the way back to it: a past workout being edited stays open there.
     navigate('/app/history', { state: location.state?.from === 'log' ? { ...state, from: 'log' } : state });
   }
-  const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name } });
+  const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name, backPath: location.pathname } });
 
   const muscles = exerciseMuscles(exercise);
   const worked = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).slice(0, 3);
@@ -226,7 +226,8 @@ function ExercisePage({ personId, exerciseId }) {
           <div className="trends-column">
             <RecentWorkouts
               workouts={recent}
-              count={progress.workoutCount}
+              count={progress.daysDone}
+              counted={progress.workoutCount}
               kind={kind}
               style={style}
               period={freePeriod}
@@ -265,8 +266,10 @@ function ExercisePage({ personId, exerciseId }) {
 
 // The last few times it was done, set by set, each opening its workout, then the way to all of them. Under the chart
 // (Nate, 2026-12-29: "lead with the chart"), over the records.
-function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onOpenAll }) {
+function RecentWorkouts({ workouts, count, counted, kind, style, period, onOpenDates, onOpenAll }) {
   if (workouts.length === 0) return null;
+  // No number where a day with only a warm-up would make it differ from the one in the records below.
+  const all = count === counted ? `All ${count}` : 'All';
   return (
     <Card as="section" flush className="trends-list recent-workouts" data-testid="recent-workouts">
       <div className="trends-card-head">
@@ -299,7 +302,7 @@ function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onO
         <div className="trends-links">
           <button type="button" className="pressable pressable-subtle" onClick={onOpenAll}>
             <IconClock size={20} />
-            <span>{period ? `All ${count} from the ${period}` : `All ${count} workouts`}</span>
+            <span>{period ? `${all} from the ${period}` : `${all} workouts`}</span>
             <IconChevronRight size={16} />
           </button>
         </div>

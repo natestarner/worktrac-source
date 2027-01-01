@@ -65,6 +65,9 @@ const PERSON_DEFAULTS = {
   // Run keys started on the Apple Watch and taken here (APPLY_WATCH_ROUTINE). The Watch goes on reporting
   // its routine until it hears otherwise, so a run that is over here must not start again. The last ten.
   watchRuns: [],
+  // The page that day was opened from in History, for the way back after Done: { dateRange, backTo, backPath }, or null
+  // (HistoryTab's handleEdit). Every edit sets it, so it is only ever read while `editingSession` is set.
+  editingFrom: null,
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
   // object in hand when entering edit mode (History's Edit button / the Past Session modal). Only ever
   // the person on screen's: switching person closes it, as leaving Log or reloading does (AppShell), so
@@ -699,7 +702,7 @@ export function reducer(state, action) {
       return sets === (slice.routineSets ?? sets) ? state : updatePerson(state, action.personId, { routineSets: sets });
     }
     case 'START_EDITING_SESSION':
-      return updateActive(state, { editingSession: action.session, lastLogPath: LOG_PATH });
+      return updateActive(state, { editingSession: action.session, editingFrom: action.from ?? null, lastLogPath: LOG_PATH });
     // The server's answer to a time change in the Date and time sheet. It lands a round trip after
     // the tap, by which time Done may have been tapped or another person switched to: so it goes to
     // the person it was asked for (never "whoever is active now"), and only while that person is
@@ -990,7 +993,7 @@ export function AppStateProvider({ children }) {
       forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),
       markRoutineSet: (id, warmup) => dispatch({ type: 'MARK_ROUTINE_SET', id, warmup }),
       applyWatchRoutineSets: (personId, sets) => dispatch({ type: 'APPLY_WATCH_ROUTINE_SETS', personId, sets }),
-      startEditingSession: (session) => dispatch({ type: 'START_EDITING_SESSION', session }),
+      startEditingSession: (session, from = null) => dispatch({ type: 'START_EDITING_SESSION', session, from }),
       updateEditingSession: (session, personId) => dispatch({ type: 'UPDATE_EDITING_SESSION', session, personId }),
       doneEditingSession: () => dispatch({ type: 'DONE_EDITING_SESSION' }),
       setContactDraft: (draft) => dispatch({ type: 'SET_CONTACT_DRAFT', draft }),

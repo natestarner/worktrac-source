@@ -292,7 +292,9 @@ public class StatsService {
         Map<Long, List<WorkoutSet>> setsBySession = new LinkedHashMap<>();
 
         for (WorkoutSet s : sets) {
-            if (heaviest == null || isBetter(setMeasures.weightLb(s), reps(s), setMeasures.weightLb(heaviest), reps(heaviest))) {
+            // On a hold this is "Heaviest load held", so a tie is the longer hold, as in getExerciseRecords.
+            if (heaviest == null || isBetter(setMeasures.weightLb(s), durationTracked ? secondsHeld(s) : reps(s),
+                    setMeasures.weightLb(heaviest), durationTracked ? secondsHeld(heaviest) : reps(heaviest))) {
                 heaviest = s;
             }
             if (bestSetVolume == null || isBetter(setVolumeLb(s), setMeasures.weightLb(s),
@@ -935,6 +937,10 @@ public class StatsService {
 
     private BigDecimal reps(WorkoutSet set) {
         return BigDecimal.valueOf(set.getReps());
+    }
+
+    private BigDecimal secondsHeld(WorkoutSet set) {
+        return set.getDurationSeconds() == null ? BigDecimal.ZERO : BigDecimal.valueOf(set.getDurationSeconds());
     }
 
     private BigDecimal setVolumeLb(WorkoutSet set) {

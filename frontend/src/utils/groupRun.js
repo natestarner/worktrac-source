@@ -308,7 +308,7 @@ export function namesText(names) {
 // (`heardAt`, device time) and the starter's run (for where they are, in the words this phone's own player uses: "Round 2 of 3 · Step 3 of 5"). Times age from the moment the
 // view was heard, so a starter that hears nothing still turns everyone "Not connected".
 //   - invited, not joined yet: "Invited, not here yet" (Duet, Dec 16: the starter had no sign the
-//     invitation went out or whether it was opened);
+//     invitation went out or whether it was opened). Dropped out here, they are not waited for: no line;
 //   - following: "On Sam's phone · Round 2 of 3 · Step 3 of 5", at THIS phone's step: a following phone plays the
 //     starter's step, so its own last report (sent every second, heard here every 2s) only ever lags
 //     it, and read "Step 1" for seconds after both phones were on step 2 (Duet, 2026-12-18, F3). A
@@ -320,8 +320,9 @@ export function namesText(names) {
 //   - quiet for NOT_CONNECTED_MS while following or on their own: "Not connected".
 // `state` is the member's followState, or 'invited'.
 export function followerLines(view, run, { heardAt, now, nameOf }) {
+  const droppedOut = (m) => (run?.people ?? []).some((p) => p.to != null && String(p.personId) === String(m.personId));
   return (view?.members ?? [])
-    .filter((m) => (m.joinedAt && FOLLOW_STATES.includes(m.followState)) || (!m.joinedAt && m.invitedAt))
+    .filter((m) => (m.joinedAt ? FOLLOW_STATES.includes(m.followState) : m.invitedAt && !droppedOut(m)))
     .map((m) => {
       const name = nameOf(m.personId);
       if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
@@ -363,7 +364,7 @@ export function followerStatusText(view, starterName) {
 // "Paused by Nate" over "Your timer is still going").
 export function starterQuietText(silentMs, starterName, { paused = false } = {}) {
   if (silentMs <= NOT_CONNECTED_MS || silentMs > STARTER_SILENT_MS) return null;
-  const reach = `Can't reach ${starterName || 'the starter'}'s phone right now.`;
+  const reach = `Can’t reach ${starterName || 'the starter'}’s phone right now.`;
   return paused ? reach : `${reach} Your timer is still going.`;
 }
 

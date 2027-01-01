@@ -668,7 +668,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
         );
       })}
 
-      {line.timed && (
+      {line.timed && open.some((row) => row.countdown) && (
         <p className="routine-step-hint">A countdown counts as held for its whole time. Stopped early? Lower it here.</p>
       )}
 

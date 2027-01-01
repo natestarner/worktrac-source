@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { addExercisesToRoutine, routineBuilder, showMyPrograms, showMyRoutines } from './support/exercises';
+import { expectEditingPastWorkout, pastWorkout } from './support/history';
 import { goHardOffline, goOnline } from './support/offline';
 import { call, endToTheLog, finishRoutine, householdWithProgram, programOnLog } from './support/programs';
 import { chooseFromRoutineMenu, openRoutineMenu, routineCard, routineMenuItem } from './support/routineCards';
@@ -264,4 +265,30 @@ test('Back closes an open sheet before it leaves the page', async ({ page, reque
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goBack();
   await expect(programOnLog(page, 'Zorp Strong')).toBeVisible();
+});
+
+// test-2.6, PRG-F5: it ended on all of History, with no way back to the program.
+test('after fixing a finished workout, one tap leads back to the program, whose own Back still works', async ({ page, request }) => {
+  await householdWithProgram(page, request, 'Nora', {
+    name: 'Zorp Strong',
+    routines: { 'Push Day': ['Barbell Bench Press'], 'Leg Day': ['Barbell Back Squat'] },
+    weeks: [['Push Day', 'Leg Day']],
+  });
+  await programOnLog(page, 'Zorp Strong').getByRole('button', { name: 'Start' }).click();
+  await finishRoutine(page);
+  await endToTheLog(page);
+
+  await programOnLog(page, 'Zorp Strong').getByRole('button', { name: /done$/ }).click();
+  await page.getByRole('button', { name: /^Push Day/ }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Open in History' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expectEditingPastWorkout(page);
+  await pastWorkout(page).getByRole('button', { name: 'Done', exact: true }).click();
+
+  // That day alone, as it was opened.
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: '← Back to Zorp Strong' }).click();
+  await expect(page.getByRole('heading', { name: 'Zorp Strong' })).toBeVisible();
+  await page.getByRole('button', { name: '← Programs' }).click();
+  await expect(page).toHaveURL(/\/app\/routines$/);
 });

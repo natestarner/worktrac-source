@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useKeepPlace } from '../../hooks/useListScroll';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -20,6 +20,7 @@ import MenuRow from './MenuRow';
 // done, or not in the History this device holds yet, has only the rows below. `onUndo` is left out for whoever can't.
 export default function FinishedWorkoutSheet({ personId, program, slot, day, exerciseById, onSee, onUndo, onClose }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const keepPlace = useKeepPlace();
   const distanceStyles = useDistanceStyles();
   const { history, live, status } = useStatsFromHistory(personId);
@@ -43,7 +44,7 @@ export default function FinishedWorkoutSheet({ personId, program, slot, day, exe
   function openHistory() {
     const date = toLocalDateStr(session.startedAt);
     keepPlace();
-    navigate('/app/history', { state: { historyDates: { from: date, to: date, backTo: program.name } } });
+    navigate('/app/history', { state: { historyDates: { from: date, to: date, backTo: program.name, backPath: pathname } } });
   }
 
   const pick = (action) => () => {

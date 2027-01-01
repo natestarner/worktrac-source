@@ -192,6 +192,20 @@ class EnduranceExerciseTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void thePrsBoardDatesTheHeaviestLoadHeldAsItsOwnPageDoes() throws Exception {
+        logLiveSet(payload(plankId, 10, 0, 60));
+        logLiveSet(payload(plankId, 10, 0, 190));
+
+        JsonNode rows = objectMapper.readTree(mockMvc.perform(
+                        get("/api/people/" + personId + "/prs").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+
+        assertEquals(190, rows.get(0).get("measures").get("heaviest").get("durationSeconds").asInt(),
+                "two equal loads: the longer hold is the record");
+    }
+
+    @Test
     void aHoldContributesNoVolumeOrRepsButStillCountsAsASet() throws Exception {
         logLiveSet(payload(plankId, 25, 0, 60));
 

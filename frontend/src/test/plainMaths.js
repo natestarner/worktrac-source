@@ -150,7 +150,8 @@ export function plainBoard(history) {
     const { workouts, counted, rows, kind, timed, unloaded } = readExercise(history, exerciseId);
     if (!rows.length) return [];
     const top = best(rows, (r) => inItsClass(r.s), (r) => scoreOf(r.s), tie);
-    const heaviest = best(rows, load, (r) => r.s.reps);
+    // "Heaviest load held" on a hold: the longer one of two equal loads, as on its own page.
+    const heaviest = timed ? best(rows.filter((r) => isHold(r.s)), load, (r) => r.s.durationSeconds) : best(rows, load, (r) => r.s.reps);
     const bestSet = best(rows, (r) => volumeOfSet(r.s), load);
     const volume = best(counted, (w) => exactVolume(w.sets, kind));
     const mostReps = best(counted, (w) => reps(w.sets));

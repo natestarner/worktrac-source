@@ -110,10 +110,15 @@ export default function PlayingBar() {
             const person = personOf(id);
             const target = targetText(shownStep?.targets?.[id]) ?? '–';
             const isChecked = checked.has(String(id));
+            const doing = shownStep?.doing?.[id];
+            const swapped = doing && String(doing.exerciseId) !== String(shownStep.exerciseId) ? doing.exerciseName : null;
             return (
               <li key={id}>
                 <PersonCircle personId={id} size={32} className="player-lane-avatar" />
-                <span className="playing-bar-checks-who">{person.name}</span>
+                <span className="playing-bar-checks-who">
+                  {person.name}
+                  {swapped && <small>{swapped}</small>}
+                </span>
                 <span className="playing-bar-checks-target">{target}</span>
                 <button
                   type="button"

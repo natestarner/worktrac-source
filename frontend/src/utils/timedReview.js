@@ -86,6 +86,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       // Whether its rounds are sets, in words (playText.js#roundWord).
       sets: countsSetsIn(run, step.circuit),
       stepId: step.stepId ?? null,
+      countdown: step.stepMode === 'countdown',
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
       insteadOf,

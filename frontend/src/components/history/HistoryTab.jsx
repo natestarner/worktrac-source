@@ -109,9 +109,9 @@ export default function HistoryTab() {
   // test pass: Edit the oldest workout, Done, and it was gone). The same one-shot seed, scrubbed the
   // same way, so a reload or Back does not jump again.
   const [revealSeed, setRevealSeed] = useState(() => location.state?.historyRevealSessionId ?? null);
-  // A day, week or month tapped on Trends: { from, to, backTo }, `backTo` naming what the back link goes to.
+  // A day, week or month tapped on Trends: { from, to, backTo, backPath }, naming what the back link goes to.
   const [datesSeed, setDatesSeed] = useState(() => location.state?.historyDates ?? null);
-  // History as it was left for an exercise's page, for the way Back: { filter, backTo, sessionId, top }, the
+  // History as it was left for an exercise's page, for the way Back: { filter, backTo, backPath, edited, sessionId, top }, the
   // workout that was tapped in and how far down the screen it stood.
   const [placeSeed, setPlaceSeed] = useState(() => location.state?.historyPlace ?? null);
   useEffect(() => {
@@ -135,7 +135,7 @@ export default function HistoryTab() {
   // Opened filtered from a link halfway down another page, with no workout to land on: from its newest, not as
   // far down as that page was.
   useLayoutEffect(() => {
-    if ((seed || datesSeed) && revealSeed == null && !placeSeed) window.scrollTo(0, 0);
+    if (placeSeed ? placeSeed.sessionId == null : (seed || datesSeed) && revealSeed == null) window.scrollTo(0, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -148,15 +148,15 @@ export default function HistoryTab() {
           dateRange: datesSeed && { from: datesSeed.from, to: datesSeed.to },
         }
       }
-      initialReveal={placeSeed ?? (revealSeed === null ? null : { sessionId: revealSeed })}
-      initialBackTo={placeSeed?.backTo ?? datesSeed?.backTo ?? null}
+      initialReveal={placeSeed ? (placeSeed.sessionId == null ? null : placeSeed) : revealSeed === null ? null : { sessionId: revealSeed }}
+      initialBack={placeSeed ?? datesSeed}
     />
   );
 }
 
 const NO_ENTRIES = [];
 
-function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo = null }) {
+function HistoryTabContent({ initialFilter, initialReveal = null, initialBack = null }) {
   const navigate = useNavigate();
   // Back to the exercise screen this came from: its own history entry (LogTab, "Back and the
   // exercise screen"), so Back is Back and the browser's Back afterwards leaves it as usual.
@@ -182,7 +182,12 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
   const filter = useExerciseFilter(initialFilter);
   const keepPlace = useKeepPlace();
   // The way back to the Trends screen this came from. Kept once the dates are cleared: it is where they came from.
-  const [backTo] = useState(initialBackTo);
+  const [back] = useState(() => ({
+    backTo: initialBack?.backTo ?? null,
+    backPath: initialBack?.backPath ?? null,
+    edited: initialBack?.edited ?? false,
+  }));
+  const { backTo, backPath } = back;
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   // The workout to scroll to, { sessionId, top }, handed over by whoever opened this (HistoryTab above); the
@@ -384,17 +389,9 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
     setReveal(null);
   }, [reveal, filteredSessions, shown, showThrough, loading, isFetching]);
 
-  // Stable across renders (useCallback), like every prop SessionBlock takes -- see its header.
-  const handleEdit = useCallback(
-    (session) => {
-      // `session` is always the ORIGINAL, unfiltered object here -- filterHistorySessions never
-      // transforms it, only the `entries` shown alongside it -- so a filtered view can never
-      // truncate what gets persisted wholesale into AppStateContext by startEditingSession.
-      startEditingSession(session);
-      navigate('/app/log');
-    },
-    [startEditingSession, navigate],
-  );
+  // Fixing a workout put its own page between this one and the one it came from, so Back can't be the browser's.
+  // `switchedTo` says so to that page's own back link (useGoBack.js).
+  const backAfterEdit = () => navigate(backPath, { state: { switchedTo: true } });
 
   const setSessionRef = useCallback((sessionId, el) => {
     sessionRefs.current[sessionId] = el;
@@ -405,12 +402,25 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
   // Through a ref because SessionBlock needs one function for good, and what to keep changes as they type.
   const latest = useRef(null);
   useLayoutEffect(() => {
-    latest.current = { keepPlace, place: { filter: filter.snapshot, backTo } };
+    latest.current = { keepPlace, place: { filter: filter.snapshot, ...back } };
   });
   const leaveFrom = useCallback((sessionId) => {
     const top = sessionRefs.current[sessionId]?.getBoundingClientRect().top ?? null;
     latest.current.keepPlace({ historyPlace: { ...latest.current.place, sessionId, top } });
   }, []);
+  // Stable across renders (useCallback), like every prop SessionBlock takes -- see its header.
+  const handleEdit = useCallback(
+    (session) => {
+      // `session` is always the ORIGINAL, unfiltered object here -- filterHistorySessions never
+      // transforms it, only the `entries` shown alongside it -- so a filtered view can never
+      // truncate what gets persisted wholesale into AppStateContext by startEditingSession.
+      const { filter: left, ...wayBack } = latest.current.place;
+      startEditingSession(session, wayBack.backPath ? { dateRange: left.dateRange, ...wayBack } : null);
+      navigate('/app/log');
+    },
+    [startEditingSession, navigate],
+  );
+
   const openExercise = useCallback(
     (entry, session) => {
       leaveFrom(session.id);
@@ -456,7 +466,7 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
           where a back link is looked for, and outside the controls block below: that block renders
           only once History has loaded and holds something, and the way back should not wait on
           either. A BackLink, like every other back link in the app. */}
-      {backTo && <BackLink onClick={goBack}>&larr; Back to {backTo}</BackLink>}
+      {backTo && <BackLink onClick={back.edited ? backAfterEdit : goBack}>&larr; Back to {backTo}</BackLink>}
       {filter.exerciseFilter?.fromTrends && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PlayingBar from './PlayingBar';
 import TimedPlayer from './TimedPlayer';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
@@ -203,6 +204,18 @@ describe('TimedPlayer', () => {
     expect(screen.getByText('Everyone\u2019s done')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Everyone\u2019s done, continue to Finish routine' }));
     expect(play.done).toHaveBeenCalled();
+  });
+
+  // test-2.6: the small player's checks gave the reps alone, for whichever exercise they had swapped to.
+  it('the small player’s checks name what somebody is doing instead', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    const steps = [STEPS[0], { ...STEPS[1], doing: { 8: { exerciseId: 23, exerciseName: 'Side Plank' } } }];
+    setRun(runAt(3, 5_000, { people, steps }));
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PlayingBar /></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button', { name: '0 of 2 done. Show checks' }));
+    const [nate, max] = within(screen.getByRole('list', { name: 'Checks' })).getAllByRole('listitem');
+    expect(max).toHaveTextContent('Side Plank');
+    expect(nate).not.toHaveTextContent('Plank');
   });
 
   const TWO = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
@@ -640,7 +653,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
   it('says it can\'t reach the starter\'s phone after a few quiet seconds, and keeps time (Duet, Dec 16)', () => {
     follow(followerRun(1, 18_000), { heardAt: Date.now() - 15_000 });
     mount();
-    expect(screen.getByText("Can't reach Dad's phone right now. Your timer is still going.")).toBeInTheDocument();
+    expect(screen.getByText("Can’t reach Dad’s phone right now. Your timer is still going.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue on your own' })).toBeNull();
   });
 

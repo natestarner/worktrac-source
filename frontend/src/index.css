@@ -18975,6 +18975,11 @@ button.history-group-label--program {
     bottom: calc(env(safe-area-inset-bottom) + 124px);
   }
 
+  /* What still needs a number is over the button there: two lines of it, for a long name. */
+  .player-finish--asks > .finish-head {
+    bottom: calc(env(safe-area-inset-bottom) + 180px);
+  }
+
   .player-finish > .finish-actions {
     grid-area: 2 / 1;
     align-self: start;
@@ -19168,6 +19173,13 @@ button.history-group-label--program {
   flex: 1;
   min-width: 0;
   font-weight: var(--weight-semibold);
+}
+
+.playing-bar-checks-who small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
 }
 
 .playing-bar-checks-target {

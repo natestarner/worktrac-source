@@ -104,7 +104,7 @@ export default function TimedFinish() {
   const leftAtStep = leftGroup ? stepNumberAt(run, run.seg) : null;
 
   return (
-    <section ref={page} className={`player player-finish${arrives ? '' : ' player-finish--still'}`} aria-label="Routine finished">
+    <section ref={page} className={`player player-finish${arrives ? '' : ' player-finish--still'}${missing ? ' player-finish--asks' : ''}`} aria-label="Routine finished">
       <div className="finish-head">
         {!nothingDone && (
           <div className="finish-mark" aria-hidden="true">
