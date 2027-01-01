@@ -20,6 +20,9 @@ say "assign a routine".
   keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.
   A screen that works any of it out itself is the bug.
 - **An entry names its workout, never its week.** Read the week off the program (`planOf`).
+- Only a jump (GO_TO) holds a week's number, so moving the weeks can lead it elsewhere. That is rare,
+  so the builder warns before such a save instead of keeping every place (Nate, 2026-12-31: warn, don't add complexity). `planOf` never leaves anybody with nothing next.
+- **Somebody not doing a program is offered the program wherever its workout would start** (`StartProgram.jsx`): alone, it counts for nothing.
 - **Everything somebody does is one durable entry** (`lib/programEntries.js`), never patched into the list: screens
   read the queue over it (`usePrograms`). Starting, stopping and training days are online-only.
 - **A finished workout's entry carries its RUN's key**, so the end watcher and the timed review can both say it and it

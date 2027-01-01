@@ -279,6 +279,18 @@ describe('a family run: one clock, each person\'s own presence', () => {
     expect(r.people.find((p) => p.personId === 2).gaps).toEqual([[r.people.find((p) => p.personId === 2).gaps[0][0], seg]]);
   });
 
+  it('someone who checked the step and then dropped out did it, and is not counted among those still in it', () => {
+    const now = AT_STEP_1 + s(46); // on the push-up
+    const checked = removePerson(toggleCheck(catchUp(run(people), now), 2, now + s(1)), 2, now + s(2));
+    expect(viewOf(checked, now + s(2))).toMatchObject({ people: [1], checks: [] });
+    const after = done(checked, now + s(20));
+    expect(after.results[1][2]).toMatchObject({ skipped: false });
+    // Not the step after it.
+    expect(resultsFor(end(after, now + s(60)), 2).map((row) => row.index)).toEqual([0, 1]);
+    const back = addPerson(checked, { personId: 2, runKey: 'b' }, now + s(4));
+    expect(viewOf(back, now + s(4))).toMatchObject({ people: [1, 2], checks: [2] });
+  });
+
   it('never removes the last person', () => {
     const r = run();
     expect(removePerson(r, 1, T0)).toBe(r);

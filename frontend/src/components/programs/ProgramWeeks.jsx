@@ -60,9 +60,10 @@ function StateMark({ state, isNext = false, ticks = null }) {
   );
 }
 
-// `isNext` null: a program nobody here is doing, so there is nothing to mark.
+// `isNext` null: a program this person hasn't started, so there is nothing to mark, and an empty circle looks like
+// something to tap (Nate, 2026-12-31).
 // The name is the row's button, stretched over it (RoutineCard's way), so Start keeps its own taps.
-export function SlotRow({ slot, routine, exerciseById, isNext = null, justDone = false, text = null, onOpen, onStart = null }) {
+export function SlotRow({ slot, routine, exerciseById, isNext = null, justDone = false, text = null, onOpen, onStart = null, quietStart = false }) {
   const step = pictureStep(routine);
   return (
     <div className="program-row">
@@ -73,7 +74,7 @@ export function SlotRow({ slot, routine, exerciseById, isNext = null, justDone =
         <span className="program-row-sub">{text ?? (routine ? routineFacts(routine, exerciseById).lead : null)}</span>
       </span>
       {onStart ? (
-        <button type="button" className="routine-card-start pressable" onClick={onStart} aria-label={`Start ${slot.workout.name}`}>
+        <button type="button" className={`routine-card-start pressable${quietStart ? ' routine-card-start--quiet' : ''}`} onClick={onStart} aria-label={`Start ${slot.workout.name}`}>
           <IconPlay size={14} />
           Start
         </button>

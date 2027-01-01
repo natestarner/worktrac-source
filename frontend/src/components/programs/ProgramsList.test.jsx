@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { weekdayOf } from '../../utils/programPlan';
 import ProgramsList from './ProgramsList';
 
+vi.mock('../routines/JoinRow', () => ({ default: ({ group, routineName }) => <p>{`${group.starterName} is doing ${routineName} now`}</p> }));
 const open = vi.fn();
 vi.mock('./programRoutes', () => ({ useOpenProgram: () => open }));
 vi.mock('../../context/AppStateContext', () => ({
@@ -35,6 +36,8 @@ function list(props) {
       everyRoutine={[legs]}
       exerciseById={new Map()}
       playing={() => false}
+      joinableGroups={new Map()}
+      personId={7}
       onStart={onStart}
       onOpenPlayer={onOpenPlayer}
       newButton={<button>New program</button>}
@@ -106,4 +109,10 @@ it('pictures each by its exercises, after its cover photo when it has one', () =
   cards[0].querySelectorAll('.card-cover img').forEach((img) => fireEvent.error(img));
   expect(cards[0].querySelector('.card-cover')).toBeNull();
   expect(within(cards[0]).getByRole('img', { name: '2 exercises: Squat, March' })).toBeInTheDocument();
+});
+
+it('offers to join somebody already doing the next workout, with Start quiet beside it', () => {
+  list({ joinableGroups: new Map([['1', { groupKey: 'g', starterName: 'Max' }]]) });
+  expect(screen.getAllByText('Max is doing Legs now')).toHaveLength(1);
+  expect(button('Start Legs')).toHaveClass('routine-card-start--quiet');
 });

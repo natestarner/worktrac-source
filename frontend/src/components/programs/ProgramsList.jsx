@@ -5,6 +5,7 @@ import SearchInput from '../shared/SearchInput';
 import SortSheet, { SortButton } from '../shared/SortControl';
 import { IconClipboardList, IconPlay } from '../shared/icons';
 import CardPictures from '../routines/CardPictures';
+import JoinRow from '../routines/JoinRow';
 import RoutineDrawings from '../routines/RoutineDrawings';
 import TypeLine from '../routines/TypeLine';
 import { useAppState } from '../../context/AppStateContext';
@@ -20,9 +21,9 @@ import { programPicture } from './sharedProgram';
 // Programs, the Routines tab's second view: the same page as its routines (search, sort, + and cards), so what is
 // learned on one works on the other (Nate, 2026-12-30). The one being done starts its next workout from here.
 // `newButton` is the tab's own +; `onStart` is null for somebody who may only look.
-export default function ProgramsList({ programs, active, everyRoutine, exerciseById, unavailable, narrow, newButton, playing, onStart, onOpenPlayer }) {
+export default function ProgramsList({ programs, active, everyRoutine, exerciseById, unavailable, narrow, newButton, playing, joinableGroups, personId, onStart, onOpenPlayer }) {
   const { programSort, setProgramSort } = useAppState();
-  const open = useOpenProgram('routines');
+  const open = useOpenProgram('programs');
   const [query, setQuery] = useState('');
   const [sortOpen, setSortOpen] = useState(false);
 
@@ -69,6 +70,8 @@ export default function ProgramsList({ programs, active, everyRoutine, exerciseB
             exerciseById={exerciseById}
             onOpen={() => open(program.id)}
             playing={playing}
+            joinableGroups={joinableGroups}
+            personId={personId}
             onStart={onStart}
             onOpenPlayer={onOpenPlayer}
           />
@@ -81,7 +84,7 @@ export default function ProgramsList({ programs, active, everyRoutine, exerciseB
   );
 }
 
-function ProgramCard({ program, doing, everyRoutine, exerciseById, onOpen, playing, onStart, onOpenPlayer }) {
+function ProgramCard({ program, doing, everyRoutine, exerciseById, onOpen, playing, joinableGroups, personId, onStart, onOpenPlayer }) {
   const plan = planOf(program);
   // Each of its routines once, in the program's order.
   const routines = [...new Set(program.workouts.map((w) => w.routineId))].map((id) => everyRoutine.find((r) => r.id === id)).filter(Boolean);
@@ -93,6 +96,7 @@ function ProgramCard({ program, doing, everyRoutine, exerciseById, onOpen, playi
   const day = routine ? nextDay(program) : null;
   // Not one of their training days: Start still works, and doesn't ask to be tapped (as on Log, ProgramNext.jsx).
   const later = day != null && toLocalDateStr(day) !== toLocalDateStr(new Date()) ? dayAhead(day) : null;
+  const group = routine ? joinableGroups.get(String(routine.id)) : null;
   // Named for where it goes, and quiet: the program's page (Nate, 2026-12-30).
   const see = (
     <button type="button" className="routine-card-start routine-card-start--quiet program-card-see pressable" onClick={onOpen} aria-label={`See program: ${program.name}`}>
@@ -109,6 +113,11 @@ function ProgramCard({ program, doing, everyRoutine, exerciseById, onOpen, playi
         <RoutineDrawings routine={{ exercises: pictures }} exerciseById={exerciseById} onOpen={onOpen} />
       </CardPictures>
       {program.mine && <ProgramBar plan={plan} />}
+      {group && (
+        <div className="routine-card-above">
+          <JoinRow group={group} personId={personId} routineName={routine.name} />
+        </div>
+      )}
       <div className="routine-card-foot">
         <div className="routine-card-foot-text">
           <div className="routine-card-facts">{program.mine ? doneText(plan) : count(plan.total, 'workout')}</div>
@@ -126,7 +135,7 @@ function ProgramCard({ program, doing, everyRoutine, exerciseById, onOpen, playi
           ) : (
             <button
               type="button"
-              className={`routine-card-start pressable${later ? ' routine-card-start--quiet' : ''}`}
+              className={`routine-card-start pressable${later || group ? ' routine-card-start--quiet' : ''}`}
               onClick={() => onStart(routine, { slot: runSlot(program.id, next), people: program.people })}
               aria-label={`Start ${routine.name}`}
             >

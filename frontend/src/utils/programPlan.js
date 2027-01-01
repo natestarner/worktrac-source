@@ -89,6 +89,9 @@ export function planOf(program) {
     }
   }
 
+  // The week they jumped to can be gone with nothing after it: then they are in the last one.
+  const start = Math.min(from, placeOf(program.timesAround, perLap, perLap));
+
   const weeks = [];
   for (let lap = 1; lap <= program.timesAround; lap += 1) {
     for (let week = 1; week <= perLap; week += 1) {
@@ -111,7 +114,7 @@ export function planOf(program) {
         done: slots.filter((s) => s.state === DONE).length,
         skipped: slots.filter((s) => s.state === SKIPPED).length,
         // Weeks jumped over are left out, not left to do.
-        left: number < from ? 0 : open.length,
+        left: number < start ? 0 : open.length,
       });
     }
   }
@@ -122,7 +125,7 @@ export function planOf(program) {
   const left = weeks.reduce((sum, w) => sum + w.left, 0);
   const current = weeks.find((w) => w.left > 0) ?? null;
   const next = current?.slots.find((s) => !s.state) ?? null;
-  return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0 && done > 0, lastAt };
+  return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt };
 }
 
 // The program this person is doing. Two at once can only come from two devices starting one each: the latest.

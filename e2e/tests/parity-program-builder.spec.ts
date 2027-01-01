@@ -60,7 +60,7 @@ forEachConnectivityMode<void>('making a program works the same in every mode, an
     await builder(page).getByRole('button', { name: 'Save program' }).click();
     await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
     await expect(page.getByText('3 weeks · 6 workouts')).toBeVisible();
-    await page.getByRole('button', { name: '← Routines' }).click();
+    await page.getByRole('button', { name: '← Programs' }).click();
     await expect(page.getByRole('region', { name: 'Programs' })).toContainText(NAME);
     await expect(page.getByRole('region', { name: 'Unsaved program' })).toHaveCount(0);
     await showMyRoutines(page);

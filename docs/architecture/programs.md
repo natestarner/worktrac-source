@@ -37,6 +37,10 @@ five-day program is told "5 of 30 done" and about when they will finish.
 - **GO_TO** is one entry for three things: repeat this week, go to another, start over. It forgets what was done from
   that week on. The workouts stay in History; weeks jumped over are left out of the count, not left to do.
 - **Undo** is an entry too. Nothing is ever deleted, so a queued entry can land late, or twice, and mean the same.
+- A GO_TO holds a week's number, and an edit can give the weeks other numbers: whoever jumped can find themselves in another
+  week (Duet, 2026-12-31, F05). The builder says so before it saves, to somebody who jumped and wherever others are doing it.
+  Keeping every place was built and taken out: too much code for how rarely it comes up (Nate, 2026-12-31). With the last week
+  gone they are in the one now last (`planOf`), never with nothing next.
 - **Dates never run backwards on a device** (`programEntries.js#happenedAfter`): a clock behind the server's would put
   a workout before the "start over" that came before it.
 - Two weeks away, the Log card offers the week again in one line.

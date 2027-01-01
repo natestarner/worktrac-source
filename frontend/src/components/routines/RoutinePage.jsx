@@ -36,6 +36,7 @@ import RoutineUpdateLine from './RoutineUpdate';
 import ShareAfterAdding from './ShareAfterAdding';
 import SharedCover from './SharedCover';
 import TypeLine from './TypeLine';
+import StartProgram from '../programs/StartProgram';
 import { programPath } from '../programs/programRoutes';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useSettledIn } from './addedMotion';
@@ -212,8 +213,10 @@ export default function RoutinePage() {
             canWrite={canWritePerson(activePersonId)}
             ownerName={(people ?? []).find((p) => String(p.id) === String(activePersonId))?.name ?? null}
             familyAccess={hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES)}
-            // A week's targets belong to somebody doing the program, so there is nothing to start before that.
-            onStart={week && !doing ? null : () => startRoutine(plain, doing ? { slot, people: program.people } : null)}
+            // On its own it would count for nothing in the program, and somebody new thought they had begun (Duet,
+            // 2026-12-31, F10): so the program is started first, and then this workout.
+            startsWith={program && !doing ? <StartProgram program={program} personId={activePersonId} named /> : null}
+            onStart={() => startRoutine(plain, doing ? { slot, people: program.people } : null)}
             onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
             onEdit={() => openBuilder(routine.id)}
           />
@@ -280,7 +283,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
 // session bar sets while it is on screen), full width, at the height of the old Start routine button.
-function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart, onOpenPlayer, onEdit }) {
+function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsWith, onStart, onOpenPlayer, onEdit }) {
   // Someone else's routine: whose it is, with a lock, where Start would be (Duet loop 5, N23), as the
   // card does. In flow, not the sticky bar: there is nothing to press.
   if (!canWrite) {
@@ -299,7 +302,7 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart
         <Button variant="primary" onClick={onOpenPlayer} style={{ flex: 1 }}>
           Open in the player
         </Button>
-      ) : onStart && (
+      ) : startsWith ?? (
         <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>
           <IconPlay size={16} />
           Start
