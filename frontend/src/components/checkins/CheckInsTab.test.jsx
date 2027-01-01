@@ -127,6 +127,14 @@ describe('CheckInsTab', () => {
     })));
   });
 
+  it('says under the box that a weight can’t be right', async () => {
+    renderTab();
+    fireEvent.change(screen.getByLabelText(/Body weight/), { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That can’t be a body weight. Check the number.');
+    expect(addCheckIn).not.toHaveBeenCalled();
+  });
+
   // ⚠️ A GATE OVER FREE TEXT WITHOUT A PRESERVED DRAFT IS THE SILENTLY-LOST OUTCOME the contract
   // forbids. Refusing this write offline is only acceptable because nothing typed is thrown away --
   // so the draft is cleared ONLY once the save has landed.

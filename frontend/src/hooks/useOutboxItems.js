@@ -3,7 +3,7 @@ import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { queuedForDisplay } from './useOutboxCount';
 import { byEnqueueOrder } from '../lib/outboxSequence';
 import { describeOutboxMutation } from '../lib/outboxDescribe';
-import { discardChanges, waitingOn } from '../lib/offlineSetEdits';
+import { discardChanges, staysQueued, waitingOn } from '../lib/offlineSetEdits';
 import { isDeadMutation } from '../lib/queryClient';
 import { useAuth } from '../context/AuthContext';
 import { useExercises } from './useExercises';
@@ -66,6 +66,7 @@ export function useOutboxItems() {
     // counts as dead. A write merely retrying against a 5xx/timeout/unreachable backend is NOT
     // dead: it stays 'pending' and reads as waiting to sync, which is the truth.
     dead: isDeadMutation(mutation),
+    stays: staysQueued(mutation),
     // How many sets can't be sent without it: they go too if it is discarded.
     sets: waitingOn(queryClient, mutation).filter((m) => m.options.mutationKey?.[0] === 'logSet').length,
     ...describeOutboxMutation(

@@ -105,6 +105,23 @@ describe('AppSettingsTab tag management', () => {
     expect(refetchTags).toHaveBeenCalled();
   });
 
+  // NUM-F14: "1045 sets", and "the 2 sets and 0 workouts it added" for a file that only added to workouts there.
+  it('says what an import brought, and leaves out workouts where it made none', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Sam' }], refreshPeople: vi.fn() });
+    listImports.mockResolvedValue([
+      { id: 1, filename: 'all.csv', personName: 'Sam', createdAt: '2026-12-30T12:00:00Z', setCount: 1045, sessionCount: 191 },
+      { id: 2, filename: 'two.csv', personName: 'Sam', createdAt: '2026-12-30T12:00:00Z', setCount: 2, sessionCount: 0 },
+    ]);
+    renderTab('data');
+    expect(await screen.findByText((_, el) => el.childElementCount === 0 && /· 1,045 sets$/.test(el.textContent))).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Undo' })) fireEvent.click(button);
+    expect(openConfirm.mock.calls.map(([words]) => words.split(' it added')[0])).toEqual([
+      'This removes the 1,045 sets and 191 workouts', 'This removes the 2 sets',
+    ]);
+  });
+
   it('no longer renders an exercises section', () => {
     renderTab('tags');
     expect(screen.queryByRole('button', { name: '+ Add exercise' })).not.toBeInTheDocument();

@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -116,6 +118,38 @@ class PasswordResetPerEmailLimitTest extends AbstractIntegrationTest {
         String forKnown = message(request(known, "10.2.0.1").andExpect(status().isTooManyRequests()));
         String forUnknown = message(request(unknown, "10.2.0.2").andExpect(status().isTooManyRequests()));
         assertThat(forKnown).isEqualTo(forUnknown).doesNotContain(known);
+    }
+
+    // The reset page's two other answers: "Send a new code", tapped at once and until it is refused, and a code that is
+    // wrong, tried too often or too old. An address without an account gets the same, word for word.
+    @Test
+    void sendingAgainAndAWrongCodeSayTheSameForAnUnknownAddress() throws Exception {
+        List<String> answers = new ArrayList<>();
+        for (String email : List.of(registered("again"), unique("again-unknown"))) {
+            StringBuilder seen = new StringBuilder();
+            request(email, "10.6.0.1").andExpect(status().isOk());
+            for (int i = 0; i < 6; i++) seen.append(said(tryCode(email)));
+            clock.advance(Duration.ofMinutes(16));
+            seen.append(said(tryCode(email)));
+            for (int i = 0; i < 4; i++) seen.append(said(call("/api/auth/resend-reset-code", email, "10.6.0.1")));
+            answers.add(seen.toString());
+            clock.advance(Duration.ofDays(1));
+        }
+        assertThat(answers.get(0)).isEqualTo(answers.get(1)).contains("401").contains("429");
+    }
+
+    private ResultActions tryCode(String email) throws Exception {
+        return mockMvc.perform(post("/api/auth/reset-password")
+                .header("X-Forwarded-For", "10.6.0.1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("email", email, "code", "123450", "password", "newpassword456"))));
+    }
+
+    // Status and words, without the time an error carries.
+    private String said(ResultActions result) throws Exception {
+        var response = result.andReturn().getResponse();
+        String body = response.getContentAsString();
+        return response.getStatus() + (body.isBlank() ? "" : " " + objectMapper.readTree(body).path("message").asText()) + "; ";
     }
 
     @Test

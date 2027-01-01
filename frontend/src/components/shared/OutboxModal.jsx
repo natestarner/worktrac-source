@@ -13,7 +13,8 @@ import { IconTrash } from './icons';
 //
 // Discard is offered on EVERY row, not just the ones marked stuck. Gating the escape hatch on the
 // app's own opinion of what is stuck would withhold it in exactly the case nobody predicted, which
-// is the case it exists for.
+// is the case it exists for. The one exception is the end of a workout still on its way (`stays`,
+// offlineSetEdits.js#staysQueued).
 export default function OutboxModal({ items, online = false, onDiscard, onClearAll, onClose }) {
   const anyDead = items.some((item) => item.dead);
   return (
@@ -64,12 +65,14 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
                 Checked against every other control on this screen for the substring rule: the
                 header X is "Close", the footer is "Done", and the confirm's pair is
                 "Cancel"/"Delete". None contains "Discard" and "Discard" contains none of them. */}
-            <IconButton
-              onClick={() => onDiscard(item)}
-              label={`Discard ${item.exerciseName ? `${item.exerciseName} ` : ''}${item.detail}`}
-              icon={IconTrash}
-              tone="danger"
-            />
+            {!item.stays && (
+              <IconButton
+                onClick={() => onDiscard(item)}
+                label={`Discard ${item.exerciseName ? `${item.exerciseName} ` : ''}${item.detail}`}
+                icon={IconTrash}
+                tone="danger"
+              />
+            )}
           </div>
         ))}
       </div>
@@ -99,7 +102,7 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
           person going looking for the way out should find it before they have to reproduce the
           failure. De-emphasised to danger TEXT rather than a filled button so it reads as the last
           resort it is, next to a Done that is the ordinary exit. */}
-      {items.length > 0 && (
+      {items.some((item) => !item.stays) && (
         <button
           onClick={onClearAll}
           className="pressable"

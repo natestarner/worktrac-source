@@ -1,7 +1,5 @@
 package com.worktrac.backend.user;
 
-import com.worktrac.backend.common.ExpiredException;
-import com.worktrac.backend.common.LockedException;
 import com.worktrac.backend.common.TooManyRequestsException;
 import com.worktrac.backend.common.UnauthorizedException;
 import com.worktrac.backend.config.EmailProperties;
@@ -105,31 +103,30 @@ public class PasswordResetService {
     @Transactional(noRollbackFor = UnauthorizedException.class)
     public void confirmReset(ResetPasswordRequest request) {
         String email = request.email().trim().toLowerCase();
-        // Same generic message as a wrong code below -- a missing row (no reset was ever
-        // requested for this email) must not be distinguishable from a wrong code entered
-        // against a real, outstanding one.
+        // One answer for every refusal below (wrong, run out, tried too often, never asked for): a code only
+        // exists for an email that has an account, so "expired" or "too many tries" would say that it has one.
         // Locked, so parallel guesses take turns and the 5-attempt ceiling is exact -- see
         // findByEmailForUpdate.
         PasswordResetCode resetCode = passwordResetCodeRepository.findByEmailForUpdate(email)
-                .orElseThrow(() -> new UnauthorizedException("Invalid or expired code"));
+                .orElseThrow(PasswordResetService::codeRefused);
 
         if (resetCode.getExpiresAt().isBefore(clock.instant())) {
-            throw new ExpiredException("This code has expired. Request a new one.");
+            throw codeRefused();
         }
         if (resetCode.getAttemptCount() >= MAX_ATTEMPTS) {
-            throw new LockedException("Too many incorrect attempts. Request a new code.");
+            throw codeRefused();
         }
         if (!passwordEncoder.matches(request.code(), resetCode.getCodeHash())) {
             resetCode.incrementAttemptCount();
             passwordResetCodeRepository.save(resetCode);
-            throw new UnauthorizedException("Invalid or expired code");
+            throw codeRefused();
         }
 
         // The row can only exist for an email that had an account at request time (requestReset
         // never creates one otherwise), but the user could theoretically be deleted in between --
         // fall back to the same generic error rather than a distinct 404.
         User user = userRepository.findByEmailForUpdate(email)
-                .orElseThrow(() -> new UnauthorizedException("Invalid or expired code"));
+                .orElseThrow(PasswordResetService::codeRefused);
         user.updatePasswordHash(passwordEncoder.encode(request.password()));
         // Clears any login lockout too. This is what makes the lockout acceptable on a shared
         // household login: being locked out looks exactly like having forgotten the password, so
@@ -147,13 +144,18 @@ public class PasswordResetService {
         eventPublisher.publishEvent(new PasswordResetConfirmedEvent(email));
     }
 
-    // Silently returns if no reset is outstanding for this email, mirroring requestReset's
-    // non-enumerating behavior -- unlike RegistrationService.resendCode (which 404s on a
-    // missing pending registration), a missing row here must not be observable, since its
-    // presence is gated on the email having a real account.
+    private static UnauthorizedException codeRefused() {
+        return new UnauthorizedException("That code isn't right or no longer works. Use the newest email, or send a new code.");
+    }
+
+    // Says nothing when no reset is outstanding for this email, and nothing when a code left less than a minute ago:
+    // a code exists only where there is an account, so either answer would tell who has one. The allowance is spent
+    // first, for every address, as in requestReset. (RegistrationService.resendCode does answer 404 and 429: there
+    // the person has just typed a new account's details.)
     @Transactional
     public void resendResetCode(ResendResetCodeRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
+        checkSendAllowed(email, ipAddress);
         Optional<PasswordResetCode> maybeResetCode = passwordResetCodeRepository.findByEmail(email);
         if (maybeResetCode.isEmpty()) {
             return;
@@ -162,13 +164,12 @@ public class PasswordResetService {
 
         Instant now = clock.instant();
         if (resetCode.getLastSentAt().plus(RESEND_COOLDOWN).isAfter(now)) {
-            throw new TooManyRequestsException("Please wait before requesting another code");
+            return;
         }
         if (resetCode.getResendCount() >= MAX_RESENDS_PER_WINDOW
                 && resetCode.getLastSentAt().plus(RESEND_WINDOW).isAfter(now)) {
-            throw new TooManyRequestsException("Too many code requests. Please try again later.");
+            return;
         }
-        checkSendAllowed(email, ipAddress);
 
         String code = generateCode();
         resetCode.setCodeHash(passwordEncoder.encode(code));

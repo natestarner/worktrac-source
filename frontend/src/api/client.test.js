@@ -93,6 +93,27 @@ describe('apiClient', () => {
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 
+  // A removed login answers every request of the screen: only the first may open Sign in, which says why.
+  it('ends the session once, however many requests come back signed out', async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    global.fetch.mockImplementation(() => Promise.resolve(new Response(null, { status: 401 })));
+
+    setAuthToken('removed');
+    const late = apiClient.get('/api/late');
+    const all = await Promise.allSettled([apiClient.get('/api/one'), apiClient.getRaw('/api/export'), late]);
+    expect(all.map((r) => r.reason.status)).toEqual([401, 401, 401]);
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+
+    // And an old answer does not end the login somebody has signed in with since.
+    setAuthToken('old');
+    const old = apiClient.get('/api/old');
+    setAuthToken('new');
+    await expect(old).rejects.toThrow("You've been signed out");
+    expect(getAuthToken()).toBe('new');
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
   it('surfaces the server message on a 401 from an unauthenticated request without redirecting', async () => {
     const onUnauthorized = vi.fn();
     setUnauthorizedHandler(onUnauthorized);

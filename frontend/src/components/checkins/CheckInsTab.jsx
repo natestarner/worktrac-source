@@ -47,6 +47,7 @@ export default function CheckInsTab() {
   const { canWritePerson, isMember, isManager, isOwner, ownerName, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
   const { openConfirm, showToast } = useUI();
+  const [weightError, setWeightError] = useState(null);
 
   const vocab = accountVocab(account?.vocab);
   const person = people.find((p) => String(p.id) === String(activePersonId));
@@ -85,7 +86,7 @@ export default function CheckInsTab() {
     async () => {
       const weight = draft.bodyWeight === '' ? null : Number(draft.bodyWeight);
       if (weight !== null && (weight <= 0 || weight > MOST_BODY_WEIGHT[account?.defaultUnit || 'lb'])) {
-        showToast('That can’t be a body weight. Check the number.', { tone: 'error' });
+        setWeightError('That can’t be a body weight. Check the number.');
         return;
       }
       await addCheckIn(activePersonId, {
@@ -152,8 +153,13 @@ export default function CheckInsTab() {
             id="check-in-weight"
             decimal
             value={draft.bodyWeight === '' ? null : Number(draft.bodyWeight)}
-            onCommit={(weight) => setCheckInDraft({ bodyWeight: weight == null ? '' : String(weight) })}
+            invalid={Boolean(weightError)}
+            onCommit={(weight) => {
+              setCheckInDraft({ bodyWeight: weight == null ? '' : String(weight) });
+              setWeightError(null);
+            }}
           />
+          {weightError && <div role="alert" className="field-error">{weightError}</div>}
 
           <label htmlFor="check-in-body" style={{ ...fieldLabelStyle, marginTop: 'var(--space-3)' }}>
             How did it go?

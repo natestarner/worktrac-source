@@ -69,7 +69,7 @@ a spreadsheet they kept by hand rather than only a file this app produced.
 | Column | Default |
 |---|---|
 | `Time` | **12:00:00 UTC**, plus one second per row within the date, in file order |
-| `Weight` | `0` — which is what the column already means everywhere else: bodyweight |
+| `Weight` | `0` — which is what the column already means everywhere else: bodyweight. `Weight (lb)`, `Weight kg` and the like are read too, with that unit unless the row has its own |
 | `Unit` | The account's default unit |
 | `Session Start` | The same-day rule below |
 | `Session End` | The workout's last set's time (never before its start). See below |
@@ -79,6 +79,11 @@ a spreadsheet they kept by hand rather than only a file this app produced.
 | `Session Note`, `Exercise Note`, `Favorite`, `Tags` | Nothing written |
 | `Primary Muscles`, `Secondary Muscles` | Nothing written (see below) |
 | `Time Taken (sec)`, `Clock Timed`, `Weight Not Recorded`, `Reps Not Recorded` | Nothing written: an ordinary set (see below) |
+
+**A column nobody here knows is named, first** (`unusedColumns`), and so are new exercises: "No weights", third of six
+gray lines, was all that said ten weeks of "Weight (lb)" were coming in as bodyweight (2.7's end user test). And a file
+with times but neither `Session Start` nor `Time Zone` says what its first time becomes here (`timeReadAsUtc`): reading
+them as UTC stays as it is, on purpose.
 
 ### A timed routine's set facts travel in the last four columns (Huddle 2.0)
 

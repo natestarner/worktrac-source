@@ -178,6 +178,24 @@ describe('AddPersonModal with a login offered', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // A toast is behind the sheet and gone in seconds.
+  it('says under the address why it was refused, and catches half an address itself', async () => {
+    addAndInviteLogin.mockRejectedValue(Object.assign(new Error("Somebody here already uses that email. Each person needs their own."), { status: 409 }));
+    render(<AddPersonModal sheet="add-person-profile" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Dana' } });
+    const email = screen.getByPlaceholderText('Email (optional)');
+    fireEvent.change(email, { target: { value: 'dana@' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add and send invite' }));
+    expect(email).toHaveAccessibleDescription(/Check your email address/);
+    expect(addAndInviteLogin).not.toHaveBeenCalled();
+
+    fireEvent.change(email, { target: { value: 'dana@example.com' } });
+    expect(email).not.toHaveAccessibleDescription();
+    fireEvent.click(screen.getByRole('button', { name: 'Add and send invite' }));
+    await waitFor(() => expect(email).toHaveAccessibleDescription(/already uses that email/));
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
   // The same promise the Profile screen, the invitation email and the privacy policy carry.
   it('says what the email is for, and the password promise once there is one', () => {
     render(<AddPersonModal sheet="add-person-profile" onClose={vi.fn()} />);

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
-import { LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
+import { END_WORKOUT_MUTATION_KEY, LOG_SET_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { useAuth } from '../../context/AuthContext';
 import { useExercises } from '../../hooks/useExercises';
 import { logLiveSet } from '../../api/sets';
@@ -152,6 +152,20 @@ describe('OfflineBanner', () => {
 
       await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
       await waitFor(() => expect(screen.queryByRole('button', { name: /waiting to sync/ })).not.toBeInTheDocument());
+    });
+
+    it('keeps the end of a workout when the rest is cleared, and says so', async () => {
+      const { queryClient } = await openOutboxWithOneQueuedSet();
+      act(() => {
+        dispatchDurableWrite(queryClient, END_WORKOUT_MUTATION_KEY, { personId: 7, endedAt: '2026-12-30T12:00:00Z' });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Clear all queued changes' }));
+      expect(await screen.findByRole('heading', { name: 'Discard 1 unsynced change?' })).toBeInTheDocument();
+      expect(screen.getByText("It won't be sent, and it can't be recovered. A workout you ended stays ended.")).toBeInTheDocument();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      });
+      await waitFor(() => expect(queryClient.getMutationCache().getAll().map((m) => m.options.mutationKey[0])).toEqual(['endWorkout']));
     });
 
     it('discards just the one item from its own row', async () => {

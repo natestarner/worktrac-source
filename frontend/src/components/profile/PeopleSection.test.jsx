@@ -34,9 +34,9 @@ vi.mock('../../hooks/useGatedMutation', async () => {
   return {
     useGatedMutation: () => {
       const [pending, setPending] = useState(false);
-      const run = (fn) => async (...args) => {
+      const run = (fn, { onError } = {}) => async (...args) => {
         setPending(true);
-        try { return await fn(...args); } finally { setPending(false); }
+        try { return await fn(...args); } catch (error) { onError?.(error.message, error); } finally { setPending(false); }
       };
       return { online: true, pending, run };
     },
@@ -248,6 +248,16 @@ describe('PeopleSection', () => {
     // Trimmed -- a trailing space pasted from a contacts app must not become part of the address.
     await waitFor(() => expect(inviteLogin).toHaveBeenCalledWith(2, 'sam@example.com'));
     await waitFor(() => expect(listLogins).toHaveBeenCalledTimes(2));
+  });
+
+  it('says under the address why the invite was refused', async () => {
+    inviteLogin.mockRejectedValueOnce(Object.assign(new Error("Somebody here already uses that email."), { status: 409 }));
+    renderSection();
+    fireEvent.click(within(await openSheet('Sam')).getByRole('button', { name: 'Enable login' }));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Somebody here already uses that email.'));
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   // Resend pre-fills the address already on file.

@@ -15,6 +15,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import SiriSetupButton from '../routines/SiriSetupButton';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
+import { markWords, searchHelp } from './helpSearch';
 import { APP_BUILD } from '../../lib/appBuild';
 
 // The end-user handbook. Invariants + what invalidates them: `.claude/rules/user-facing-help.md`.
@@ -60,6 +61,7 @@ const SECTIONS = [
   { id: 'trouble', title: 'Getting help', group: 'When things go wrong' },
 ];
 
+const GO_AFTER_MS = 600; // typing has stopped
 const restCeilingMinutes = REST_CEILING_SECONDS / 60;
 
 // Folded sections (Duet loop 5, N18): one open at a time, every section still in the DOM (so the
@@ -89,10 +91,10 @@ export default function HelpTab() {
     if (SECTIONS.some((s) => s.id === section)) setOpenId(section);
   }
   const [query, setQuery] = useState('');
-  // The ids of the sections whose text holds the search, or null while there is no search. Read
-  // from the rendered sections themselves, so the search covers exactly what the page says.
+  // The ids of the sections that answer the search, best first, or null while there is no search.
   const [matches, setMatches] = useState(null);
   const bodyRef = useRef(null);
+  const searchRef = useRef(null);
 
   const toggle = useCallback((id) => {
     setOpenId((current) => (current === id ? null : id));
@@ -103,20 +105,23 @@ export default function HelpTab() {
     });
   }, []);
 
-  // Every word on its own, in any order: "delete account" finds the section that says "Delete your account".
+  // Every word on its own, in any order, and the chapter that is about it first (helpSearch.js). The words are marked,
+  // and once the typing stops the page goes to the line, under the search box, which stays in sight.
   useEffect(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length || !bodyRef.current) {
-      setMatches(null);
-      return;
-    }
-    const found = new Set();
-    for (const section of bodyRef.current.querySelectorAll('section.help-section')) {
-      const text = section.textContent.toLowerCase();
-      if (words.every((word) => text.includes(word))) found.add(section.id);
-    }
-    setMatches(found);
+    const result = bodyRef.current ? searchHelp(bodyRef.current, query) : null;
+    setMatches(result?.ids ?? null);
+    markWords(bodyRef.current, result);
+    if (!result?.first) return undefined;
+    const go = setTimeout(() => result.first.scrollIntoView?.(), GO_AFTER_MS);
+    return () => clearTimeout(go);
   }, [query]);
+  useEffect(() => () => markWords(null, null), []);
+
+  function clearSearch() {
+    setQuery('');
+    // The box was held at the top of the screen only while there was a search.
+    requestAnimationFrame(() => searchRef.current?.scrollIntoView?.({ block: 'center' }));
+  }
 
   // An in-page link (the contents, a "see Plans" jump) changes only the hash: open that section,
   // then let the browser's own jump land on it.
@@ -193,7 +198,7 @@ export default function HelpTab() {
 
   return (
     <HelpFoldContext.Provider value={{ openId, toggle, matches }}>
-    <div className="help" ref={bodyRef} onClick={openLinkedSection}>
+    <div className={matches ? 'help help--searching' : 'help'} ref={bodyRef} onClick={openLinkedSection}>
       <PageTopbar onBack={goBack} title="Huddle Handbook" />
       <title>Huddle Handbook · Huddle</title>
       <p className="help-standfirst">
@@ -219,20 +224,20 @@ export default function HelpTab() {
         </Button>
       </div>
 
-      {/* Search (N18): sections whose text holds the words stay, opened; the rest step aside. */}
-      <div className="help-search">
+      {/* Search (N18): the sections that answer it stay, opened; the rest step aside. */}
+      <div className="help-search" ref={searchRef}>
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onClear={() => setQuery('')}
+          onClear={clearSearch}
           placeholder="Search the handbook"
           aria-label="Search the handbook"
         />
         {matches && (
           <p className="help-search-count" role="status">
-            {matches.size === 0
+            {matches.length === 0
               ? 'Nothing in the handbook mentions that.'
-              : `${matches.size} ${matches.size === 1 ? 'section mentions' : 'sections mention'} it.`}
+              : `${matches.length} ${matches.length === 1 ? 'section mentions' : 'sections mention'} it.`}
           </p>
         )}
       </div>
@@ -2050,6 +2055,7 @@ export default function HelpTab() {
             reinterpret last year&rsquo;s numbers as kilos. It only affects what you enter next.
           </p>
         </Note>
+        <h3 className="help-h3">Deleting your account</h3>
         <p>
           The <T>Profile</T> screen holds your account details, the list of people, and account
           deletion. Deleting an account is permanent, so export your data first. The
@@ -2072,6 +2078,7 @@ export default function HelpTab() {
         </p>
         {/* backend EmailChangeService: a code to the NEW address, nothing changes until it is
             entered, the old address is told with a "This wasn't me" link that works for 7 days. */}
+        <h3 className="help-h3">Changing your email or password</h3>
         <p>
           To sign in with a different email, tap <T>Change</T> beside your email on{' '}
           <T>Profile</T>. Enter the new address and your password, and Huddle emails a code to the new
@@ -2080,6 +2087,10 @@ export default function HelpTab() {
           email about the change with a <T>This wasn&rsquo;t me</T> button, which for 7 days puts the
           old address back, sets a new password and signs out every device. Everyone on the account
           changes their own email; nobody can change somebody else&rsquo;s.
+        </p>
+        <p>
+          To change your password, tap <T>Change</T> beside <T>Your password</T> there. Every other device is signed
+          out. To reset a forgotten password, tap <T>Forgot password?</T> on the Sign in screen and Huddle emails you a code.
         </p>
         {signInNames && (
           <p>
@@ -2511,11 +2522,12 @@ export default function HelpTab() {
         />
         <p>
           Everything else is optional and falls back to a stated default: <strong>Weight</strong>{' '}
-          becomes 0 (bodyweight), <strong>Unit</strong> becomes your account default,{' '}
+          becomes 0 (bodyweight; a column called <strong>Weight (lb)</strong> or <strong>Weight (kg)</strong> is read too), <strong>Unit</strong> becomes your account default,{' '}
           <strong>Time</strong> becomes midday, <strong>Session End</strong> becomes the time of the
           workout&rsquo;s last set, and without a <strong>Session Start</strong> column{' '}
           <strong>everything you did on one date is treated as one workout</strong>. Columns are
-          matched by name, so their order in the file doesn&rsquo;t matter.
+          matched by name, so their order in the file doesn&rsquo;t matter. The preview names any column Huddle
+          doesn&rsquo;t know.
         </p>
         <p>
           <strong>Dates and times are in UTC</strong>, both ways: an export writes them in UTC, and an
@@ -2926,13 +2938,15 @@ function Section({ id, title, children }) {
   const searching = matches !== null;
   // While searching, every matching section is open and the rest are hidden (still in the DOM, so
   // the next search can read them); otherwise only the one tapped open.
-  const open = searching ? matches.has(id) : openId === id;
+  const place = searching ? matches.indexOf(id) : -1;
+  const open = searching ? place >= 0 : openId === id;
   return (
     <section
       id={id}
       className={['help-section', open && 'is-open'].filter(Boolean).join(' ')}
       aria-labelledby={`${id}-heading`}
-      hidden={searching && !matches.has(id)}
+      hidden={searching && place < 0}
+      style={place >= 0 ? { order: place + 1 } : undefined}
     >
       <h2 id={`${id}-heading`} className="help-h2">
         <button

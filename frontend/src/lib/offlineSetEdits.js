@@ -1,6 +1,6 @@
 import { takeBack } from './outboxPersistence';
 import { byEnqueueOrder } from './outboxSequence';
-import { dispatchDurableWrite, isDeadWrite, isUnsyncedWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
+import { dispatchDurableWrite, isDeadMutation, isDeadWrite, isUnsyncedWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
 import { resolveSetId } from './setIdMap';
 import { queryKeys } from '../api/queryKeys';
 
@@ -194,6 +194,13 @@ export function waitingOn(queryClient, mutation) {
   return [...new Set([...direct, ...direct.flatMap((m) => waitingOn(queryClient, m))])];
 }
 
+// Ending a workout is the one change that can't be discarded: this device has already put the workout away
+// (endedSessions.js), so without its End the next sets went to one that nothing here shows or could end (2.7's end user
+// test, SAV-F3). Going on needs no discard: the next set starts a workout. One the server refused can still go.
+export function staysQueued(mutation) {
+  return mutation.options.mutationKey?.[0] === 'endWorkout' && !isDeadMutation(mutation);
+}
+
 // Changes somebody discarded: out of the queue, and off the lists they were already drawn in. Taken out of the queue
 // alone, a discarded set kept saying "Saving…" and a discarded correction kept its new number, with signal or without.
 export function discardChanges(queryClient, mutations) {
@@ -223,6 +230,12 @@ export function discardChanges(queryClient, mutations) {
         }
         break;
       }
+      case 'createExercise':
+        // It stayed under Favorites, and a set logged on it could never be saved (SAV-F2).
+        for (const queryKey of [queryKeys.exercises(), ['person-exercises']]) {
+          queryClient.setQueriesData({ queryKey }, (rows) => (Array.isArray(rows) ? rows.filter((row) => row.id !== change.tempId) : rows));
+        }
+        break;
       case 'deleteSet':
         if (change.row) {
           queryClient.setQueryData(queryKeys.sessionSets(change.sessionId, change.exerciseId), (rows) =>
@@ -233,6 +246,12 @@ export function discardChanges(queryClient, mutations) {
     }
   }
   takeBack(queryClient, doomed);
+  // One that had reached the server after all comes back with its list, but never by a read that would drop another
+  // exercise still waiting (offline-internals.md).
+  const isCreate = (m) => m.options.mutationKey?.[0] === 'createExercise' && m.state.status !== 'success';
+  if (doomed.some(isCreate) && !queryClient.getMutationCache().getAll().some(isCreate)) {
+    for (const queryKey of [queryKeys.exercises(), ['person-exercises']]) queryClient.invalidateQueries({ queryKey });
+  }
   // And what the server has, when it can be asked.
   queryClient.invalidateQueries({ queryKey: ['session-sets'] });
 }

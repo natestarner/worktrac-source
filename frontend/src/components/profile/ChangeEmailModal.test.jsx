@@ -20,11 +20,8 @@ vi.mock('../../api/emailChange', () => ({
   cancelEmailChange: vi.fn(),
 }));
 
-// A pass-through gate, as in ChangePasswordSection.test: these cases are about what the dialog asks
-// for and sends. The gate's own offline and error behaviour is tested with the gate.
-vi.mock('../../hooks/useGatedMutation', () => ({
-  useGatedMutation: () => ({ online: true, pending: false, run: (fn) => fn }),
-}));
+const showToast = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
 vi.mock('../shared/Modal', () => ({
   default: ({ title, children }) => (
     <div role="dialog" aria-label={title}>
@@ -109,6 +106,27 @@ describe('ChangeEmailModal', () => {
   });
 
   // Duet, 2026-12-18: "Enter your current password." stayed up after the address was retyped.
+  // A toast is behind the sheet and gone in seconds.
+  it('says under the box it is about why an address, a password or a code was refused', async () => {
+    startEmailChange.mockRejectedValueOnce(Object.assign(new Error("That isn't your current password."), { status: 403 }));
+    startEmailChange.mockRejectedValueOnce(Object.assign(new Error("That address is taken."), { status: 409 }));
+    renderModal();
+    fireEvent.change(await screen.findByLabelText('New email'), { target: { value: 'new@example.com' } });
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'wrong' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await waitFor(() => expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription("That isn't your current password."));
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await waitFor(() => expect(screen.getByLabelText('New email')).toHaveAccessibleDescription('That address is taken.'));
+    expect(screen.getByLabelText('Current password')).not.toHaveAccessibleDescription();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    confirmEmailChange.mockRejectedValueOnce(Object.assign(new Error("That code isn't right."), { status: 403 }));
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '000000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.getByLabelText('Code')).toHaveAccessibleDescription("That code isn't right."));
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
   it('drops an old error as soon as either field is edited', async () => {
     renderModal();
     fireEvent.change(await screen.findByLabelText('New email'), { target: { value: 'new@example.com' } });

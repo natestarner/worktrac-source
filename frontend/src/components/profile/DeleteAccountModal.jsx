@@ -109,7 +109,8 @@ export default function DeleteAccountModal({ onClose }) {
   }
 
   return (
-    <Modal width={380} onClose={onClose} title="Delete your account?">
+    // initialFocus="dialog": landing on the DELETE box opened the sheet past its own warning on a small phone.
+    <Modal width={380} onClose={onClose} title="Delete your account?" initialFocus="dialog">
       <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 16 }}>
         This permanently deletes all data for everyone on this account: every exercise, set, workout, routine, and
         setup value. This cannot be undone.
@@ -182,7 +183,6 @@ export default function DeleteAccountModal({ onClose }) {
         Type <strong>{CONFIRMATION_WORD}</strong> to confirm
       </div>
       <input
-        autoFocus
         value={confirmText}
         onChange={(e) => setConfirmText(e.target.value)}
         placeholder={CONFIRMATION_WORD}

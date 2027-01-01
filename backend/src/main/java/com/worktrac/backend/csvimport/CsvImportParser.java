@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 // Turns the text of an export-shaped CSV into sessions and sets. Pure: it touches no database and
 // resolves nothing against the account, so every rule it applies is readable from this one file.
@@ -82,6 +84,17 @@ public class CsvImportParser {
     // a row. It says nothing about the file's times, which are UTC whatever it holds.
     static final String TIME_ZONE = "time zone";
 
+    // Every column above: any other is named before the import, never left out in silence (describeUnused).
+    private static final Set<String> KNOWN = Set.of(DATE, TIME, SESSION_START, SESSION_END, SESSION_TYPE, EXERCISE, TAGS,
+            FAVORITE, CUSTOM_FIELDS, EXERCISE_NOTE, SESSION_NOTE, SET_NUMBER, WEIGHT, UNIT, REPS, DURATION, REST, EST_1RM,
+            PRIMARY_MUSCLES, SECONDARY_MUSCLES, TIME_TAKEN, CLOCK_TIMED, WEIGHT_NOT_RECORDED, REPS_NOT_RECORDED, DISTANCE,
+            DISTANCE_UNIT, WARMUP, TIME_ZONE);
+
+    // "Weight (lb)", "Weight kg": how people head the column in their own spreadsheet. Unread, ten weeks of 155 lb came in
+    // as bodyweight (2.7's end user test, JRN-F2).
+    private static final Pattern WEIGHT_IN_UNIT =
+            Pattern.compile("weight[\\s_]*[(\\[]?\\s*(?:in\\s+)?(?:(lbs?|pounds?)|kgs?|kilos?|kilograms?)\\.?\\s*[)\\]]?");
+
     // Noon rather than midnight, when a file carries no Time. History renders in local time, so a
     // set stamped 00:00 UTC shows up on the PREVIOUS day for anyone west of Greenwich -- the
     // person would import 20 August and see 19 August. Noon is outside every real-world offset.
@@ -141,6 +154,9 @@ public class CsvImportParser {
             throw new IllegalArgumentException("That file is empty.");
         }
         Map<String, Integer> columns = mapHeader(rows.get(0));
+        // The rows' own unit when the Weight column's heading says it: a Unit cell still wins.
+        String unitOfWeights = weightHeading(columns);
+        String defaultUnit = unitOfWeights != null ? unitOfWeights : accountDefaultUnit;
         requireContract(columns);
 
         List<List<String>> dataRows = rows.subList(1, rows.size());
@@ -157,7 +173,7 @@ public class CsvImportParser {
         for (int i = 0; i < dataRows.size(); i++) {
             int line = i + 2; // 1-based, and the header is line 1 -- what the person sees.
             try {
-                raw.add(readRow(dataRows.get(i), columns, line, accountDefaultUnit));
+                raw.add(readRow(dataRows.get(i), columns, line, defaultUnit, accountDefaultUnit));
             } catch (RowRejected e) {
                 errors.add(new ImportRowError(line, e.getMessage()));
             }
@@ -165,7 +181,8 @@ public class CsvImportParser {
 
         applyTimeDefaults(raw);
         return new ParsedImport(groupIntoSessions(raw), errors,
-                describeDefaults(columns, accountDefaultUnit), describeIgnored(columns));
+                describeDefaults(columns, unitOfWeights, accountDefaultUnit), describeIgnored(columns),
+                describeUnused(columns, rows.get(0)), firstTimeReadAsUtc(raw));
     }
 
     // ── Header ─────────────────────────────────────────────────────────────────────────────────
@@ -186,6 +203,22 @@ public class CsvImportParser {
             columns.put(name, i);
         }
         return columns;
+    }
+
+    // A heading like "Weight (lb)" becomes the Weight column, and its unit is the answer. Null for none, or when there is
+    // a Weight column already: that one is read, and this is left over. The first wins where there are two.
+    private static String weightHeading(Map<String, Integer> columns) {
+        if (columns.containsKey(WEIGHT)) {
+            return null;
+        }
+        for (String name : columns.keySet()) {
+            Matcher matcher = WEIGHT_IN_UNIT.matcher(name);
+            if (matcher.matches()) {
+                columns.put(WEIGHT, columns.remove(name));
+                return matcher.group(1) != null ? "lb" : "kg";
+            }
+        }
+        return null;
     }
 
     private void requireContract(Map<String, Integer> columns) {
@@ -259,7 +292,8 @@ public class CsvImportParser {
         }
     }
 
-    private RawRow readRow(List<String> row, Map<String, Integer> columns, int line, String accountDefaultUnit) {
+    private RawRow readRow(List<String> row, Map<String, Integer> columns, int line, String defaultUnit,
+                           String accountDefaultUnit) {
         String exerciseName = stripFormulaGuard(cell(row, columns, EXERCISE));
         if (exerciseName == null || exerciseName.isBlank()) {
             throw new RowRejected("No exercise name.");
@@ -354,7 +388,7 @@ public class CsvImportParser {
             }
         }
 
-        String unit = accountDefaultUnit;
+        String unit = defaultUnit;
         String unitCell = cell(row, columns, UNIT);
         if (unitCell != null && !unitCell.isBlank()) {
             unit = unitCell.trim().toLowerCase(Locale.ROOT);
@@ -502,15 +536,15 @@ public class CsvImportParser {
         return sessions;
     }
 
-    private List<String> describeDefaults(Map<String, Integer> columns, String accountDefaultUnit) {
+    private List<String> describeDefaults(Map<String, Integer> columns, String unitOfWeights, String accountDefaultUnit) {
         List<String> defaults = new ArrayList<>();
         if (!columns.containsKey(TIME)) {
             defaults.add("No times in this file, so sets are put at midday UTC, in the order they appear.");
         }
         if (!columns.containsKey(WEIGHT)) {
-            defaults.add("No weights, so every set is imported as bodyweight.");
+            defaults.add("No Weight column, so every set is imported as bodyweight.");
         }
-        if (!columns.containsKey(UNIT)) {
+        if (!columns.containsKey(UNIT) && unitOfWeights == null) {
             defaults.add("No units, so weights are read in " + accountDefaultUnit + ".");
         }
         if (!columns.containsKey(SESSION_START)) {
@@ -535,6 +569,21 @@ public class CsvImportParser {
             ignored.add("Est. 1RM (recalculated automatically)");
         }
         return List.copyOf(ignored);
+    }
+
+    // The file's own headings that nothing here reads, as it wrote them.
+    private static List<String> describeUnused(Map<String, Integer> columns, List<String> header) {
+        return columns.entrySet().stream().filter(c -> !KNOWN.contains(c.getKey()))
+                .map(c -> header.get(c.getValue()).trim()).toList();
+    }
+
+    // A file somebody kept themselves holds local times, which land hours off (on purpose: docs/architecture/
+    // import-export.md), and nothing said so. Null for a file with Session Start or a Time Zone, which Huddle wrote.
+    private static Instant firstTimeReadAsUtc(List<RawRow> raw) {
+        if (raw.stream().anyMatch(r -> r.sessionStart() != null || (r.timeZone() != null && !r.timeZone().isBlank()))) {
+            return null;
+        }
+        return raw.stream().filter(r -> r.time() != null).map(RawRow::resolvedCreatedAt).findFirst().orElse(null);
     }
 
     // ── Cell helpers ───────────────────────────────────────────────────────────────────────────

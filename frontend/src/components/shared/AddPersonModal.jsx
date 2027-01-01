@@ -8,6 +8,7 @@ import { useBillingChannel } from '../../hooks/useBillingChannel';
 import { accountVocab } from '../../utils/accountVocab';
 import { addPerson } from '../../api/people';
 import { addAndInviteLogin } from '../../api/logins';
+import { isOfflineError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -16,6 +17,7 @@ import { queryClient } from '../../lib/queryClient';
 import Modal from './Modal';
 import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
+import { emailProblem } from '../auth/emailProblem';
 import { NewPersonCircle } from './PersonCircle';
 import PersonColorGrid from './PersonColorGrid';
 import PlusLock from './PlusLock';
@@ -44,6 +46,7 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
   const [name, setName] = useState(left?.name ?? '');
   const [email, setEmail] = useState('');
   const [nameError, setNameError] = useState(false);
+  const [emailError, setEmailError] = useState(null);
   // The first color nobody has, until they pick one. The grid stays behind Change: the name field raises
   // the keyboard, and an open grid would push Add off a small phone.
   const [pickedColor, setPickedColor] = useState(left?.color ?? null);
@@ -87,10 +90,11 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
     await onAdded?.();
   }
 
-  // A full plan replaces the form, which could never go through; anything else (that address is taken)
-  // is a toast over the form, still filled in.
+  // A full plan replaces the form, which could never go through. What the server says about the address (it is
+  // already on this account) stays under its box: a toast is behind the sheet. Anything else is a toast.
   function showRefusal(message, error) {
     if (error?.status === 403) setRefused(message);
+    else if (inviting && !isOfflineError(error)) setEmailError(message);
     else showToast(message, { tone: 'error' });
   }
 
@@ -142,6 +146,11 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
       setNameError(true);
       return undefined;
     }
+    const problem = inviting ? emailProblem(email) : null;
+    if (problem) {
+      setEmailError(problem);
+      return undefined;
+    }
     // Trimmed -- a trailing space pasted from a contacts app must not become part of the address.
     return inviting ? addWithLogin(trimmed, email.trim()) : addPlain(trimmed);
   }
@@ -154,7 +163,7 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
           implicit submission clicks the form's submit button (Add), so Return and a tap take the
           SAME path -- Add's onClick, with Button's double-tap guard. The form only stops the page
           reloading. */}
-      <form onSubmit={(e) => e.preventDefault()}>
+      <form noValidate onSubmit={(e) => e.preventDefault()}>
       <input
         id="add-person-name"
         aria-label="Name"
@@ -213,9 +222,19 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
             placeholder="Email (optional)"
             aria-label="Email (optional)"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 0 }}
+            aria-invalid={Boolean(emailError) || undefined}
+            aria-describedby={emailError ? 'add-person-email-error' : undefined}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setEmailError(null);
+            }}
+            style={{ ...inputStyle, borderColor: emailError ? 'var(--color-danger)' : 'var(--color-border)', marginBottom: 0 }}
           />
+          {emailError && (
+            <div id="add-person-email-error" role="alert" style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginTop: 6 }}>
+              {emailError}
+            </div>
+          )}
           {/* The same promise the Profile screen, the invitation email and the privacy policy carry,
               stated at the moment somebody decides to hand out a login. */}
           <p className="field-why">

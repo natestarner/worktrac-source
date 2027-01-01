@@ -8,7 +8,7 @@ import { useJustSynced } from '../../hooks/useJustSynced';
 import { useOfflineRecoveryHeartbeat } from '../../hooks/useOfflineRecoveryHeartbeat';
 import { useUI } from '../../context/UIContext';
 import { unpinOffline } from '../../lib/offlineMode';
-import { discardChanges } from '../../lib/offlineSetEdits';
+import { discardChanges, staysQueued } from '../../lib/offlineSetEdits';
 import { waitingIn } from '../../lib/outboxPersistence';
 import { probeReachability } from '../../lib/reachabilityProbe';
 import Button from './Button';
@@ -137,7 +137,9 @@ function OutboxModalContainer({ online, onClose }) {
     // guard makes, and for the same reason: this discards the outbox, so a write still on the wire
     // (which the display predicate deliberately hides so a fast online write can't flash the
     // banner) is exactly one this action strips of its retry. See useOutboxCount.js.
-    const atRisk = getUnsyncedWriteCount(queryClient);
+    // The end of a workout still on its way stays (offlineSetEdits.js#staysQueued), and isn't counted.
+    const staying = waitingIn(queryClient).filter(staysQueued).length;
+    const atRisk = Math.max(0, getUnsyncedWriteCount(queryClient) - staying);
     // Zero at risk with a non-empty list is a real state, not an edge case: it means everything
     // showing is already undeliverable (a definitive rejection, or a dependency that is gone), so
     // "discard 0 changes" would be both wrong and alarming. Say what is actually true instead.
@@ -148,12 +150,12 @@ function OutboxModalContainer({ online, onClose }) {
     const message =
       atRisk === 0
         ? "Nothing in it is still waiting to reach the server, so this only removes changes that can't be sent."
-        : `${atRisk === 1 ? "It won't be sent, and it can't" : "They won't be sent, and they can't"} be recovered.`;
+        : `${atRisk === 1 ? "It won't be sent, and it can't" : "They won't be sent, and they can't"} be recovered.${staying > 0 ? ' A workout you ended stays ended.' : ''}`;
     openConfirm(
       message,
       () => {
         // Out of the queue, off this device (else the next reload restores everything) and off the set lists.
-        discardChanges(queryClient, waitingIn(queryClient));
+        discardChanges(queryClient, waitingIn(queryClient).filter((m) => !staysQueued(m)));
       },
       { title, confirmLabel: atRisk === 0 ? 'Clear' : 'Discard' },
     );

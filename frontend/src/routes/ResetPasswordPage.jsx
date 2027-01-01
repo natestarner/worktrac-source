@@ -9,6 +9,7 @@ import { FIELD_LIMITS } from '../utils/fieldLimits';
 import PasswordInput from '../components/shared/PasswordInput';
 import CodeInput from '../components/auth/CodeInput';
 import AuthScene from '../components/auth/AuthScene';
+import { formatRestTime } from '../utils/datetime';
 import FormError from '../components/shared/FormError';
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -26,7 +27,11 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  // The first code left a moment ago, so the page opens counting, as the sign-up code page does, and for every email:
+  // whether an account has it is never told. By the clock, which goes on while the person is in their mail.
+  const [sentAt, setSentAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const wait = Math.max(0, RESEND_COOLDOWN_SECONDS - Math.max(0, Math.floor((now - sentAt) / 1000)));
   const [justSent, setJustSent] = useState(false);
   // Shown to everyone, whatever email was typed, so it says nothing about whether that email has an
   // account. It is the one hint that works on a NEW device: someone who joined with Apple's "Hide
@@ -35,10 +40,10 @@ export default function ResetPasswordPage() {
   const [providerNames] = useState(() => describeSignInMethods(availableSignInProviders()));
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setInterval(() => setCooldown((s) => Math.max(0, s - 1)), 1000);
+    if (wait === 0) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [cooldown]);
+  }, [wait === 0, sentAt]); // eslint-disable-line react-hooks/exhaustive-deps -- one timer for each wait, not each second
 
   // Reloading loses router state -- this page can't function without knowing which email to
   // reset, so send the user back to start the reset request again rather than show a dead form.
@@ -79,7 +84,9 @@ export default function ResetPasswordPage() {
     setResending(true);
     try {
       await resendResetCode({ email });
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      setSentAt(Date.now());
+      setNow(Date.now());
+      setCode(''); // the old one stops working when a new one is sent
       setJustSent(true);
     } catch (err) {
       setError(err.message || "Couldn't resend the code");
@@ -150,7 +157,7 @@ export default function ResetPasswordPage() {
         <button
           type="button"
           onClick={handleResend}
-          disabled={resending || cooldown > 0}
+          disabled={resending || wait > 0}
           style={{
             position: 'relative',
             width: '100%',
@@ -158,15 +165,15 @@ export default function ResetPasswordPage() {
             padding: 'var(--space-3)',
             marginTop: 'var(--space-2)',
             background: 'transparent',
-            color: resending || cooldown > 0 ? 'var(--color-muted)' : 'var(--color-accent-text)',
+            color: resending || wait > 0 ? 'var(--color-muted)' : 'var(--color-accent-text)',
             border: 'none',
             fontSize: 'var(--text-sm)',
             fontWeight: 'var(--weight-semibold)',
-            cursor: resending || cooldown > 0 ? 'default' : 'pointer',
+            cursor: resending || wait > 0 ? 'default' : 'pointer',
           }}
         >
           <span style={{ visibility: resending ? 'hidden' : undefined }}>
-            {cooldown > 0 ? `Resend code (${cooldown}s)` : 'Resend code'}
+            {wait > 0 ? `Send a new code in ${formatRestTime(wait)}` : 'Send a new code'}
           </span>
           {resending && (
             <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -192,9 +199,9 @@ export default function ResetPasswordPage() {
         >
           Use a different email
         </button>
-        {justSent && cooldown > 0 && (
+        {justSent && wait > 0 && (
           <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', textAlign: 'center', marginTop: 'var(--space-2)' }}>
-            New code sent.
+            If an account exists for {email}, a new code is on its way.
           </div>
         )}
         {providerNames && (

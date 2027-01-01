@@ -3,6 +3,7 @@ import SectionLabel from '../shared/SectionLabel';
 import Modal from '../shared/Modal';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
+import OfflineNotice from '../shared/OfflineNotice';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -108,6 +109,7 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [localError, setLocalError] = useState(null);
+  const [wrongCurrent, setWrongCurrent] = useState(null);
 
   const { online, pending, run } = useGatedMutation();
 
@@ -123,6 +125,8 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
       // password", and the lockout after too many tries. Replacing either with a generic message
       // would send somebody looking for a connection problem that does not exist.
       showServerMessage: true,
+      // Beside the box, or above the buttons: a toast is behind the sheet, and gone in seconds.
+      onError: (message, error) => (error?.status === 403 ? setWrongCurrent(message) : setLocalError(message)),
     },
   );
 
@@ -142,6 +146,7 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
       return;
     }
     setLocalError(null);
+    setWrongCurrent(null);
     submit();
   }
 
@@ -153,7 +158,11 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
           id="current-password"
           autoComplete="current-password"
           value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
+          onChange={(e) => {
+            setCurrentPassword(e.target.value);
+            setWrongCurrent(null);
+          }}
+          error={wrongCurrent ?? undefined}
         />
 
         <label htmlFor="new-password" style={{ ...fieldLabelStyle, marginTop: 'var(--space-4)' }}>
@@ -184,13 +193,16 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
           You&rsquo;ll stay signed in here. Every other device signed in as you will be signed out.
         </p>
 
-        {localError && <div style={errorStyle}>{localError}</div>}
+        {localError && <div role="alert" style={errorStyle}>{localError}</div>}
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <div style={{ marginTop: 20 }}>
+          <OfflineNotice message="Changing your password needs a connection." />
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
           <button type="button" onClick={onClose} style={cancelButtonStyle}>
             Cancel
           </button>
-          <button type="submit" disabled={!online || pending} style={primaryButtonStyle}>
+          <button type="submit" disabled={!online || pending} style={{ ...primaryButtonStyle, opacity: online ? 1 : 0.5 }}>
             {pending ? 'Changing…' : 'Change password'}
           </button>
         </div>
@@ -232,6 +244,7 @@ function SetPasswordModal({ providers, onClose, onSet, setFirstPassword }) {
         offlineMessage: 'Setting a password needs a connection.',
         errorMessage: "Couldn't set your password.",
         showServerMessage: true,
+        onError: setLocalError,
       },
     )();
   }
@@ -260,8 +273,9 @@ function SetPasswordModal({ providers, onClose, onSet, setFirstPassword }) {
         To make sure it&rsquo;s you, confirm with the account you sign in with. Every other device signed
         in as you will be signed out.
       </p>
-      {localError && <div style={errorStyle}>{localError}</div>}
+      {localError && <div role="alert" style={errorStyle}>{localError}</div>}
       <div style={{ marginTop: 'var(--space-4)' }}>
+        <OfflineNotice message="Setting a password needs a connection." />
         <ProviderButtons
           only={providers}
           verb="Confirm with"

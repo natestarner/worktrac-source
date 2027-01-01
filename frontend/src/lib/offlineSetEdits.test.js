@@ -112,6 +112,21 @@ describe('offlineSetEdits', () => {
       }
     });
 
+    // 2.7's end user test, SAV-F2: it stayed under Favorites, and what was logged on it could never be saved.
+    it('takes a discarded new exercise off every list at once, and leaves another one waiting', async () => {
+      const bench = { id: 1, name: 'Bench Press' };
+      const row = (n) => ({ id: `temp-exercise-${n}`, name: n });
+      for (const listKey of [queryKeys.exercises(), queryKeys.personExercises(7)]) client.setQueryData(listKey, [bench, row('a'), row('b')]);
+      queue(client, CREATE_EXERCISE_MUTATION_KEY, { tempId: 'temp-exercise-a', name: 'a' });
+      queue(client, CREATE_EXERCISE_MUTATION_KEY, { tempId: 'temp-exercise-b', name: 'b' });
+      await vi.waitFor(() => expect(pendingMutations(client)).toHaveLength(2));
+      discardChanges(client, [pendingMutations(client)[0]]);
+      for (const listKey of [queryKeys.exercises(), queryKeys.personExercises(7)]) {
+        expect(client.getQueryData(listKey)).toEqual([bench, row('b')]);
+        expect(client.getQueryState(listKey).isInvalidated).toBe(false);
+      }
+    });
+
     it('puts a deleted set back', async () => {
       patchSessionSets(client, 55, 1, () => []);
       queue(client, DELETE_SET_MUTATION_KEY, { setId: 9, row: kept });

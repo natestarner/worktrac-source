@@ -207,7 +207,8 @@ describe('ImportDataModal', () => {
     renderModal();
     chooseFile();
 
-    expect(await screen.findByText(/added to your household's shared lists/)).toBeInTheDocument();
+    expect(await screen.findByText(/^1 exercise will be added to your household's shared lists/)).toBeInTheDocument();
+    expect(screen.getByText("1 tag will be added to your household's shared lists.")).toBeInTheDocument();
   });
 
   it('shows the result and offers an undo route once committed', async () => {
@@ -246,11 +247,46 @@ describe('ImportDataModal', () => {
     commitImport.mockResolvedValue(preview({ batchId: 7, newExerciseNames: ['Neck Curl', 'Neck Bridge', 'Neck Roll'] }));
     renderModal();
     chooseFile();
-    expect(await screen.findByText("3 exercises will be added to your household's shared lists.")).toBeInTheDocument();
+    expect(await screen.findByText(/^3 exercises will be added to your household's shared lists/)).toHaveTextContent('shared lists: Neck Curl, Neck Bridge, Neck Roll.');
 
     fireEvent.click(await screen.findByRole('button', { name: /^Import 3 sets/ }));
 
-    expect(await screen.findByText("3 exercises were added to your household's shared lists.")).toBeInTheDocument();
+    expect(await screen.findByText(/^3 exercises were added to your household's shared lists/)).toBeInTheDocument();
+  });
+
+  // 2.7's end user test, JRN-F2 and F3: "No weights", third of six gray lines, was all it said.
+  it('names the columns it doesn’t know first, and then the new exercises', async () => {
+    const names = ['Bench Press', 'Row', 'Curl', 'Dip', 'Plank', 'Squat', 'Lunge'];
+    previewImport.mockResolvedValue(preview({ unusedColumns: ['Load', 'Notes'], newExerciseNames: names, appliedDefaults: ['No units, so weights are read in lb.'] }));
+    renderModal();
+    chooseFile();
+    const unused = await screen.findByText('Not used: Load, Notes.');
+    const added = screen.getByText('Bench Press, Row, Curl, Dip, Plank and 2 more');
+    const rest = screen.getByText('No units, so weights are read in lb.');
+    expect(unused.compareDocumentPosition(added) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(added.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ['America/New_York', /^Times are read as London winter time \(UTC\): Tue 7:02\sAM in the file shows as Tue 2:02\sAM here\.$/],
+    ['UTC', null],
+  ])('shows what the file’s first time becomes in %s', async (zone, words) => {
+    vi.stubEnv('TZ', zone);
+    const at = '2026-11-10T07:02:00Z';
+    previewImport.mockResolvedValue(preview({ timeReadAsUtc: at }));
+    renderModal();
+    chooseFile();
+    await screen.findByRole('button', { name: /^Import 3 sets/ });
+    const line = screen.queryByText(/^Times are read as London winter time/)?.textContent ?? null;
+    if (words) expect(line).toMatch(words);
+    else expect(line).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  // NUM-F5: four rows that can't be read put Import below the sheet's edge.
+  it('keeps its buttons at the foot of the sheet', async () => {
+    renderModal();
+    expect(screen.getByRole('button', { name: 'Cancel' }).closest('.when-foot')).not.toBeNull();
   });
 
   it('says dates and times are read as UTC', () => {

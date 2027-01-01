@@ -451,7 +451,8 @@ public class CsvImportService {
                     .toList();
             return new ImportPreviewDto(batchId, sessions.size(), totalSets(), skippedDuplicates,
                     newExerciseNames, notesApplied, notesSkipped, favoritesApplied, tagsApplied,
-                    newTagNames, sessionNotesApplied, parsed.appliedDefaults(), parsed.ignoredColumns(), sorted);
+                    newTagNames, sessionNotesApplied, parsed.appliedDefaults(), parsed.ignoredColumns(),
+                    parsed.unusedColumns(), parsed.timeReadAsUtc(), sorted);
         }
     }
 

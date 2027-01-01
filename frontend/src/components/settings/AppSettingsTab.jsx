@@ -192,10 +192,11 @@ export default function AppSettingsTab() {
 
   // Says what it removes AND what it leaves, rather than letting "undo" imply more than it means.
   function confirmUndoImport(batch) {
-    const sets = `${batch.setCount} ${batch.setCount === 1 ? 'set' : 'sets'}`;
-    const workouts = `${batch.sessionCount} ${batch.sessionCount === 1 ? 'workout' : 'workouts'}`;
+    const sets = `the ${batch.setCount.toLocaleString('en-US')} ${batch.setCount === 1 ? 'set' : 'sets'}`;
+    // None for a file that only added to workouts already there.
+    const workouts = batch.sessionCount === 0 ? '' : ` and ${batch.sessionCount.toLocaleString('en-US')} ${batch.sessionCount === 1 ? 'workout' : 'workouts'}`;
     openConfirm(
-      `This removes the ${sets} and ${workouts} it added to ${batch.personName}'s history. `
+      `This removes ${sets}${workouts} it added to ${batch.personName}'s history. `
         + 'Exercises, tags and notes it created stay.',
       () => guardedUndoImport(batch),
       { title: 'Undo this import?', confirmLabel: 'Undo import' },
@@ -869,7 +870,7 @@ export default function AppSettingsTab() {
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>
                       {batch.personName} &middot; {formatDateLabel(toLocalDateStr(batch.createdAt))} &middot;{' '}
-                      {batch.setCount} {batch.setCount === 1 ? 'set' : 'sets'}
+                      {batch.setCount.toLocaleString('en-US')} {batch.setCount === 1 ? 'set' : 'sets'}
                       {batch.undoneAt ? ' \u00b7 undone' : ''}
                     </div>
                   </div>

@@ -15615,6 +15615,36 @@ html:has(.unlocks) {
   margin-bottom: var(--space-6);
 }
 
+/* A search puts the chapter that is about it first, and the page goes to the line that says it (helpSearch.js): the
+   box stays in sight above it, so the next word can be typed. */
+.help--searching {
+  display: flex;
+  flex-direction: column;
+}
+
+.help--searching > .help-section ~ :not(.help-section) {
+  order: 100;
+}
+
+.help--searching > .help-search {
+  position: sticky;
+  top: calc(var(--page-topbar-height) + var(--safe-top));
+  z-index: 1;
+  margin-bottom: 0;
+  padding-block: var(--space-2);
+  background: var(--color-bg);
+}
+
+.help--searching .help-section,
+.help--searching .help-section :is(h3, p, li, dt, dd, th, td, summary) {
+  scroll-margin-top: calc(var(--sticky-chrome-clearance) + 92px);
+}
+
+::highlight(help-found) {
+  background-color: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+}
+
 .help-search-count {
   margin: var(--space-2) 0 0;
   color: var(--color-muted);

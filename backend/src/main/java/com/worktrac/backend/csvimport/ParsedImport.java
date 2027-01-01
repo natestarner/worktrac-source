@@ -13,7 +13,10 @@ public record ParsedImport(
         List<ParsedSession> sessions,
         List<ImportRowError> rowErrors,
         List<String> appliedDefaults,
-        List<String> ignoredColumns) {
+        List<String> ignoredColumns,
+        // Headings nothing reads, and the first time in a file whose times are somebody's own: see ImportPreviewDto.
+        List<String> unusedColumns,
+        Instant timeReadAsUtc) {
 
     // One workout. Either a Session Start value the file supplied, or every row sharing a Date --
     // see CsvImportParser for why the fallback is deliberately that blunt.

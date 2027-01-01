@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ResetPasswordPage from './ResetPasswordPage';
@@ -79,14 +79,21 @@ describe('ResetPasswordPage', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('resend calls the API and disables the button during cooldown', async () => {
-    renderWithEmail('alex@example.com');
+  // The first code left a moment ago, as on the sign-up code page: "Resend code" looked ready and was then refused.
+  it('counts down from the start, sends a new code once it is over, and never says whether there is an account', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderWithEmail('alex@example.com');
+      expect(screen.getByRole('button', { name: 'Send a new code in 1:00' })).toBeDisabled();
+      act(() => vi.advanceTimersByTime(60_000));
+      fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
-
-    await waitFor(() => expect(resendResetCode).toHaveBeenCalledWith({ email: 'alex@example.com' }));
-    expect(await screen.findByRole('button', { name: 'Resend code (60s)' })).toBeDisabled();
-    expect(screen.getByText('New code sent.')).toBeInTheDocument();
+      await waitFor(() => expect(resendResetCode).toHaveBeenCalledWith({ email: 'alex@example.com' }));
+      expect(await screen.findByRole('button', { name: 'Send a new code in 1:00' })).toBeDisabled();
+      expect(screen.getByText('If an account exists for alex@example.com, a new code is on its way.')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // The one hint that works on a new device: an Apple "Hide My Email" account is under a relay

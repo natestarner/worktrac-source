@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HelpTab from './HelpTab';
@@ -285,6 +285,29 @@ describe('HelpTab deep links open their section', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Go to trends help' }));
     expect(screen.getByRole('button', { name: 'Trends' })).toHaveAttribute('aria-expanded', 'true');
   });
+});
+
+// "delete account" opened nine chapters, Routines first, with the sentence 29 screens down; "kilograms" found nothing.
+it.each([
+  ['delete account', 'settings', /^Deleting your account$/],
+  ['how do I change my password', 'settings', /^Changing your email or password$/],
+  ['undo import', 'data', /^An import can be undone/],
+  ['kilograms', 'logging', /\bkg\b/],
+])('puts the chapter that is about "%s" first, and goes to its line', (words, chapter, line) => {
+  vi.useFakeTimers();
+  const went = vi.fn();
+  Element.prototype.scrollIntoView = function scrolled() { went(this.textContent); };
+  try {
+    renderHelp();
+    fireEvent.change(screen.getByPlaceholderText('Search the handbook'), { target: { value: words } });
+    expect(document.getElementById(chapter)).toHaveStyle({ order: 1 });
+    expect(went).not.toHaveBeenCalled(); // not while they are still typing
+    act(() => vi.advanceTimersByTime(1000));
+    expect(went).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(line));
+  } finally {
+    delete Element.prototype.scrollIntoView;
+    vi.useRealTimers();
+  }
 });
 
 it('finds a section by its words in any order', () => {

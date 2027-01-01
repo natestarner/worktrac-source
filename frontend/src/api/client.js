@@ -88,6 +88,17 @@ export function isOfflineError(error) {
   return status >= 500;
 }
 
+// A screen asks for several things at once, so an ended login answers several times. Only the first ends the session
+// here: a later one would find the person's details gone already, and open Sign in again without saying why (or end
+// the login they have since signed in with).
+function signedOut(sentToken) {
+  if (sentToken === token) {
+    setAuthToken(null);
+    if (onUnauthorized) onUnauthorized();
+  }
+  return new ApiError(401, "You've been signed out. Please sign in again.");
+}
+
 // `bearerOverride` sends a token WITHOUT storing it, for the one caller that holds a credential
 // which is deliberately not a session: the five-minute selection token from a multi-household
 // login (see api/auth.js startSession).
@@ -102,7 +113,7 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
   const headers = {};
   if (sendAs) headers['Content-Type'] = sendAs; // `body` is sent as it is
   else if (!isFormData) headers['Content-Type'] = 'application/json';
-  const hadToken = Boolean(token);
+  const sentToken = token;
   if (bearerOverride) headers['Authorization'] = `Bearer ${bearerOverride}`;
   else if (token) headers['Authorization'] = `Bearer ${token}`;
   // Unconditional -- this is not a connectivity branch and must not become one. The backend puts
@@ -146,11 +157,7 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
   // verification code), and there's no session to expire in that case. Redirecting to
   // /login there just discards whatever error the caller was about to show and dumps the
   // user out of a flow they were never logged into to begin with.
-  if (response.status === 401 && hadToken) {
-    setAuthToken(null);
-    if (onUnauthorized) onUnauthorized();
-    throw new ApiError(401, "You've been signed out. Please sign in again.");
-  }
+  if (response.status === 401 && sentToken) throw signedOut(sentToken);
 
   if (response.status === 204) return null;
 
@@ -184,6 +191,7 @@ export const apiClient = {
   // waiting. Bounded is the point, not the exact number.
   getRaw: async (path) => {
     const headers = {};
+    const sentToken = token;
     if (token) headers['Authorization'] = `Bearer ${token}`;
     // Same header as `request` -- an export that fails is exactly the kind of thing someone writes
     // in about, so it must be correlatable too.
@@ -204,11 +212,7 @@ export const apiClient = {
     }
     reachabilityMonitor.recordSuccess();
 
-    if (response.status === 401) {
-      setAuthToken(null);
-      if (onUnauthorized) onUnauthorized();
-      throw new ApiError(401, "You've been signed out. Please sign in again.");
-    }
+    if (response.status === 401) throw signedOut(sentToken);
     if (!response.ok) throw new ApiError(response.status, "That export didn't finish. Try again in a moment.");
     return response;
   },

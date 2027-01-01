@@ -12,6 +12,8 @@ import { ColorBlock, NameBlock, sheetHeadingStyle } from './PersonBlocks';
 import { IconChevronRight, IconPlus } from '../shared/icons';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useUI } from '../../context/UIContext';
+import Input from '../shared/Input';
+import { emailProblem } from '../auth/emailProblem';
 import { queryKeys } from '../../api/queryKeys';
 import { queryClient } from '../../lib/queryClient';
 import { listLogins, inviteLogin, revokeLogin, unlockLogin, setLoginRole } from '../../api/logins';
@@ -66,6 +68,7 @@ export default function PeopleSection({
   const [rows, setRows] = useState(undefined);
   const [openPersonId, setOpenPersonId] = useState(null);
   const [invitingPerson, setInvitingPerson] = useState(null);
+  const [inviteError, setInviteError] = useState(null);
   // What the add sheet opens with: {} for a fresh one, what was typed when they are back from its Plus lock.
   const [addingPerson, setAddingPerson] = useState(null);
   useReopen(ADD_SHEET, setAddingPerson);
@@ -131,8 +134,9 @@ export default function PeopleSection({
       offlineMessage: 'Sending an invite needs a connection.',
       errorMessage: "Couldn't send that invite.",
       // The refusals here are written for a person and say what to do: that person already has a
-      // login, or the invite was just sent and is still cooling down.
+      // login, or the invite was just sent and is still cooling down. Under the box: a toast is behind the sheet.
       showServerMessage: true,
+      onError: setInviteError,
     },
   );
 
@@ -343,6 +347,7 @@ export default function PeopleSection({
           onRename={(name) => rename(openPerson, name)}
           onInvite={(login) => {
             setOpenPersonId(null);
+            setInviteError(null);
             setInvitingPerson(login);
           }}
           onUnlock={unlock}
@@ -366,7 +371,13 @@ export default function PeopleSection({
           vocab={vocab}
           person={invitingPerson}
           onCancel={() => setInvitingPerson(null)}
-          onSend={(email) => sendInvite(invitingPerson.personId, email)}
+          error={inviteError}
+          onEdit={() => setInviteError(null)}
+          onSend={(email) => {
+            const problem = emailProblem(email);
+            if (problem) setInviteError(problem);
+            else sendInvite(invitingPerson.personId, email);
+          }}
         />
       )}
     </>
@@ -671,7 +682,7 @@ function LoginBlock({
   );
 }
 
-function InviteModal({ person, plan, vocab, onCancel, onSend }) {
+function InviteModal({ person, plan, vocab, error, onEdit, onCancel, onSend }) {
   const [email, setEmail] = useState(person.email || '');
   // This modal is unreachable without MEMBER_LOGINS, so `plan` is always a paid tier here -- but
   // name it from planCopy rather than as a literal, because a trainer who pays for Pro being told
@@ -707,14 +718,17 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
       </ul>
 
       <label htmlFor="invite-email" style={labelStyle}>Email</label>
-      <input
+      <Input
         id="invite-email"
         type="email"
         autoComplete="off"
         placeholder="them@example.com"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className="input"
+        onChange={(e) => {
+          setEmail(e.target.value);
+          onEdit();
+        }}
+        error={error ?? undefined}
       />
 
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
