@@ -514,7 +514,8 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Weight &amp; reps</strong> (a barbell, dumbbells, a machine): the box starts empty
-            and highlighted, and the button reads <T>Enter a weight</T> until you put a number in.
+            and highlighted, and the button reads <T>Enter a weight</T> until you put a number in. With a
+            barbell, count the bar too. With dumbbells, it is the weight of one dumbbell, not the pair.
             If you did it with nothing in your hands, enter <T>0</T>.
           </li>
           <li>

@@ -142,7 +142,8 @@ function Playing() {
   const personOf = usePlayPeople();
   const rowOf = useCatalogRow();
   const { openConfirm } = useUI();
-  const [locked, setLocked] = useState(false);
+  // On the run, so it holds through Back, a reload and the bar (PlayingBar.jsx).
+  const locked = !!run.locked;
   // Whose sheet is open, and for which step: it stays on the exercise it was opened for, though the clock
   // may move on under it.
   const [sheet, setSheet] = useState(null);
@@ -416,10 +417,10 @@ function Playing() {
         {following ? (
           <FollowerControls play={play} view={view} now={now} />
         ) : locked ? (
-          <HoldToUnlock onUnlock={() => setLocked(false)} />
+          <HoldToUnlock onUnlock={() => play.setLocked(false)} />
         ) : (
           <div className="player-controls">
-            <PlayerControl icon={IconLock} label="Lock controls" caption="Lock" onClick={() => setLocked(true)} />
+            <PlayerControl icon={IconLock} label="Lock controls" caption="Lock" onClick={() => play.setLocked(true)} />
             <PlayerControl icon={IconSkipBack} label="Back" caption="Back" onClick={play.back} />
             <button
               type="button"

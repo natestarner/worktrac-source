@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { inUnit, WEIGH_STEP } from '../../utils/bodyWeight';
-import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { inUnit, MOST_BODY_WEIGHT, WEIGH_STEP } from '../../utils/bodyWeight';
 import { leaveNumberBox } from '../../utils/typedNumber';
 import WeightRepsStepper from '../log/WeightRepsStepper';
 import WorkoutWhen from '../log/WorkoutWhen';
@@ -19,7 +18,7 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
   const existing = entries.find((entry) => entry.date === date);
   const missing = typing === 'empty' || (typing == null && !(weight > 0));
   const step = WEIGH_STEP[unit];
-  const moved = (by) => (now) => Math.min(FIELD_LIMITS.maxWeight, Math.max(0, Math.round(((now ?? 0) + by) * 100) / 100));
+  const moved = (by) => (now) => Math.min(MOST_BODY_WEIGHT[unit], Math.max(0, Math.round(((now ?? 0) + by) * 100) / 100));
 
   function changeDay(day) {
     setDate(day);
@@ -41,7 +40,7 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
           hideLabel
           startHere={toType}
           value={weight}
-          max={FIELD_LIMITS.maxWeight}
+          max={MOST_BODY_WEIGHT[unit]}
           atMin={!(weight > 0)}
           highlight={missing}
           onDec={() => setWeight(moved(-step))}

@@ -157,6 +157,18 @@ describe('who the follower is in the run', () => {
     expect(f.results).toEqual({});
   });
 
+  // The end card said 2 minutes, History 1 (TMR-F4).
+  it('begins the workout of somebody added partway when they were added, and of one who joins when they do', () => {
+    const run = starterRun();
+    const added = { ...run, people: run.people.map((p) => (p.personId === 2 ? { ...p, startedAt: new Date(T0 + 49_000).toISOString() } : { ...p, startedAt: new Date(T0).toISOString() })) };
+    const began = (r, person) => followerRunFrom({
+      snapshot: snapshotOf(r, STARTER_OFFSET), offsetMs: FOLLOWER_OFFSET, groupKey: 'g1', personId: person, runKey: 'r', now: followerNow(T0 + 60_000),
+    }).people[0].startedAt;
+    expect(began(added, 2)).toBe(new Date(followerNow(T0 + 49_000)).toISOString());
+    expect(began(run, 2)).toBe(new Date(followerNow(T0)).toISOString());
+    expect(began(run, 9)).toBe(new Date(followerNow(T0 + 60_000)).toISOString());
+  });
+
   it('keeps a set already saved from the Log page for a step', () => {
     const run = starterRun();
     let f = follow(run, T0 + 1000);

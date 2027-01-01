@@ -21,9 +21,7 @@ import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useCutText } from '../../hooks/useCutText';
 import TargetField from '../routines/TargetField';
-
-// Far over the heaviest anybody has been: only a slip of the finger is past it.
-const MOST_BODY_WEIGHT = { lb: 1500, kg: 700 };
+import { MOST_BODY_WEIGHT } from '../../utils/bodyWeight';
 
 /**
  * Check-ins for the ACTIVE person: a weigh-in, a note, or both.

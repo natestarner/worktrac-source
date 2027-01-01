@@ -65,6 +65,7 @@ function setRun(run) {
     back: vi.fn(),
     togglePause: vi.fn(),
     pause: vi.fn(),
+    setLocked: vi.fn(),
     resume: vi.fn(),
     addTime: vi.fn(),
     end: vi.fn(),
@@ -586,12 +587,17 @@ describe('TimedPlayer', () => {
     expect(openConfirm.mock.calls[0][2].onCancel).toBeUndefined();
   });
 
+  // On the run, not the page: Back and a reload opened the player unlocked.
   it('locks to one control that has to be held', () => {
     vi.useFakeTimers();
     setRun(runAt(1, 1_000));
-    mount();
+    const opened = mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lock controls' }));
+    expect(play.setLocked).toHaveBeenCalledWith(true);
+    opened.unmount();
+    setRun(runAt(1, 1_000, { locked: true }));
+    mount();
     expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'End' })).toBeNull();
 
@@ -600,11 +606,11 @@ describe('TimedPlayer', () => {
     act(() => vi.advanceTimersByTime(300));
     fireEvent.pointerUp(unlock);
     act(() => vi.advanceTimersByTime(1000));
-    expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
+    expect(play.setLocked).not.toHaveBeenCalled();
 
     fireEvent.pointerDown(unlock);
     act(() => vi.advanceTimersByTime(900));
-    expect(screen.getByRole('button', { name: 'Skip step' })).toBeInTheDocument();
+    expect(play.setLocked).toHaveBeenCalledWith(false);
     vi.useRealTimers();
   });
 

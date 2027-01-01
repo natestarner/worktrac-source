@@ -60,6 +60,7 @@ import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
   applySnapshot,
   followerRunFrom,
+  followerStartedAt,
   goOwnWay,
   groupKeyOf,
   FOLLOW_STATES,
@@ -614,8 +615,7 @@ export function TimedPlayProvider({ children }) {
       offsetRef.current = offset;
       const picked = snapshotPerson(snapshot, personId);
       const runKey = picked?.runKey ?? newId();
-      const started = snapshot.startedAt != null ? snapshot.startedAt - offset : now;
-      const startedAt = new Date(started).toISOString();
+      const startedAt = new Date(followerStartedAt(snapshot, personId, offset, now)).toISOString();
       const timeZone = deviceTimeZone();
       const program = picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId, startedFrom(snapshot.people));
       // Joined without being picked: the starter's phone has none of their targets, as in useJoinRun (TMR-F9).
@@ -676,6 +676,7 @@ export function TimedPlayProvider({ children }) {
       // Not `act`: on a phone following somebody else's run, what its own person does is still theirs.
       swap: (personId, index, instead) => update((r) => (r?.status === PLAYING ? swapIn(r, personId, index, instead, Date.now()) : r)),
       removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
+      setLocked: (locked) => update((r) => r && { ...r, locked }),
       // Replaces the run wholesale: the review's edits and saves (phase 5).
       replace: (fn) => update(fn),
       clear,

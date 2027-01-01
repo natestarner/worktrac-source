@@ -73,6 +73,16 @@ describe('BodyWeightPage', () => {
     await waitFor(() => expect(putBodyWeight).toHaveBeenCalledWith(1, today, { weight: 183.2, unit: 'lb' }));
   });
 
+  // 1776 for 177.6 was saved, and flattened the whole chart.
+  it('takes no weight nobody has', async () => {
+    renderPage();
+    await waitFor(() => expect(figure()).toBe('183.0 lb'));
+    press('Add weight');
+    type('1776');
+    expect(screen.getByText('Up to 1,500')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Body weight (lb)' })).toHaveValue('1500');
+  });
+
   it('starts in the box when there is no weight to step from, and leaves the keyboard away when there is', async () => {
     listBodyWeights.mockResolvedValue([]);
     const first = renderPage();

@@ -2429,6 +2429,40 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     }
   });
 
+  // Logged without signal and reloaded at once: the newest came in the waiting list only, the two before it in the
+  // kept list without a time, and it stood second (SAV-F6).
+  it('puts the newest waiting set last, when the ones before it are in the list without a time', async () => {
+    const start = Date.now() - 600_000;
+    const at = (i) => new Date(start + i * 60_000).toISOString();
+    listSessionSets.mockResolvedValue([
+      { id: 301, sessionId: 101, weight: 100, reps: 5, unit: 'lb', createdAt: at(0) },
+      { id: 't95', optimistic: true, weight: 95, reps: 5, unit: 'lb' },
+      { id: 't94', optimistic: true, weight: 94, reps: 5, unit: 'lb' },
+    ]);
+    const { queryClient } = renderExerciseDetail({ liveSession: { id: 101 } });
+    await screen.findByText('94 lb × 5', { ignore: '.best-set' });
+    onlineManager.setOnline(false);
+    try {
+      const mutationKey = ['logSet', 7, exercise.id];
+      const queue = (weight, i) => new MutationObserver(queryClient, { ...queryClient.getMutationDefaults(mutationKey), mutationKey })
+        .mutate({
+          mode: 'live', personId: 7, sessionId: null, exerciseId: exercise.id, unit: 'lb', weight, reps: 5,
+          tempId: `t${weight}`, idempotencyKey: `i${weight}`, clientLoggedAt: at(i),
+        })
+        .catch(() => {});
+      await act(async () => {
+        queue(95, 1);
+        queue(94, 2);
+        queue(93, 3);
+      });
+      await screen.findByText('93 lb × 5', { ignore: '.best-set' });
+      const setOf = (weight) => screen.getByText(`${weight} lb × 5`, { ignore: '.best-set' }).parentElement;
+      [100, 95, 94, 93].forEach((weight, i) => expect(within(setOf(weight)).getByText(`Set ${i + 1}`)).toBeInTheDocument());
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   // A set queued while this exercise was still a temp id is keyed under that temp id. Once the
   // create lands, LogTab moves the screen to the real id while the set is still queued -- and it
   // must stay drawn until it lands (docs/incidents/2026-11-24-new-exercise-sets-vanish-on-reconnect.md).
@@ -3758,6 +3792,24 @@ describe('ExerciseDetail duration-tracked exercises', () => {
 
       expect(await screen.findByLabelText('Time')).toHaveValue('0:42');
       expect(screen.getByRole('button', { name: /Stop timer/ })).toHaveTextContent('0:42');
+    });
+
+    // It went by the 90 left in the box: at 4 seconds, "This would be a Longest time PR".
+    it('says what the running time still needs for a record, not what the box said', async () => {
+      getExerciseSummary.mockResolvedValue({ lastSession: { date: '2026-08-01', sets: [] }, best: { weight: 0, reps: 0, durationSeconds: 60, unit: 'lb', est1rm: null } });
+      const at = async (elapsed) => {
+        mockUI({ holdTimers: { 7: { startedAt: 0, elapsed } } });
+        const { unmount, container } = renderExerciseDetail({ exercise: plank });
+        await screen.findByRole('button', { name: /Stop timer/ });
+        await waitFor(() => expect(container.querySelector('.pr-hint-chip')).not.toBeNull());
+        const chip = container.querySelector('.pr-hint-chip');
+        expect(chip).not.toHaveAttribute('role'); // every second would be read out
+        const text = chip.textContent;
+        unmount();
+        return text;
+      };
+      expect(await at(56)).toMatch(/^0:05 longer for a Longest time PR/);
+      expect(await at(61)).toMatch(/^This would be a Longest time PR/);
     });
 
     it('turns green at the time the routine asks for, and not before', async () => {

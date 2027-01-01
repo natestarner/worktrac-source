@@ -840,7 +840,10 @@ export default function ExerciseDetail({
   // Each set of an assisted machine says so itself, and so do the ones the server has not seen yet.
   const assistedLoad = isAssistedLoad(loadType);
   const marked = (set) => (assistedLoad && set ? { ...set, assisted: true } : set);
-  const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets).map(marked);
+  // A row shown before its save was answered has no time of its own: the waiting save has it.
+  const waitingAt = new Map(unsyncedLogSets.map((m) => [m.tempId, m.clientLoggedAt]));
+  const timed = (row) => (row.createdAt == null && waitingAt.has(row.id) ? { ...row, clientLoggedAt: waitingAt.get(row.id) } : row);
+  const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets.map(timed)).map(marked);
 
   // The best that the rows below are actually measured against. `summary.best` -- server or
   // derived-from-history -- cannot see a set that hasn't synced, so on its own it freezes for a
@@ -1804,10 +1807,12 @@ export default function ExerciseDetail({
       return distancePrHint({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceBests, distanceStyle);
     }
     if (!effectiveBest || missing) return null; // nothing to beat yet, or nothing to beat it with
+    // While the timer runs, the hold is as long as the timer says, whatever the box said before.
+    const heldSeconds = holdRunning ? runningHoldElapsed : durationValue;
     // The draft as a set, so both the measure and its NAME come from the same place the row badge
     // and the celebration read.
     const draftSet = marked(isDuration
-      ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: durationValue, unit: defaultUnit }
+      ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: heldSeconds, unit: defaultUnit }
       : { weight: Number(weightValue) || 0, reps: Number(repsValue) || 0, unit: defaultUnit });
     const recordName = est1rmLabelForSet(draftSet);
     // "a Est. 1RM PR" is wrong and "an Longest time PR" is wrong; which one applies depends on the
@@ -1821,7 +1826,7 @@ export default function ExerciseDetail({
       return { arrived: true, text: `This would be ${article} ${recordName} PR`, set: draftSet };
     }
     if (isDuration) {
-      const seconds = durationValue;
+      const seconds = heldSeconds;
       if (!Number.isFinite(seconds)) return null;
       const longest = comparableValue(effectiveBest);
       const needed = longest + (takesIt({ ...draftSet, durationSeconds: longest }) ? 0 : 1) - seconds;
@@ -2369,7 +2374,7 @@ export default function ExerciseDetail({
                 out from under the finger, and the set was not logged (useHeldDuringTap). */}
             {/* A small chip in the record tint (Duet loop 4). */}
             {shownPrHint && (
-              <div role="status" className="pr-hint-chip">
+              <div role={holdRunning ? undefined : 'status'} className="pr-hint-chip">
                 {/* The glyph appears only once the draft HAS the record, so the line reads as the
                     same event the row below is about to show -- same icon, same tint. While still
                     counting down it stays text-only; a record glyph over a set you have not done
@@ -2922,8 +2927,9 @@ function setupPillStyle(value) {
 // displaySets' order: the queued rows merged into the synced ones by when each was logged. A
 // queued row carries its `clientLoggedAt`, a synced row its `createdAt` -- which the server takes
 // from that same `clientLoggedAt` for a live set (WorkoutSetService), so both sides read one
-// clock. A synced row with no usable time (onMutate's optimistic row) is never taken ahead of a
-// queued one, so wherever times are missing this is exactly the old "queued rows first".
+// clock. onMutate's optimistic row has its waiting save's time (`timed` above): after a reload some waiting sets are
+// in the list and some aren't, and the newest stood second (SAV-F6). One with no time at all is never taken ahead of a
+// queued one.
 // Both inputs are already in order: pending sorted by clientLoggedAt, sessionSets as served.
 function mergeSetsByTime(pending, synced) {
   if (pending.length === 0) return synced;
@@ -2934,7 +2940,7 @@ function mergeSetsByTime(pending, synced) {
   const merged = [];
   let p = 0;
   for (const row of synced) {
-    const rowAt = timeOf(row.createdAt);
+    const rowAt = timeOf(row.createdAt ?? row.clientLoggedAt);
     while (p < pending.length && (rowAt === null || (timeOf(pending[p].clientLoggedAt) ?? -Infinity) < rowAt)) {
       merged.push(pending[p++]);
     }

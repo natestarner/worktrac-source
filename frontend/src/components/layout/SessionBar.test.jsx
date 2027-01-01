@@ -1122,6 +1122,15 @@ describe('the playing bar', () => {
     expect(mockTimedPlay.togglePause).toHaveBeenCalled();
   });
 
+  it('has nothing to tap but the way back while the player is locked', () => {
+    mockTimedPlay = playing({ locked: true });
+    render(<SessionBar />);
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    expect(within(bar).queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole('button', { name: 'Controls locked. Open player' }));
+    expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
+  });
+
   // Nate, 2027-01-01: on anybody else's page the bar says whose routine it is, or its Done reads as your own.
   it("says whose it is on another person's page", () => {
     useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Ben' }, { id: 9, name: 'Ana' }], account: { id: 1 } });

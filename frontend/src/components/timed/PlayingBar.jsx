@@ -6,7 +6,7 @@ import { SEGMENT, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
-import { IconCheck, IconPause, IconPlay } from '../shared/icons';
+import { IconCheck, IconLock, IconPause, IconPlay } from '../shared/icons';
 import { allChecked, clockText, nowTitle, placeShort, stepLine, targetText } from './playText';
 import PersonCircle from '../shared/PersonCircle';
 import { usePlayPeople, useSomebodyElsesRun } from './playPeople';
@@ -57,7 +57,7 @@ export default function PlayingBar() {
   const row = shownStep ? (exercises.find((e) => String(e.id) === String(shownStep.exerciseId)) ?? { id: shownStep.exerciseId }) : null;
   const checking = onStep && view.waits && together && !following;
   const checked = new Set(view.checks.map(String));
-  const showChecks = checksOpen && checking;
+  const showChecks = checksOpen && checking && !run.locked;
   const title = inReview ? (run.routineName ?? 'Routine') : onStep ? stepLine(view.step) : nowTitle(view);
   const place = placeShort(view);
   const nextName = view.nextStep?.exerciseName;
@@ -71,6 +71,7 @@ export default function PlayingBar() {
   let action;
   if (following) action = null; // every control is the starter's (above)
   else if (inReview) action = <Button variant="secondary" size="sm" onClick={play.openPlayer} className="playing-bar-action">Review</Button>;
+  else if (run.locked) action = <IconAction label="Controls locked. Open player" icon={IconLock} onClick={play.openPlayer} />;
   else if (view.paused) action = <IconAction label="Resume" icon={IconPlay} onClick={play.togglePause} />;
   else if (view.waits && view.kind === SEGMENT.REST) action = <Button variant="primary" size="sm" onClick={play.skip} className="playing-bar-action">Start</Button>;
   else if (onStep && view.waits && !together) action = <Button variant="primary" size="sm" onClick={play.done} className="playing-bar-action">Done</Button>;

@@ -110,6 +110,8 @@ export function snapshotOf(run, offsetMs = 0) {
       freshWorkout: !!p.freshWorkout,
       away: !!p.away,
       ...(p.program ? { program: p.program } : {}),
+      // Added partway: their own workout began then, not when the routine did.
+      ...(Date.parse(p.startedAt) > run.startedAt ? { startedAt: toServer(Date.parse(p.startedAt), offsetMs) } : {}),
     })),
     log,
     undone,
@@ -135,6 +137,13 @@ export function snapshotPerson(snapshot, personId) {
   return snapshot?.people?.find((p) => String(p.personId) === String(personId) && p.to == null) ?? null;
 }
 
+// When the workout of the person on a following phone began, by this phone's clock: with the routine, or when the
+// starter added them, or now for somebody who joined by themselves.
+export function followerStartedAt(snapshot, personId, offsetMs, now) {
+  const picked = snapshotPerson(snapshot, personId);
+  return picked ? (toLocal(picked.startedAt ?? snapshot.startedAt, offsetMs) ?? now) : now;
+}
+
 // A following phone's run, built from the starter's snapshot. `runKey` is the person's run: the one
 // the starter's phone named for them when they were picked, else a new one (joined without being
 // picked). Someone picked is there from where the starter's run has them (so a late join still
@@ -157,7 +166,7 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
         personId,
         runKey,
         groupKey,
-        startedAt: new Date(toLocal(snapshot.startedAt, offsetMs) ?? now).toISOString(),
+        startedAt: new Date(followerStartedAt(snapshot, personId, offsetMs, now)).toISOString(),
         timeZone,
         freshWorkout: !!freshWorkout,
         from: picked ? picked.from : snapshot.seg,
