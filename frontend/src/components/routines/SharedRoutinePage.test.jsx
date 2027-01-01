@@ -156,6 +156,11 @@ describe('SharedRoutinePage', () => {
     });
   });
 
+  it('goes back to Explore by name when it was opened there', () => {
+    renderAt({ pathname: '/app/shared/AbCdE12345', state: { from: 'explore' } });
+    expect(screen.getByRole('button', { name: '← Explore' })).toBeInTheDocument();
+  });
+
   it("signed in, a link that isn't active leads back to your routines, with nothing to sign up for", () => {
     useSharedRoutine.mockReturnValue(read({ routine: null, inactive: true }));
     renderAt('/app/shared/AbCdE12345');

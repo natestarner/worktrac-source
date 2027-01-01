@@ -7,6 +7,7 @@ describe('screenTitleFor', () => {
     expect(screenTitleFor('/app/history')).toBe('History');
     expect(screenTitleFor('/app/routines')).toBe('Routines');
     expect(screenTitleFor('/app/trends')).toBe('Trends');
+    expect(screenTitleFor('/app/routines/program/12')).toBe('Program'); // not "Routines" (Nate, 2027-01-01)
   });
 
   it('names the account-menu screens', () => {

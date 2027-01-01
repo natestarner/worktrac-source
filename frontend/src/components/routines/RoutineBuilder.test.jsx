@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readRoutinesViews } from '../../lib/routinesView';
 import RoutineBuilder from './RoutineBuilder';
 import { __routineStore } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -309,6 +310,7 @@ describe('RoutineBuilder: saving', () => {
     expect(await screen.findByText('Routines list')).toBeInTheDocument();
     expect(showToast).toHaveBeenCalledWith('Routine saved');
     expect(__routineStore.draft()).toBeNull();
+    expect(readRoutinesViews()[7]).toBe('mine'); // not on Explore or Programs, where the new one isn't
   });
 
   it('sends back the targets a routine already had, in the unit they were written in', async () => {

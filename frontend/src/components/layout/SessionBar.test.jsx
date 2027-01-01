@@ -618,6 +618,25 @@ describe('SessionBar end workout', () => {
     expect(askForReviewAfterWorkout).toHaveBeenCalledWith({ due: true });
   });
 
+  // Nate, 2026-12-31: a trainer's End, while the client is logging on their own phone.
+  it("names whose workout it is when it isn't yours, and says when their last set was", () => {
+    const refetch = vi.fn();
+    const live = (minutes) => ({ session: { id: 55, startedAt: '2026-01-01T10:00:00Z', lastActivityAt: new Date(Date.now() - minutes * 60_000).toISOString() }, refetch });
+    useLiveSession.mockReturnValue(live(1));
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Una', isPrimary: false }, { id: 8, name: 'Alex', isPrimary: true }], account: { id: 1 } });
+    const { unmount } = render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(within(screen.getByRole('dialog', { name: 'End Una’s workout?' })).getByText('Una’s last set was 1 minute ago.')).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalled();
+    unmount();
+
+    useLiveSession.mockReturnValue(live(40)); // long enough ago to have gone home
+    render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(screen.getByRole('dialog', { name: 'End Una’s workout?' })).toBeInTheDocument();
+    expect(screen.queryByText(/last set was/)).toBeNull();
+  });
+
   // Without an answer that sticks, someone who trains alone was asked after every workout.
   it('stops asking once a finished workout is closed with the offer on it', async () => {
     const { unmount } = render(<SessionBar />);

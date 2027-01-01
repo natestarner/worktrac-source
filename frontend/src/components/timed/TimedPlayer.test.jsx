@@ -538,6 +538,17 @@ describe('TimedPlayer', () => {
     expect(play.resume).toHaveBeenCalledTimes(1);
   });
 
+  // Nate, 2027-01-01: the clock ran on while you picked, and only a tap sets it going again.
+  it('stops the clock while somebody on their own swaps, and leaves it stopped', () => {
+    const steps = [{ ...STEPS[0], alternatives: [{ exerciseId: 23, exerciseName: 'Bike' }] }, STEPS[1]];
+    setRun(runAt(1, 2_000, { steps }));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+    expect(play.pause).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(play.resume).not.toHaveBeenCalled();
+  });
+
   it('leaves a run that was already paused paused when End is cancelled', () => {
     setRun(runAt(1, 2_000, { pausedAt: Date.now() - 500 }));
     mount();

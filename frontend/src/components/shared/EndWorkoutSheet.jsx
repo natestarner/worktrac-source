@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { tryHaptic } from '../../lib/haptics';
 import { flattenHistory } from '../../lib/historySync';
@@ -7,10 +7,13 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useHouseholdAsk } from '../../hooks/useHouseholdAsk';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { useWorkoutCard } from '../../hooks/useWorkoutCard';
 import { useRoutines } from '../../hooks/useRoutines';
 import { localeFormat } from '../../utils/datetime';
+import { possessive } from '../../utils/routineUpdate';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
@@ -164,6 +167,13 @@ function routineSheetTiles({ exerciseCount, setCount, startedAt }, run) {
   return sessionRecapTiles({ exerciseCount, setCount, elapsedMs });
 }
 
+// "1 minute ago", while that is recent enough to still be training; else null.
+function justNow(at, now) {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(at ?? '')) / 60_000));
+  if (!(minutes < 10)) return null;
+  return minutes === 0 ? 'less than a minute ago' : minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
+}
+
 export default function EndWorkoutSheet({
   personId,
   sessionId,
@@ -207,6 +217,16 @@ export default function EndWorkoutSheet({
   const today = localeFormat(new Date(ended?.at ?? openedAt), CARD_DATE);
   const nameOf = (id) => people?.find((p) => String(p.id) === String(id))?.name;
   const personName = nameOf(personId);
+  // Ending it for somebody who may be training right now, on their own phone: whose it is, and how long ago their last
+  // set was, in the question (Nate, 2026-12-31: ask, rather than repair it on their phone). Asked for afresh, since
+  // theirs may have been logged elsewhere a moment ago.
+  const somebodyElse = useSomebodyElse(personId);
+  const { session: live, refetch: refetchLive } = useLiveSession(personId);
+  useEffect(() => {
+    if (somebodyElse && !ended && live?.id != null) refetchLive?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const lastSet = somebodyElse && canEndWorkout && live?.id != null ? justNow(live.lastActivityAt, openedAt) : null;
 
   // The routine form's report, live while it asks. "Nth time" is only for a run with a set in it (a
   // run the server counts), from the Routines list's count plus this run unless the list already
@@ -297,7 +317,9 @@ export default function EndWorkoutSheet({
     ? 'Workout done'
     : routine && !finished
       ? `End ${routine.name}?`
-      : 'End this workout?';
+      : somebodyElse
+        ? `End ${possessive(somebodyElse)} workout?`
+        : 'End this workout?';
   const routineStatus = routine ? [routine.status, nth ? `${ordinal(nth)} time` : null].filter(Boolean).join(' · ') : null;
 
   return (
@@ -328,6 +350,7 @@ export default function EndWorkoutSheet({
         )}
 
         {(done || !routine) && card?.tiles && cardFor(card)}
+        {!done && lastSet && <p className="end-sheet-last-set">{possessive(somebodyElse)} last set was {lastSet}.</p>}
 
         {done ? (
           <div className="end-sheet-done">

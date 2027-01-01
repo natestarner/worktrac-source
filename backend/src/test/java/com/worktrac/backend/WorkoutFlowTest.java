@@ -137,7 +137,8 @@ class WorkoutFlowTest extends AbstractIntegrationTest {
         assertEquals(sessionId, second.get("session").get("id").asLong(), "second set in the same day joins the same live session");
 
         mockMvc.perform(get("/api/people/" + personId + "/sessions/live").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastActivityAt").exists());
 
         mockMvc.perform(post("/api/people/" + personId + "/sessions/live/end").header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());

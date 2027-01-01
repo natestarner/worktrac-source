@@ -148,5 +148,8 @@ describe('a workout moved to another day in History', () => {
     const ontoTheSecond = inWeek(workout(9, { Squat: [set(20)] }), 1);
     expect(sinceTheStart(plan, routinesDone([ontoTheSecond, second]), 'lb').rows[0].text).toBe('20 → 30 lb');
     expect(moved([second, inWeek(workout(4, { Squat: [set(20)] }), 1, 6)])).toEqual([]);
+    // The same day's, in another program with a routine of the same name.
+    const others = inWeek(workout(7, { Squat: [set(95)] }), 1, 6);
+    expect(sinceTheStart(plan, routinesDone([second, others]), 'lb').rows).toEqual([]);
   });
 });

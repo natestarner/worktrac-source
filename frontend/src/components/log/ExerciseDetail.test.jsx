@@ -171,6 +171,21 @@ describe('ExerciseDetail rest-timer live-vs-retroactive gating', () => {
     expect(startRestTimer).not.toHaveBeenCalled();
   });
 
+  // Nate, 2026-12-31: it looked as if there were none, and invited logging them again.
+  it('says a past workout’s sets need a signal, when History has some and they can’t be read', async () => {
+    const entry = (exerciseId) => ({ exerciseId, exerciseName: 'X', muscleGroups: [], sets: [{ weight: 100, reps: 5, unit: 'lb' }] });
+    getHistory.mockResolvedValue([{ id: 55, startedAt: '2026-11-27T10:00:00Z', endedAt: '2026-11-27T11:00:00Z', entries: [entry(1)] }]);
+    listSessionSets.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { unmount } = renderExerciseDetail({ editingSessionId: 55 });
+    expect(await screen.findByText(/You need a signal to see these sets/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing logged yet')).toBeNull();
+    unmount();
+
+    renderExerciseDetail({ editingSessionId: 55, exercise: { ...exercise, id: 2 } }); // not in that workout
+    expect(await screen.findByText('Nothing logged yet')).toBeInTheDocument();
+    expect(screen.queryByText(/You need a signal/)).toBeNull();
+  });
+
   it('stops the rest where a superset goes straight on to its next exercise', async () => {
     const clearRestTimer = vi.fn();
     useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer, clearRestTimer, openConfirm: vi.fn() });

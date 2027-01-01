@@ -78,6 +78,16 @@ it('starts the next workout as this place in the program', async () => {
   });
 });
 
+it('says a workout is under way, and opens it in place of starting it again', async () => {
+  useAppState.mockReturnValue({
+    activePersonId: 7, activeRoutineId: 1, routineLoggedSteps: [10], routineRun: { program: { programId: 3, lap: 1, week: 1, workoutId: 11 } },
+  });
+  open([program()]);
+  expect(await screen.findByRole('button', { name: 'Open Legs' })).toBeInTheDocument();
+  expect(screen.getByText('Under way')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Start Legs' })).toBeNull();
+});
+
 it('moves on the moment a workout is skipped, before anything has been saved', async () => {
   open([program()]);
   fireEvent.click(await screen.findByRole('button', { name: 'Legs' }));

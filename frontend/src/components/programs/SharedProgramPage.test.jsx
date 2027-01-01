@@ -122,6 +122,11 @@ describe('SharedProgramPage', () => {
     });
   });
 
+  it('goes back to Explore by name when it was opened there', () => {
+    renderAt({ pathname: `/app/shared/program/${CODE}`, state: { from: 'explore' } });
+    expect(screen.getByRole('button', { name: '← Explore' })).toBeInTheDocument();
+  });
+
   it('is the page inside the app once signed in', () => {
     renderAt(`/p/${CODE}`);
     expect(where()).toBe(`/app/shared/program/${CODE}`);

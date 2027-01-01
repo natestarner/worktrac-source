@@ -458,6 +458,10 @@ export default function ExerciseDetail({
     ? (derivedSummary ?? summaryQuery.data ?? null)
     : (summaryQuery.data ?? null);
   const sessionSets = sessionSetsQuery.data ?? [];
+  // A past workout's sets, which this device has never asked for and can't now: History says there are some, so it isn't
+  // left looking empty (Nate, 2026-12-31: say so, rather than make History carry each set's id).
+  const pastSetsNeedSignal = !!editingSessionId && sessionSetsQuery.data == null && !sessionSetsQuery.isLoading
+    && history.find((s) => s.id === editingSessionId)?.entries.some((e) => e.exerciseId === exercise.id) === true;
   const customFields = customFieldsQuery.data ?? [];
   // Prefix-matches the registered defaults in queryClient.js (SAVE_NOTE_MUTATION_KEY =
   // ['saveNote']), same as logSetMutationKey below -- so this component's own saveNoteMutation
@@ -2435,7 +2439,13 @@ export default function ExerciseDetail({
               never isPending: a disabled query before a workout starts is pending forever, which
               would hide it exactly when it is needed). "No sets yet" is the Last time card's
               words, which tests look up, so this says something else. */}
-          {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
+          {pastSetsNeedSignal && (
+            <>
+              <div className="log-sets-heading">{setsHeading}</div>
+              <p className="log-sets-need-signal">You need a signal to see these sets. They’re safe in History.</p>
+            </>
+          )}
+          {displaySets.length === 0 && !sessionSetsQuery.isLoading && !pastSetsNeedSignal && (
             <div className="log-sets-empty">
               <div className="log-sets-heading">{setsHeading}</div>
               <div className="log-sets-placeholder">
@@ -2458,7 +2468,7 @@ export default function ExerciseDetail({
           {displaySets.length > 0 && (
             <>
               <div className="log-sets-heading">
-                <span>{setsHeading}</span>
+                <span>{pastSetsNeedSignal ? 'Added now' : setsHeading}</span>
                 {/* Until they have done it once on this device. Not over a hold or a run, which hardly ever has one. */}
                 {canWrite && !warmupsUsed && !isDuration && displaySets.every(isWorkingSet) && (
                   <span className="log-sets-hint">Warm-up? Tap its number</span>

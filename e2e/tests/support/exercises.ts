@@ -367,7 +367,8 @@ export async function tapCelebrationAway(page: Page, { nice = false }: { nice?: 
 // "End this workout?" title is gone, whether the "Workout done" one is there is already settled.
 export async function endWorkout(page: Page) {
   await page.getByRole('button', { name: 'End workout' }).first().click();
-  const asking = page.getByRole('dialog', { name: 'End this workout?' });
+  // Named for somebody who isn't whoever is signed in: "End Sam’s workout?"
+  const asking = page.getByRole('dialog', { name: /^End (this|.+’s) workout\?$/ });
   await asking.getByRole('button', { name: 'End workout' }).click();
   await expect(asking).toBeHidden();
   const done = page.getByRole('dialog', { name: 'Workout done' });

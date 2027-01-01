@@ -12898,6 +12898,16 @@ p.household-plates-note + .household-plates {
   display: none;
 }
 
+.log-sets-need-signal {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
 /* --- The session bar (SessionBar.jsx) --------------------------------------
    ONE fixed box at the bottom whose CONTENTS vary, never a stack of fixed siblings. That is
    .app-chrome's rule pointed the other way: siblings cannot know each other's height, and no CSS
@@ -18805,6 +18815,13 @@ button.history-group-label--program {
   .player-finish .end-sheet-pager--more .summary-card-pager {
     mask-image: linear-gradient(to left, transparent, #000 56px);
   }
+}
+
+/* Somebody else's workout, still being logged: said before it is ended (EndWorkoutSheet.jsx). */
+.end-sheet-last-set {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
 }
 
 /* "Beat these next time", under a finished workout's card (BeatNextTime.jsx). */
