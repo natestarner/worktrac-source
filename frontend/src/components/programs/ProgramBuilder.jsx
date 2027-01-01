@@ -124,9 +124,10 @@ export default function ProgramBuilder() {
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
   const [opened, setOpened] = useState(null); // weeks shown in full, by key; null is the first alone
 
-  const sentRef = useRef(false); // RoutineBuilder.jsx's: a save whose answer was lost isn't somebody else's change
+  // Checked before every save, a second try too: one that failed says nothing of what somebody else has saved since
+  // (Duet, 2027-01-01, R02). After an answer that was lost this asks about the person's own save, and both answers are right.
   const save = run(
-    async (request, { anyway = sentRef.current } = {}) => {
+    async (request, { anyway = false } = {}) => {
       if (programId != null && !anyway) {
         const now = (await listPrograms(activePersonId)).find((p) => p.id === programId);
         if (now && changedSinceOpened(draft, now)) {
@@ -138,7 +139,6 @@ export default function ProgramBuilder() {
           return;
         }
       }
-      sentRef.current = true;
       const saved = programId == null ? await createProgram(activePersonId, request) : await updateProgram(activePersonId, programId, request);
       leavingRef.current = true;
       clearProgramDraft();

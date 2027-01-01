@@ -298,11 +298,9 @@ export default function RoutineBuilder() {
     window.scrollTo(0, 0);
   }
 
-  // Sent once already: the routine may hold that save, its answer lost, and isn't somebody else's change then.
-  const sentRef = useRef(false);
-
+  // What is saved now is read before every save, a second try too (ProgramBuilder.jsx).
   const save = run(
-    async (request, { anyway = sentRef.current } = {}) => {
+    async (request, { anyway = false } = {}) => {
       const isNew = draft.routineId == null;
       if (!isNew && !anyway) {
         const now = (await fetchRoutines(queryClient, activePersonId)).find((r) => r.id === draft.routineId);
@@ -315,7 +313,6 @@ export default function RoutineBuilder() {
           return;
         }
       }
-      sentRef.current = true;
       const saved = isNew ? await createRoutine(activePersonId, request) : await updateRoutine(activePersonId, draft.routineId, request);
       if (isNew) {
         // Made for a week of a program: it joins that week.

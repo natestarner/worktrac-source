@@ -327,6 +327,20 @@ it('asks before saving over what another device changed meanwhile', async () => 
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));
 });
 
+// One that failed once saved over the next change without a word (Duet, 2027-01-01, R02).
+it('asks again after a save that failed', async () => {
+  updateProgram.mockRejectedValue(new Error('offline'));
+  open('/app/routines/program/3/edit');
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
+  await act(async () => fireEvent.click(button('Save')));
+  expect(updateProgram).toHaveBeenCalledTimes(1);
+  expect(mockOpenConfirm).not.toHaveBeenCalled();
+  listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Theirs' }]);
+  await act(async () => fireEvent.click(button('Save')));
+  expect(mockOpenConfirm).toHaveBeenCalledWith(expect.any(String), expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' }));
+  expect(updateProgram).toHaveBeenCalledTimes(1);
+});
+
 // A jump is kept as a week's number, which moving the weeks changes (Duet, 2026-12-31, F05; Nate: warn).
 describe('moving weeks somebody is partway through', () => {
   const entries = [{ key: 'a', kind: 'GO_TO', lap: 1, week: 2, happenedAt: '2026-12-21T10:00:00Z' }];
