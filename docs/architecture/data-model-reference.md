@@ -751,6 +751,12 @@ and left never blocks anybody, and nothing blocks for longer than a workout can 
 others is told "Somebody", never a name. A person's own targets, the order of the list and tags aren't held back: they
 change no step. The app says it first from what this device knows (`useDoingIt`), and the server's words cover the rest.
 
+Only an End here lets go of the run a device holds, so one whose workout the server closed by itself, or that was ended
+on another device, stays behind in `AppStateContext`. `lib/runUnderWay.js` is the one answer to "is it still going", with
+the server's rule: something logged, started within the same eight hours, and no answer yet that the workout is over.
+Without it (found in 2.7's own review, Jan 1, 2027) a routine walked away from could never be edited again on that
+device, and Start on a Thursday opened Monday's steps, already ticked, with no run of Thursday's own.
+
 Nate, 2026-12-31: "look for opportunities to just disallow an action instead of implementing a ton of complexity to
 support it. Like updating something while someone is using it as an example."
 

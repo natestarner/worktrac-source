@@ -36,7 +36,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - A copy onto its own person's list is renamed server-side (`copyName`). That is Duplicate; Copy to… shows only with others.
 - **Nothing is changed, updated or deleted while somebody is doing it**, a routine or a program with it in (Nate,
   2026-12-31: disallow it): `RoutinesInUse` refuses for every device, `useDoingIt` says it first. Swap, targets and a
-  raised weight are part of doing it and stay allowed.
+  raised weight are part of doing it and stay allowed. What a device holds of a run outlives its workout: ask
+  `lib/runUnderWay.js` whether it is still going, there and for Start.
 - **Reordering is a MODE**, gated on the way IN, with a local draft and one PUT on Done. A failed
   commit keeps the draft; an unchanged order writes nothing; a person switch drops it. Drag listeners
   go on the grip only; keep the hand-rolled arrow keys.
