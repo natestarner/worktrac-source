@@ -54,14 +54,14 @@ export function useOpenWeek(whose, home) {
   }
 
   // On to `path` in this page's place, when there is nothing here to come Back to: the step a week made goes too.
-  function leaveFor(path) {
+  function leaveFor(path, state) {
     if (opened == null) {
-      navigate(path, { replace: true });
+      navigate(path, { replace: true, state });
       return;
     }
     const go = () => {
       window.scrollTo(0, 0);
-      navigate(path, { replace: true });
+      navigate(path, { replace: true, state });
     };
     window.addEventListener('popstate', () => requestAnimationFrame(go), { once: true });
     navigate(-1);

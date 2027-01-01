@@ -126,16 +126,18 @@ export default function LogTab() {
   const { active: program, programs, loading: programsLoading } = usePrograms(activePersonId);
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
-  // in this person's list to join, so a household without one polls nothing from the Log page.
+  // this person has, a program's own included (Duet, 2026-12-31, F04: on nobody's list, so nobody was offered
+  // Join and Start saved the workout twice), so a household without one polls nothing from the Log page.
   const { account, people } = useAuth();
   const joinableGroups = useJoinableGroups({
-    enabled: hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES) && canWriteActive && routines.some((r) => r.family === true),
+    enabled: hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES) && canWriteActive && everyRoutine.some((r) => r.family === true),
     personId: activePersonId,
   });
   // Which exercise is open is the URL (/app/log/exercise/<id>); every open, switch and close goes
   // through this hook, so Back is the browser's own (useExerciseScreen.js).
   const { exerciseId: selectedExerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise } =
     useExerciseScreen();
+  const inPrograms = useMemo(() => everyRoutine.filter((r) => r.programId != null), [everyRoutine]);
   const { session: liveSession, refetch: refetchLiveSession } = useLiveSession(activePersonId);
   const activeSessionId = editingSession?.id || liveSession?.id || null;
   // A provisional offline liveSession ({ id: null }, seeded in ExerciseDetail.jsx while genuinely
@@ -955,6 +957,7 @@ export default function LogTab() {
                     onOpenRoutine={openRoutinePage}
                     onStart={handleStartRoutine}
                     unsavedRoutineId={unsavedRoutineId}
+                    joinableGroups={joinableGroups}
                   />
                 ) : null
               }
@@ -971,6 +974,7 @@ export default function LogTab() {
               onOpenRoutine={openRoutinePage}
               hasActiveRoutine={!!activeRoutine}
               joinableGroups={joinableGroups}
+              programRoutines={canWriteActive && !editingSession ? inPrograms : NO_ROUTINES}
               personId={activePersonId}
               hasShelf={showShelf}
             />

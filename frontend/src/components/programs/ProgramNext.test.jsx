@@ -4,9 +4,13 @@ import ProgramNext from './ProgramNext';
 
 const actions = { goTo: vi.fn(), startOver: vi.fn(), stop: vi.fn() };
 vi.mock('./useProgramActions', () => ({ useProgramActions: () => actions }));
+vi.mock('../routines/JoinRow', () => ({ default: ({ group }) => <p>{`${group.starterName} is doing this now`}</p> }));
 vi.mock('../routines/RoutineCard', () => ({
-  default: ({ routine, last, note, quietStart, onStart }) => (
-    <button onClick={onStart} data-quiet={quietStart} title={note}>{`${routine.name}: ${last.text}`}</button>
+  default: ({ routine, last, note, quietStart, onStart, children }) => (
+    <>
+      <button onClick={onStart} data-quiet={quietStart} title={note}>{`${routine.name}: ${last.text}`}</button>
+      {children}
+    </>
   ),
 }));
 
@@ -16,13 +20,13 @@ const done = (id, daysAgo, lap = 1) => ({ key: `${lap}:${id}`, kind: 'DONE', lap
 const routines = [{ id: 1, name: 'Legs' }, { id: 2, name: 'Push' }];
 const onStart = vi.fn();
 
-function show(entries, trainingDays = null, held = routines, unsavedRoutineId = null) {
+function show(entries, trainingDays = null, held = routines, unsavedRoutineId = null, joinableGroups = undefined) {
   const program = {
     id: 3, name: 'Strong at Home', timesAround: 1, people: [7, 8],
     workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }, { id: 12, week: 1, routineId: 2, name: 'Push' }],
     mine: { trainingDays, entries },
   };
-  return render(<ProgramNext program={program} routines={held} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} unsavedRoutineId={unsavedRoutineId} />);
+  return render(<ProgramNext program={program} routines={held} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} unsavedRoutineId={unsavedRoutineId} joinableGroups={joinableGroups} />);
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -77,4 +81,15 @@ it('says it is finished until it is done again or closed', () => {
 it('shows nothing while its routine isn’t on this device', () => {
   const { container } = show([], null, []);
   expect(container).toBeEmptyDOMElement();
+});
+
+// Duet, 2026-12-31: started from a program, nobody was offered Join, and Start on both phones saved it twice.
+it('offers to join somebody already doing that workout, with Start quiet beside it', () => {
+  const joinable = new Map([['1', { groupKey: 'g', starterName: 'Max' }]]);
+  const { unmount } = show([], null, routines, null, joinable);
+  expect(screen.getByText('Max is doing this now')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Legs/ })).toHaveAttribute('data-quiet', 'true');
+  unmount();
+  show([done(11, 1)], null, routines, null, joinable);
+  expect(screen.queryByText('Max is doing this now')).toBeNull();
 });

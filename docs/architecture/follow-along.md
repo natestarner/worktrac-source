@@ -16,7 +16,7 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   address (the App Store app, notifications allowed), otherwise an email. Tapping either opens
   `/app/follow/<group>?person=<id>`, which joins and opens the player already in step.
 - **Joining uninvited.** A routine someone else is running shows "Dad is doing this now · Join" on
-  its card in the Routines list, which opens the same follow page as the person on screen. One way
+  its card in the Routines list, and wherever a program offers that routine (Log, its card, its page), which opens the same follow page as the person on screen. One way
   in, so an invitation and Join can never behave differently. A routine already in this phone's
   player shows "You're doing this now · Open" (or "Waiting for your review · Review") instead of
   Join and Start, which could only re-enter it or refuse (Duet, Dec 16).

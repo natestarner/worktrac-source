@@ -91,6 +91,16 @@ function plannedIn({ plan, targets }) {
   return planned.length > 0 ? { planned } : {};
 }
 
+/** Whether saving this puts a workout people may have done in a week with another number. A week left empty closes up. */
+export function movesWeeks(program, request) {
+  const weeks = [...new Set(request.workouts.map((w) => w.week))];
+  const weekOf = new Map(request.workouts.map((w) => [w.id, weeks.indexOf(w.week) + 1]));
+  return program.workouts.some((w) => weekOf.has(w.id) && weekOf.get(w.id) !== w.week);
+}
+
+// Whether the program, as it is now, still is what this draft was made from (routineDraft.js#changedSinceOpened).
+export const changedSinceOpened = (draft, program) => draftFromProgram(program).base !== draft.base;
+
 // Kept on the device, so it can come from an older or a newer build.
 export function isUsableProgramDraft(draft) {
   return (

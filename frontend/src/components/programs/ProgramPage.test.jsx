@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { renderWithQuery } from '../../test/queryWrapper';
 import Whereabouts from '../../test/Whereabouts';
+import { readRoutinesViews } from '../../lib/routinesView';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import ProgramPage from './ProgramPage';
 
@@ -24,6 +25,9 @@ vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 let mockCanWrite = true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
+let mockJoinable = new Map();
+vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: ({ enabled }) => (enabled ? mockJoinable : new Map()) }));
+vi.mock('../routines/JoinRow', () => ({ default: ({ group, routineName }) => <p>{`${group.starterName} is doing ${routineName} now`}</p> }));
 vi.mock('../routines/useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
 
 const startRoutine = vi.fn();
@@ -54,6 +58,7 @@ function open(held, state = null) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockCanWrite = true;
+  mockJoinable = new Map();
   useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'loading' });
   window.scrollTo = vi.fn();
   recordProgramEntry.mockReturnValue(new Promise(() => {})); // still sending
@@ -78,6 +83,14 @@ it('moves on the moment a workout is skipped, before anything has been saved', a
   expect(await screen.findByRole('button', { name: 'Start Push' })).toBeInTheDocument();
   expect(screen.getByText('Skipped')).toBeInTheDocument();
   expect(recordProgramEntry).toHaveBeenCalledWith(7, 3, expect.objectContaining({ kind: 'SKIPPED', workoutId: 11 }));
+});
+
+it('offers to join somebody already doing the next workout, with Start quiet beside it', async () => {
+  mockJoinable = new Map([['1', { groupKey: 'g', starterName: 'Sam' }]]);
+  useAuth.mockReturnValue({ account: { id: 1, earlyAccess: ['programs', 'family_routines'] }, people: [{ id: 7, name: 'Nora' }] });
+  open([program({ family: true })]);
+  expect(await screen.findByText('Sam is doing Legs now')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start Legs' })).toHaveClass('routine-card-start--quiet');
 });
 
 it('offers somebody who may only look nothing to change', async () => {
@@ -214,6 +227,25 @@ it.each([['history', '← History', '/app/history'], ['trends', '← Trends', '/
     expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({ pathname });
   },
 );
+
+// Nate, 2026-12-31: opened from Programs, its way back said Routines.
+it.each([['from its list', { from: 'programs' }], ['with nothing to go back to', undefined]])('goes back to Programs, opened %s', async (_, state) => {
+  sessionStorage.clear();
+  open([program()], state);
+  fireEvent.click(await screen.findByRole('button', { name: '← Programs' }));
+  expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({ pathname: '/app/routines' });
+  expect(Object.values(readRoutinesViews())).toEqual(['programs']);
+});
+
+it('has a circle to tick off beside each workout only once it is started', async () => {
+  const looked = open([program({ mine: null })]);
+  await screen.findByRole('button', { name: 'Legs' });
+  expect(looked.container.querySelector('.program-mark')).toBeNull();
+  looked.unmount();
+  const started = open([program()]);
+  await screen.findByRole('button', { name: 'Legs' });
+  expect(started.container.querySelector('.program-mark')).not.toBeNull();
+});
 
 // Nate asked for what was done that day (card of 2026-12-29): the sets, right in the sheet.
 describe('a finished workout', () => {

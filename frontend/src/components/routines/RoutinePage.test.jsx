@@ -14,12 +14,14 @@ import { routinesAnswer } from '../../test/mockRoutines';
 import { useRoutineStart } from './useRoutineStart';
 import { useOpenBuilder } from './useOpenBuilder';
 import { removeRoutine, updateRoutine } from '../../api/routines';
+import { listPrograms } from '../../api/programs';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn(), refreshRoutineLists: vi.fn(() => Promise.resolve()) }));
+vi.mock('../../api/programs', async (original) => ({ ...(await original()), listPrograms: vi.fn(() => Promise.resolve([])) }));
 vi.mock('./useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
 const ui = vi.hoisted(() => ({ showToast: vi.fn(), openConfirm: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ui }));
@@ -457,5 +459,42 @@ describe('RoutinePage', () => {
     expect(row).toHaveTextContent('Until done');
     expect(row.contains(note)).toBe(false);
     expect(note.parentElement).toBe(row.parentElement);
+  });
+
+  // Started on its own, a workout counted for nothing in the program, and somebody new thought they had begun
+  // (Duet, 2026-12-31, F10; Nate: yes).
+  describe('opened from a program', () => {
+    const slot = { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 };
+    const program = (mine) => ({ id: 3, name: 'Plan', timesAround: 1, people: [], workouts: [{ id: 11, week: 1, routineId: 7, name: 'Strongman Odds' }], mine });
+    const mine = { startedAt: '2026-12-20T10:00:00Z', endedAt: null, trainingDays: null, entries: [] };
+    const open = (held) => {
+      useAuth.mockReturnValue({ account: { earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Nate' }] });
+      listPrograms.mockResolvedValue([held]);
+      renderPage(7, { slot });
+    };
+
+    it.each([
+      ['Start program', null],
+      ['Continue program', { ...mine, endedAt: '2026-12-21T10:00:00Z' }],
+    ])('offers "%s", never the workout alone, to somebody who is not doing it', async (name, held) => {
+      open(program(held));
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Start Strongman Odds' })).toBeNull();
+    });
+
+    it('starts the workout as that place in it, for somebody who is', async () => {
+      open(program(mine));
+      await waitFor(() => {
+        fireEvent.click(screen.getByRole('button', { name: 'Start Strongman Odds' }));
+        expect(startRoutine).toHaveBeenLastCalledWith(expect.objectContaining({ id: 7 }), { slot, people: [] });
+      });
+    });
+
+    it('offers nothing to start to somebody who may only look', async () => {
+      useAccountAccess.mockReturnValue({ canWritePerson: () => false });
+      open(program(null));
+      await screen.findByText(/View only|Nate’s routine/);
+      expect(screen.queryByRole('button', { name: /Start/ })).toBeNull();
+    });
   });
 });

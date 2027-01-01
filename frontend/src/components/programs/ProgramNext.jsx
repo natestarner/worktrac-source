@@ -7,16 +7,17 @@ import Card from '../shared/Card';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import SectionLabel from '../shared/SectionLabel';
 import { IconChevronRight } from '../shared/icons';
+import JoinRow from '../routines/JoinRow';
 import RoutineCard from '../routines/RoutineCard';
 import { useProgramActions } from './useProgramActions';
 
 // The Log page's first card for somebody doing a program: its next workout, as the ordinary routine card, saying
 // which one it is and, with training days, which day it falls on. The heading is "Next in" the program, as on the
 // Watch, so Start reads as that one workout and not as starting the program over (Nate, 2026-12-30). Start goes quiet
-// on a day that isn't one of theirs, and still works. After two weeks away one line offers the week again.
+// on a day that isn't one of theirs, and beside Join while somebody is doing that workout, and still works. After two weeks away one line offers the week again.
 //
 // Finished, it says so until they start it again or put it away.
-export default function ProgramNext({ program, routines, personId, exerciseById, onOpen, onOpenRoutine, onStart, unsavedRoutineId = null }) {
+export default function ProgramNext({ program, routines, personId, exerciseById, onOpen, onOpenRoutine, onStart, unsavedRoutineId = null, joinableGroups = null }) {
   const { goTo, startOver, stop } = useProgramActions(personId, program);
   const plan = planOf(program);
   const { next } = plan;
@@ -25,6 +26,7 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
 
   const day = nextDay(program);
   const away = weeksAway(plan);
+  const group = joinableGroups?.get(String(routine?.id));
   return (
     <section className="program-next" aria-label={program.name}>
       <div className="picker-section-head program-next-head">
@@ -56,8 +58,10 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
           onStart={() => onStart(routine, { slot: runSlot(program.id, next), people: program.people })}
           last={{ text: [plan.current.name, slotText(next).replace(/ (?=\d)/g, '\u00a0'), day && dayAhead(day)].filter(Boolean).join(' · ') }}
           note={routine.id === unsavedRoutineId ? 'Unsaved edits' : null}
-          quietStart={day != null && toLocalDateStr(day) !== toLocalDateStr(new Date())}
-        />
+          quietStart={group != null || (day != null && toLocalDateStr(day) !== toLocalDateStr(new Date()))}
+        >
+          {group && <JoinRow group={group} personId={personId} />}
+        </RoutineCard>
       )}
       {away && (
         <div className="program-away">
