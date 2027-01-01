@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
@@ -24,6 +24,7 @@ async function openTab(page: Page, name: string, url: RegExp) {
 
 forEachConnectivityMode<void>('a timed routine review waits on the Log tab and saves as sets, in every mode', {
   async setup(page, request) {
+    test.slow(); // the hold runs in real time, and on lie-fi five writes wait their turn to be sent again
     const email = await registerHousehold(page, request, 'Petra');
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();

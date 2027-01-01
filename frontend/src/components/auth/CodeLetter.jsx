@@ -41,8 +41,8 @@ function Stamp() {
     <svg className="code-stamp" viewBox="-44 -1 91 56" aria-hidden="true" focusable="false">
       <mask id="code-stamp-edge">
         <rect width={W} height={H} fill="#fff" />
-        {HOLES.map(([x, y]) => (
-          <circle key={`${x},${y}`} cx={x} cy={y} r="2.1" fill="#000" />
+        {HOLES.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r="2.1" fill="#000" />
         ))}
       </mask>
       <path className="code-stamp-waves" d="M-42 15q6-5 12 0t12 0 12 0M-42 23q6-5 12 0t12 0 12 0M-42 31q6-5 12 0t12 0 12 0" />

@@ -47,7 +47,8 @@ test('a program’s workout somebody started for you is joined from the program'
   await page.goto('/app/log');
   await expect(programOnLog(page, PROGRAM).getByRole('button', { name: 'Join Nate on their phone' })).toBeVisible({ timeout: 20000 });
   await expect(join(page)).toHaveCount(1);
-  await page.goto('/app/routines?tab=programs');
+  await page.goto('/app/routines');
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Programs', exact: true }).click();
   await expect(page.getByText(PROGRAM, { exact: true }).first()).toBeVisible();
   await expect(join(page)).toBeVisible({ timeout: 20000 });
   await page.goto(`/app/routines/program/${program.id}`);
