@@ -12,6 +12,7 @@ vi.mock('../../lib/native', () => ({
   availableSignInProviders: vi.fn(),
   googleUsesRenderedButton: () => false,
   prepareSignIn: () => Promise.resolve(),
+  nativePlatform: () => 'web',
   renderGoogleButton: vi.fn(),
   signInWithProvider: vi.fn(),
   externalLinkProps: (url) => ({ href: url, target: '_blank', rel: 'noopener noreferrer' }),

@@ -741,6 +741,18 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   `HistorySyncCostTest`). Add a mapped column to `WorkoutSet` or `WorkoutSession` → a new migration
   covering it.
 
+### Nothing changes while somebody is doing it (`RoutinesInUse`, Jan 1, 2027)
+
+Saving, updating or deleting a routine, or a program with it in, is a **409** while somebody is doing it, and its words say
+who ("Ana is doing Push Day now. You can change it once Ana has finished."). Doing it means: a run with no end, at least
+one set in it, its workout still open, and something logged within `WorkoutSessionService.AUTOCLOSE`. So a routine opened
+and left never blocks anybody, and nothing blocks for longer than a workout can stay open by itself. Whoever can't see the
+others is told "Somebody", never a name. A person's own targets, the order of the list and tags aren't held back: they
+change no step. The app says it first from what this device knows (`useDoingIt`), and the server's words cover the rest.
+
+Nate, 2026-12-31: "look for opportunities to just disallow an action instead of implementing a ton of complexity to
+support it. Like updating something while someone is using it as an example."
+
 ## Family routines and everyone's own targets (phase 2a, V137-V139)
 
 Full narrative: `docs/architecture/data-model.md`, "Family routines". Plan: the Claude Doc "Huddle:

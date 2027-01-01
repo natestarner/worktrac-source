@@ -34,6 +34,8 @@ say "assign a routine".
 - **Nothing is ever late.** A training day only says which day the next workout falls on.
 - **The week somebody opened lives in the history entry** (`useOpenWeek`), one step however many weeks: Back, Forward
   and a reload keep it. Not `useState`; leave a page that is gone through `leaveFor`.
+- **Nothing in it is changed, updated or deleted while somebody is doing one of its routines** (`RoutinesInUse`, `routines.md`).
+- **Duplicate sends `copyOf`**: that program's own routines may be named in the save and are copied. Nothing anybody did comes along.
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.

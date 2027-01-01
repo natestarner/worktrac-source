@@ -166,6 +166,15 @@ as a pure function.
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
 
+- **Nobody changes what somebody is in the middle of** (Nate, 2026-12-31 and 2027-01-01: "the easiest approach to all of
+  these types of things is to just not allow editing while someone is doing it"). Edit, an update, Swap "every time" and
+  Delete say who is doing which routine and stop there. Nothing repairs a run whose routine moved under it. How it is
+  decided: `RoutinesInUse`, in `data-model-reference.md`.
+- **Duplicate** makes a second program to change, with nothing done in it. The app sends the program as its builder would,
+  with `copyOf`, so the server lets the save name that program's own routines and copies them: no second way to make one.
+- **Add to a program**, in a routine's menu, opens that program's builder (or a new one) with the routine in its last week,
+  nothing saved yet.
+
 ## Its own copies
 
 Nate, 2026-12-30. Before, a program from Explore or a link had its own routines and one a person built used theirs, so
