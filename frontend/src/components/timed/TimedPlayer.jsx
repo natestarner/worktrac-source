@@ -261,8 +261,13 @@ function Playing() {
   // On your own there is no tile to open, so Swap sits by the exercise, and only where the routine offers
   // others (or you already do one instead).
   const canSwap = !together && !locked && view.people.length === 1 && focusStep && (hasAlternatives(focusStep) || focusStep.insteadOf);
+  // The clock waits while somebody on their own picks, and until they tap to go on (Nate, 2027-01-01).
+  function openSwap() {
+    play.pause();
+    openSheet(view.people[0]);
+  }
   const swapButton = canSwap ? (
-    <Button variant="ghost" size="sm" className="player-swap" onClick={() => openSheet(view.people[0])}>
+    <Button variant="ghost" size="sm" className="player-swap" onClick={openSwap}>
       <IconSwap size={16} />
       {onStep ? 'Swap' : `Swap ${focusStep.exerciseName}`}
     </Button>

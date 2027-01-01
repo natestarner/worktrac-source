@@ -825,9 +825,9 @@ const SessionBlock = memo(function SessionBlock({
             </button>
           )}
         </div>
-        {groups.map((group) => (
+        {groups.map((group, n) => (
           <div
-            key={`${group.kind}-${group.name}`}
+            key={`${group.kind}-${group.name}-${n}`}
             className={isRoutine(group) ? 'history-group history-group--routine' : 'history-group'}
           >
             {hasLabel(group) && <GroupLabel group={group} program={programOf(session, group)} programIds={programIds} onProgram={(id) => onProgram(id, session.id)} />}

@@ -236,7 +236,8 @@ export function UIProvider({ children }) {
     try {
       await dlg.onConfirm();
     } finally {
-      setConfirmDialog(null);
+      // Only its own: what it ran can ask a question too.
+      setConfirmDialog((now) => (now === dlg ? null : now));
     }
   }, [confirmDialog]);
 

@@ -16,14 +16,17 @@ const REPS_AWAY = 3;
 const counts = (set) => ranksOnValue(set) && set.durationSeconds == null && !hasDistance(set) && !isAssisted(set);
 const bestOf = (sets) => sets.reduce((best, set) => (best == null || outranks(set, best) ? set : best), null);
 
+// An exercise a coming week of their program has a weight for (`planned`) is left out: two numbers for next time argue.
+//
 // `sessions` is the flat History, `live` the workout still in progress when History lacks some of it; `workoutId` is
 // the workout just done. Null when there is nothing to name. `isPr`: whether History here is all there is. On Free
 // an older, better set may be hidden, and then it is a number to beat and not called a PR.
-export function numbersToBeat(sessions, { live = null, workoutId, weightIncrement, hiddenSessions = 0 }) {
+export function numbersToBeat(sessions, { live = null, workoutId, weightIncrement, hiddenSessions = 0, planned = new Set() }) {
   const all = live ? [live, ...sessions.filter((s) => s.id !== live.id)] : sessions;
   const workout = all.find((s) => s.id === workoutId);
   const lifts = [];
   for (const { exerciseId, exerciseName, sets } of workout?.entries ?? []) {
+    if (planned.has(exerciseId)) continue;
     const today = bestOf(sets.filter(counts));
     if (!today) continue;
     const ever = all.flatMap((s) => s.entries).filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets).filter(counts);

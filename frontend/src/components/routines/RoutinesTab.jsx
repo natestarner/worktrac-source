@@ -7,6 +7,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { alsoInText } from '../../utils/programWords';
 import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
 import ProgramsList from '../programs/ProgramsList';
@@ -91,7 +92,7 @@ export default function RoutinesTab() {
   const location = useLocation();
   const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
-  const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
+  const { startRoutine: handleStart, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
@@ -543,6 +544,7 @@ export default function RoutinesTab() {
               onOpen={() => openPage(r.id)}
               onStart={inPlayer(r) ? null : () => handleStart(r)}
               onMenu={() => openMenu(r)}
+              note={alsoInText(activeProgram, everyRoutine, r, (copy) => startsVersion(r, copy))}
               showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the

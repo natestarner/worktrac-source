@@ -62,6 +62,7 @@ export default function ExercisePicker({
   onSelectExercise,
   onAddExercise,
   onStartRoutine,
+  programNote,
   onOpenRoutine,
   onOpenSearch,
   hasActiveRoutine,
@@ -176,7 +177,7 @@ export default function ExercisePicker({
                   onStart={() => onStartRoutine(r)}
                   // Lower test pass, Dec 4: started from here, a routine with unsaved edits ran its
                   // saved version with no hint.
-                  note={unsavedRoutineId != null && r.id === unsavedRoutineId ? 'Unsaved edits' : null}
+                  note={unsavedRoutineId != null && r.id === unsavedRoutineId ? 'Unsaved edits' : programNote?.(r) ?? null}
                 />
               ))}
               {restOfRoutines.length > 0 && (

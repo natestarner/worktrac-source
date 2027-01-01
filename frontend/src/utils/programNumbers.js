@@ -7,6 +7,7 @@
 //            targets in the routine are never put aside for them (utils/planTargets.js).
 
 import { planByStep, withPlan } from './planTargets';
+import { planOf } from './programPlan';
 import { stepAsDone, writtenStep } from './stepAlternatives';
 import { roundsAt, stepTargetText, timedTargetText } from './timedSteps';
 
@@ -55,6 +56,14 @@ export function ownNumbersText(routine, { targets, plan }, exerciseOf) {
     return timedTargetText(...args) ?? stepTargetText(...args);
   }).filter(Boolean);
   return says.length > 0 ? says.join(', ') : null;
+}
+
+/** The exercises the weeks still to come have a weight of their own for (Nate, 2027-01-01). */
+export function plannedExercises(program, routines) {
+  const left = program ? planOf(program).weeks.flatMap((w) => w.slots).filter((slot) => !slot.state) : [];
+  const steps = left.flatMap(({ workout }) => withWeekTargets(routines.find((r) => r.id === workout.routineId), workout)?.exercises ?? []);
+  const hasWeight = (t) => t.targetWeight != null;
+  return new Set(steps.filter((step) => step.weekTarget && (hasWeight(step) || step.targetSets?.some(hasWeight))).map((step) => step.exerciseId));
 }
 
 /** The workout of a program a run was started from (programEntries.js#runSlot), while it still holds that routine. */

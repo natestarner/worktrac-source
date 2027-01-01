@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import TagsRow, { TagsSheet, hasOwnTags, tagsLine } from './TagsRow';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -17,7 +17,10 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
+import { keepRoutinesView } from '../../lib/routinesView';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { namesText } from '../../utils/groupRun';
+import { programBuilderPath } from '../programs/programRoutes';
 import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
@@ -226,11 +229,15 @@ export default function RoutineBuilder() {
     };
   }, []);
 
+  // Opened again with nothing changed in it, it is the routine as it is today (ProgramBuilder.jsx, the same).
+  const openingRef = useRef(true);
+
   // Start this page's draft when there isn't one for it: from the routine being edited (once the
   // list has it), or empty for a new one. A draft with changes for some OTHER routine is never
   // replaced here -- the page goes back to that draft instead (below).
   useEffect(() => {
     if (leavingRef.current || !route || draftHere || draftElsewhereDirty) return;
+    if (routineId == null || routine) openingRef.current = false; // made from it just now
     if (routineId == null) setRoutineDraft(draftFromRoutine(null));
     else if (!routine) return;
     else if (forProgram) setRoutineDraft(programDraft.changed?.[routineId]?.draft ?? draftForProgram(routine));
@@ -242,8 +249,6 @@ export default function RoutineBuilder() {
     navigate(builderPath(routineDraft.routineId), { replace: true, state: builderState(routineDraft) });
   }, [draftElsewhereDirty, routineDraft, navigate]);
 
-  // Opened again with nothing changed in it, it is the routine as it is today (ProgramBuilder.jsx, the same).
-  const openingRef = useRef(true);
   useEffect(() => {
     if (!openingRef.current || !draft || !routine) return;
     openingRef.current = false;
@@ -303,6 +308,7 @@ export default function RoutineBuilder() {
       goBack();
       return;
     }
+    keepRoutinesView(activePersonId, 'mine'); // where the routine is, whichever list was last open there
     navigate(ROUTINES_PATH, { replace: true });
     window.scrollTo(0, 0);
   }
@@ -518,12 +524,18 @@ export default function RoutineBuilder() {
 
   // Inside a program: whose, and the person's own routine that this leaves alone.
   const programName = forProgram ? programDraft.name.trim() || 'this program' : routine?.programId == null ? null : (programs.find((p) => p.id === routine.programId)?.name ?? null);
+  const programLink = !forProgram && programs.find((p) => p.id === routine?.programId)?.editable ? programBuilderPath(routine.programId) : null;
+  // Weeks with a weight of their own for an exercise replaced here: theirs goes with it, and is set there (Nate, 2027-01-01).
+  const replacedIds = new Set(draft.rows.flatMap((row) => (row.stepId == null && row.replaces ? [row.replaces.stepId] : [])));
+  const uses = forProgram ? programDraft.weeks.flatMap((w, i) => w.rows.map((r) => ({ ...r, week: i + 1 }))) : (programs.find((p) => p.id === routine?.programId)?.workouts ?? []);
+  const needWeight = uses.filter((w) => w.routineId === routineId && w.targets?.some((t) => replacedIds.has(t.stepId) && (t.targetWeight != null || t.targetSets?.length > 0)));
   const original = programName && (forProgram ? routine : listed.find((r) => r.id === routine.listedRoutineId));
 
   return (
     <BuilderPage
       draft={draft}
-      inProgram={programName && { name: programName, staysAsIs: original?.name ?? null }}
+      inProgram={programName && { name: programName, staysAsIs: original?.name ?? null, ownNumbersIn: programLink && location.state?.ownNumbersIn, link: programLink, needWeight: [...new Set(needWeight.map((w) => w.week))] }}
+      copiedTo={programName || routineId == null ? [] : programs.filter((p) => routines.some((r) => r.programId === p.id && r.listedRoutineId === routineId)).map((p) => p.name)}
       saveLabel={forProgram ? 'Done' : 'Save'}
       targetsLabel={targetsLabel}
       // Already Family stays switchable off, wherever the household now stands.
@@ -598,6 +610,7 @@ export default function RoutineBuilder() {
 function BuilderPage({
   draft,
   inProgram,
+  copiedTo,
   saveLabel,
   targetsLabel,
   showFamilySwitch,
@@ -866,6 +879,18 @@ function BuilderPage({
             <p className="routine-builder-where">
               Changes every week of <strong>{inProgram.name}</strong>.
               {inProgram.staysAsIs && ` ${inProgram.staysAsIs} on your Routines tab stays as it is.`}
+              {inProgram.needWeight.length > 0 && ` Week${inProgram.needWeight.length === 1 ? '' : 's'} ${namesText(inProgram.needWeight)} ${inProgram.needWeight.length === 1 ? 'has its' : 'have their'} own numbers: set the new weight there too.`}
+              {inProgram.ownNumbersIn && inProgram.needWeight.length === 0 && (
+                <>
+                  {` Week ${inProgram.ownNumbersIn} has its own numbers: `}
+                  <Link to={inProgram.link} className="help-inline-link">change those in the program</Link>.
+                </>
+              )}
+            </p>
+          )}
+          {copiedTo.length > 0 && (
+            <p className="routine-builder-where">
+              <strong>{namesText(copiedTo)}</strong> {copiedTo.length === 1 ? 'has its' : 'have their'} own copy and {copiedTo.length === 1 ? 'stays as it is' : 'stay as they are'}.
             </p>
           )}
           {/* One card of rows (N20): its tags, once the person has some of their own (until then they are under

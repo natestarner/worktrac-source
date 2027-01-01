@@ -17,6 +17,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
 import { routineForSlot } from '../../utils/programNumbers';
 import { planOf, programWorkoutOf } from '../../utils/programPlan';
+import { alsoInText } from '../../utils/programWords';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -601,7 +602,7 @@ export default function LogTab() {
 
   // The routine prompt's Start: the one start every routine goes through, which asks "Who's doing
   // this?" first for a family routine (phase 2b, routines/useRoutineStart.jsx).
-  const { startRoutine: handleStartRoutine, whoSheet } = useRoutineStart();
+  const { startRoutine: handleStartRoutine, startsVersion, whoSheet } = useRoutineStart();
 
   // A routine step's exercise. Stepping replaces the exercise screen rather than adding to it, so
   // Back leaves the routine instead of walking back through its steps (the pills are how you move
@@ -751,6 +752,7 @@ export default function LogTab() {
           personId={activePersonId}
           catalogById={catalogById}
           logged={sessionEntries.filter((e) => e.sets.length > 0).map((e) => e.exerciseId)}
+          joinable={[...joinableGroups.values()].map((group) => group.starterName)}
           onJoin={openExercise}
         />
       )}
@@ -973,6 +975,7 @@ export default function LogTab() {
               onAddExercise={addOwn}
               onOpenSearch={openSearch}
               onStartRoutine={handleStartRoutine}
+              programNote={(r) => alsoInText(program, everyRoutine, r, (copy) => startsVersion(r, copy))}
               onOpenRoutine={openRoutinePage}
               hasActiveRoutine={!!activeRoutine}
               joinableGroups={joinableGroups}

@@ -21,7 +21,7 @@ const catalogById = new Map([
   [12, { id: 12, name: 'Push-up' }],
 ]);
 const onJoin = vi.fn();
-const show = () => render(<WorkingOutNow personId={CHRIS} catalogById={catalogById} logged={[]} onJoin={onJoin} />);
+const show = (joinable) => render(<WorkingOutNow personId={CHRIS} catalogById={catalogById} logged={[]} joinable={joinable} onJoin={onJoin} />);
 const joins = () => screen.queryAllByRole('button', { name: /^Join in/ }).map((b) => b.getAttribute('aria-label'));
 
 beforeEach(() => {
@@ -44,6 +44,12 @@ describe('"Working out now" on the Log page', () => {
     expect(joins()).toEqual(['Join in: Barbell Bench Press, Maya']);
     fireEvent.click(screen.getByRole('button', { name: /^Join in/ }));
     expect(onJoin).toHaveBeenCalledWith(10);
+  });
+
+  // Nate, 2027-01-01: two answers on one page, and the wrong one was the big one.
+  it('leaves out somebody whose routine can be joined, which says what they are really doing', () => {
+    show(['Maya']);
+    expect(joins()).toEqual([]);
   });
 
   it('names everybody on the same exercise in its one row', () => {

@@ -23,6 +23,21 @@ function TourHarness() {
   );
 }
 
+// A question can lead to another: "End Leg Day?", then "1 step has no time set".
+it('keeps open what a confirm asks next', async () => {
+  function Questions() {
+    const { openConfirm, runConfirm, confirmDialog } = useUI();
+    const ask = () => openConfirm('First', () => openConfirm('Second', () => {}));
+    return <><p>{confirmDialog?.message ?? 'none'}</p><button onClick={ask}>ask</button><button onClick={runConfirm}>yes</button></>;
+  }
+  render(<UIProvider><Questions /></UIProvider>);
+  await act(async () => screen.getByText('ask').click());
+  await act(async () => screen.getByText('yes').click());
+  expect(screen.getByText('Second')).toBeInTheDocument();
+  await act(async () => screen.getByText('yes').click());
+  expect(screen.getByText('none')).toBeInTheDocument();
+});
+
 describe('UIContext onboarding tour', () => {
   it('is null until startTour is called', () => {
     render(

@@ -16,7 +16,7 @@ import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
-import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen } from '../components/log/searchRoute';
+import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen, logPathNow } from '../components/log/searchRoute';
 
 import { builderRouteFromPath, sharedRoutinePath } from '../components/routines/routineRoutes';
 import { programBuilderFromPath } from '../components/programs/programRoutes';
@@ -58,8 +58,9 @@ const staysOnPersonSwitch = (pathname) => STAY_ON_PERSON_SWITCH.includes(pathnam
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
-  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, editingSession, doneEditingSession, restTimersByPerson, setRestTimer } =
+  const { activePersonId, selectPerson, lastTab, lastLogPath: lastLeftLog, lastLogAt, setLastTab, editingSession, doneEditingSession, restTimersByPerson, setRestTimer } =
     useAppState();
+  const lastLogPath = logPathNow(lastLeftLog, lastLogAt);
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
   const { selfPersonId, isPaused } = useAccountAccess();

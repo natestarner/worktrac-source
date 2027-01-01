@@ -12,7 +12,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineForSlot, workoutOfSlot } from '../../utils/programNumbers';
 import { planOf } from '../../utils/programPlan';
-import { weekTitle } from '../../utils/programWords';
+import { alsoInText, weekTitle } from '../../utils/programWords';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { routineTags, sameTag } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
@@ -79,16 +79,17 @@ export default function RoutinePage() {
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder } = useOpenBuilder(routines);
-  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
+  const { startRoutine, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
   const queryClient = useQueryClient();
-  const { programs } = usePrograms(activePersonId);
+  const { programs, active } = usePrograms(activePersonId);
   const plain = routines.find((r) => String(r.id) === String(idParam)) ?? null;
   // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
   const slot = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
   const program = slot && programs.find((p) => p.id === slot.programId);
   const routine = routineForSlot(plain, slot, programs);
   const week = routine !== plain && planOf(program).weeks.find((w) => w.lap === slot.lap && w.week === slot.week);
+  const alsoIn = plain && alsoInText(active, routines, plain, (copy) => startsVersion(plain, copy));
   const doing = program?.mine != null && program.mine.endedAt == null;
   const programId = slot?.programId ?? routine?.programId;
   const home = programId != null ? programPath(programId) : ROUTINES_PATH;
@@ -195,6 +196,7 @@ export default function RoutinePage() {
                   </p>
                 )}
                 {week && <p className="routine-page-who">{`${weekTitle(week)}, with its own targets.`}</p>}
+                {alsoIn && <p className="routine-page-who">{alsoIn}</p>}
                 <RoutineUpdateLine routine={routine} personId={activePersonId} />
                 {location.state?.justAdded && canWritePerson(activePersonId) && (
                   <ShareAfterAdding routine={plain} personId={activePersonId} exerciseById={exerciseById} />
@@ -218,7 +220,7 @@ export default function RoutinePage() {
             startsWith={program && !doing ? <StartProgram program={program} personId={activePersonId} named /> : null}
             onStart={() => startRoutine(plain, doing ? { slot, people: program.people } : null)}
             onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
-            onEdit={() => openBuilder(routine.id)}
+            onEdit={() => openBuilder(routine.id, ...(week ? [{ state: { ownNumbersIn: week.number } }] : []))}
           />
         </>
       )}

@@ -41,6 +41,13 @@ describe('CopyRoutineModal', () => {
     expect(screen.getByRole('checkbox', { name: 'Nate' })).not.toHaveAccessibleDescription();
   });
 
+  // Nate, 2027-01-01: for anybody else the server says no, and Copy seemed to do nothing.
+  it('lists only the people this login may copy to', () => {
+    useAuth.mockReturnValue({ people, account: { plan: 'PLUS' }, membership: { accountRole: 'MEMBER', personId: 2 } });
+    renderWithQuery(<CopyRoutineModal routine={routine} personId={2} onClose={vi.fn()} />);
+    expect(screen.getAllByRole('checkbox').map((b) => b.getAttribute('aria-label'))).toEqual(['Sam']);
+  });
+
   it('copies to the same person', async () => {
     renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
 
@@ -130,6 +137,16 @@ describe('CopyRoutineModal', () => {
       expect(await theSwitch()).toBeChecked();
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
       await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(1, 5, [1, 3, 2], { letThemKnow: true }));
+    });
+
+    it('is not offered for a copy that is only for whoever makes it', async () => {
+      useAuth.mockReturnValue({ people: [{ id: 1, name: 'Nate', isPrimary: true }, ...people.slice(1)], account: { plan: 'PRO' }, membership: { accountRole: 'MANAGER', personId: 2 } });
+      renderWithQuery(<CopyRoutineModal routine={routine} personId={2} onClose={vi.fn()} />);
+      await waitFor(() => expect(listRoster).toHaveBeenCalled());
+      tick('Sam');
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+      tick('Nate');
+      expect(await theSwitch()).toBeChecked();
     });
 
     it('is not offered for a client who turned these off', async () => {

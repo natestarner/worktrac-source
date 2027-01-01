@@ -50,6 +50,9 @@ vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepper
 vi.mock('../../api/reminders', () => ({ getTrainerMessages: vi.fn(), setTrainerMessages: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ activePersonId: 7 }) }));
+let mockPrograms = [];
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: mockPrograms }) }));
 vi.mock('../../hooks/useTags', () => ({ useTags: vi.fn() }));
 
 // The Data card participates in the query cache (an undo invalidates everything derived from
@@ -530,7 +533,7 @@ describe('AppSettingsTab as a member', () => {
 // Pro's member-visibility toggle. The privacy claim on the pricing page is only as good as who is
 // allowed to change it, so most of this is about who does NOT see the control.
 describe('AppSettingsTab member visibility', () => {
-  const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' };
+  const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant', group: 'group' };
 
   function signedInAs(accountRole, account) {
     useAuth.mockReturnValue({
@@ -604,6 +607,19 @@ describe('AppSettingsTab member visibility', () => {
 
     await waitFor(() => expect(setMemberVisibility).toHaveBeenCalledWith(false));
     expect(openConfirm).not.toHaveBeenCalled();
+  });
+
+  // Nate, 2027-01-01: it took a running program off the clients' screens without a word.
+  it('says first who loses sight of a group program', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: true, vocab: PRO_VOCAB });
+    mockPrograms = [{ family: true, people: [7, 8] }, { family: false, people: [9] }];
+    renderTab('privacy');
+    fireEvent.click(screen.getByRole('button', { name: 'Client privacy Private' }));
+    mockPrograms = [];
+    expect(openConfirm).toHaveBeenCalledWith('2 people are doing a group program. It’s hidden while this is Private.', expect.any(Function), expect.objectContaining({ title: 'Change to Private?' }));
+    expect(setMemberVisibility).not.toHaveBeenCalled();
   });
 
   // Clicking the state you are already in is a no-op rather than a redundant round trip -- the

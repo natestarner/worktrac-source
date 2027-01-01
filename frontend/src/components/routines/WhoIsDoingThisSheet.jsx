@@ -39,6 +39,7 @@ const EVERYONE_CIRCLES = 3;
  * @param people       the people this login can log for, in household order
  * @param initial      the person ids ticked to begin with
  * @param busyWith     { [personId]: { routineId, routineName } } -- who is partway through a routine
+ * @param hasDone      (personId) => they have already done this workout of their program
  * @param followsOnOwnPhone the routine plays in the player, where someone with a login can follow
  * @param activePersonId the person holding the device
  * @param savesIt      the routine isn't theirs yet: starting it saves it, so the sheet says where
@@ -50,6 +51,7 @@ export default function WhoIsDoingThisSheet({
   people,
   initial,
   busyWith,
+  hasDone = () => false,
   followsOnOwnPhone = false,
   activePersonId,
   savesIt = false,
@@ -125,7 +127,8 @@ export default function WhoIsDoingThisSheet({
         {people.map((p) => {
           const busy = busyHint(busyWith?.[p.id] ?? busyWith?.[String(p.id)], routine);
           const follows = followsOnOwnPhone && p.hasOwnLogin ? OWN_PHONE_HINT : null;
-          const hint = follows || busy;
+          const done = hasDone(p.id) && DONE_HINT;
+          const hint = follows || busy || done;
           const hintId = `${hintIdBase}-${p.id}`;
           return (
             <label key={p.id} className="who-picker-person pressable">
@@ -144,6 +147,7 @@ export default function WhoIsDoingThisSheet({
                 {hint && (
                   <span id={hintId}>
                     {follows && <span className="who-picker-hint">{follows}</span>}
+                    {done && <span className="who-picker-hint">{done}</span>}
                     {busy && <span className="who-picker-hint">{busy}</span>}
                   </span>
                 )}
@@ -169,6 +173,7 @@ export default function WhoIsDoingThisSheet({
 }
 
 export const OWN_PHONE_HINT = 'Can follow on their own phone.';
+const DONE_HINT = 'Already done. It won’t count again.'; // (Nate, 2027-01-01)
 
 // "Start" for the person holding the device alone, "Start for Max" for one other person,
 // "Start for 3" for a group.

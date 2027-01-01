@@ -2358,7 +2358,7 @@ export default function ExerciseDetail({
             {isDuration && (
               <div style={{ marginBottom: 'var(--space-3)' }}>
                 <ReadOnlyWrap personId={personId}>
-                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth className="hold-timer-button" aria-label={holdRunning ? 'Stop timer' : undefined}>
+                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth className={`hold-timer-button${holdRunning && nextTarget?.targetSeconds <= runningHoldElapsed ? ' hold-timer-button--reached' : ''}`} aria-label={holdRunning ? 'Stop timer' : undefined}>
                   {holdRunning ? <IconStop size={20} /> : <IconTimer size={20} />}
                   {holdRunning ? `Stop timer · ${formatRestTime(runningHoldElapsed)}` : 'Start timer'}
                 </Button>

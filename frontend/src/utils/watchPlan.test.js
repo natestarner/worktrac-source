@@ -154,7 +154,7 @@ it('sends how many sets a target is and what each starts from, in this household
     { id: 13, exerciseId: 1, targetReps: 8, ownTarget: false },
   ];
   const [each, hold, theirs] = build({ routines: [{ ...routine, exercises: steps }] }).routines[0].steps;
-  expect(each).toMatchObject({ target: '20×12, –×10 kg', sets: 2, aims: [{ weight: expect.closeTo(44.1, 0), reps: 12 }, { weight: null, reps: 10 }] });
+  expect(each).toMatchObject({ target: '20 kg×12, 10 reps', sets: 2, aims: [{ weight: expect.closeTo(44.1, 0), reps: 12 }, { weight: null, reps: 10 }] });
   expect(hold).toMatchObject({ target: '3 sets', sets: 3, aims: [{ weight: null, reps: null }] });
   expect(theirs.target).toBeNull();
   expect(theirs.sets).toBeUndefined();

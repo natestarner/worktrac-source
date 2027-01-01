@@ -74,7 +74,7 @@ beforeEach(() => {
     setLastLogPath: vi.fn(),
     setRestTimer: vi.fn(),
   };
-  timedPlay = { run: null, isPlaying: false, inReview: false, start: vi.fn(), openPlayer: vi.fn() };
+  timedPlay = { run: null, isPlaying: false, inReview: false, start: vi.fn(), openPlayer: vi.fn(), includes: () => false };
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue(OWNER);
   useLiveSession.mockReturnValue({ session: null });
@@ -465,6 +465,42 @@ describe('useRoutineStart', () => {
     const { steps, people } = timedPlay.start.mock.lastCall[0];
     expect(people.map((p) => p.program?.workoutId)).toEqual([21, 22, undefined]);
     expect([7, 8, 9].map((id) => steps[0].targets[id].weight)).toEqual([50, 60, 40]);
+  });
+
+  // Nate, 2027-01-01: "start this week's version".
+  it('starts the program’s own copy of a listed routine when that is their next workout', () => {
+    const copy = { ...PLAIN, id: 50, programId: 3, listedRoutineId: 5, exercises: [{ exerciseId: 77 }] };
+    queryClient.setQueryData(queryKeys.routines(7), [PLAIN, copy]);
+    queryClient.setQueryData(queryKeys.programs(7), [{ id: 3, timesAround: 1, people: [7], workouts: [{ id: 21, week: 1, routineId: 50 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } }]);
+    mount();
+    act(() => start(PLAIN));
+    expect(appState.startRoutine).toHaveBeenCalledWith(50, expect.objectContaining({ program: expect.objectContaining({ workoutId: 21 }) }));
+    expect(where.pathname).toBe('/app/log/exercise/77');
+  });
+
+  it('says who has already done that workout', () => {
+    const at = (entries) => [{ id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 4 }, { id: 22, week: 1, routineId: 6 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries } }];
+    const did = [{ key: 'k', kind: 'DONE', lap: 1, week: 1, workoutId: 21, happenedAt: '2026-12-21T10:00:00Z' }];
+    queryClient.setQueryData(queryKeys.programs(8), at(did));
+    queryClient.setQueryData(queryKeys.programs(9), at([]));
+    mount();
+    act(() => start(FAMILY, { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 21 }, people: [7, 8, 9] }));
+    expect(screen.getByRole('checkbox', { name: 'Max' })).toHaveAccessibleDescription('Already done. It won’t count again.');
+    expect(screen.getByRole('checkbox', { name: 'Lily' })).not.toHaveAccessibleDescription();
+  });
+
+  it('goes back to the workout under way, and asks before another takes its place', () => {
+    const going = (program) => ({ ...appState, activeRoutineId: 5, routineIndex: 0, routineLoggedSteps: [0], routineRun: { program }, activeRoutinesByPerson: { 7: { routineId: 5, routineName: 'Push Day' } } });
+    const slot = (workoutId) => ({ programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId });
+    appState = going(slot(21));
+    mount();
+    act(() => start(PLAIN, { slot: slot(21), people: [] }));
+    expect(where.pathname).toBe('/app/log/exercise/12');
+    expect(openConfirm).not.toHaveBeenCalled();
+    // The same routine, as another week's workout.
+    act(() => start(PLAIN, { slot: slot(25), people: [] }));
+    expect(openConfirm).toHaveBeenCalledWith('Push Day will take its place. The sets you logged are kept.', expect.any(Function), expect.objectContaining({ title: 'End Push Day?' }));
+    expect(appState.startRoutine).not.toHaveBeenCalled();
   });
 
   it('counts as the next workout from the Routines tab too', () => {

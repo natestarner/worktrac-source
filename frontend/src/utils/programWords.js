@@ -4,7 +4,7 @@
 import { formatDateLabel, formatTime, localeFormat, toLocalDateStr } from './datetime';
 import { namesText } from './groupRun';
 import { MAIN, sectionOf } from './timedSteps';
-import { DONE, SKIPPED, WEEKDAYS, finishDay, nextDay, trainingDayCount, weekdayOf, weeksIn, weeksNeeded } from './programPlan';
+import { DONE, SKIPPED, WEEKDAYS, finishDay, nextDay, planOf, trainingDayCount, weekdayOf, weeksIn, weeksNeeded } from './programPlan';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -23,6 +23,16 @@ export function startedText(program, personIds, activePersonId, people) {
   const names = (people ?? []).filter((p) => personIds.includes(p.id)).map((p) => p.name);
   const alone = personIds.length === 1 && personIds[0] === activePersonId;
   return `${program.name} started${alone ? '' : ` for ${namesText(names)}`}`;
+}
+
+// Under a listed routine the program they are doing has a copy of (Nate, 2027-01-01): the two look the same. `starts`:
+// Start here is the program's, when that is its next workout (programEntries.js#programsVersionOf).
+export function alsoInText(program, routines, routine, starts) {
+  const copies = program ? routines.filter((r) => r.programId === program.id && r.listedRoutineId === routine.id) : [];
+  const plan = copies.length > 0 && planOf(program);
+  if (!plan || plan.finished) return null;
+  const next = copies.find((r) => r.id === plan.next?.workout.routineId);
+  return next && starts(next) ? `Next in ${program.name}. Starts this week’s version.` : `Also in ${program.name}`;
 }
 
 // Where they are in it, in a few words. `doing`: it is the one they are doing now.

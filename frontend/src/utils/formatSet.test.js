@@ -149,7 +149,7 @@ describe('targetSetsText: a different target each round', () => {
     ['bodyweight, then some added', [set(null, 15), set(0, 12), set(5, 10)], PULL_UP, 'BW×15, BW×12, 5×10 lb'],
     ['no weight at all', [set(null, 15), set(null, 12)], null, '15, 12 reps'],
     ['weights with no reps', [set(95, null), set(115, null)], null, '95, 115 lb'],
-    ['a round left blank', [set(95, 12), set(null, null), set(135, null)], null, '95×12, –, 135×– lb'],
+    ['a round left blank', [set(95, 12), set(null, null), set(135, null)], null, '95 lb×12, –, 135 lb'],
     ['nothing planned', [set(null, null), set(null, null)], null, null],
   ])('%s', (_, sets, exercise, text) => expect(targetSetsText(sets, exercise)).toBe(text));
 });

@@ -21,7 +21,9 @@ import { useOfflinePin } from '../../hooks/useOfflinePin';
 import { householdPairs } from '../../utils/plates';
 import { CLIENTS_SEE_TAGS } from '../../utils/tagWords';
 import HouseholdPlates from './HouseholdPlates';
+import { useAppState } from '../../context/AppStateContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { usePrograms } from '../../hooks/usePrograms';
 import { DEFAULT_DURATION_INCREMENT_SECONDS, DEFAULT_WEIGHT_INCREMENT } from '../../hooks/useStepperIncrements';
 import { pinOffline, unpinOffline } from '../../lib/offlineMode';
 import { flattenHistory } from '../../lib/historySync';
@@ -89,6 +91,8 @@ export default function AppSettingsTab() {
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm, showToast } = useUI();
+  const { activePersonId } = useAppState();
+  const { programs } = usePrograms(activePersonId);
   const offlinePinned = useOfflinePin();
   // Settings writes are Tier-3. They had the online gate but no error path -- a failed unit change
   // or tag delete left the old value on screen with no indication anything went wrong.
@@ -272,9 +276,19 @@ export default function AppSettingsTab() {
   }
 
   // Sharing asks first, once, and says how many: one tap showed every client to the others (Nate,
-  // 2026-12-26). Going back to Private never asks, since it takes nothing away from anyone's privacy.
+  // 2026-12-26). Going back to Private asks only while a program is shared: that takes it off everybody's screen
+  // (Nate, 2027-01-01).
   function askVisibility(value) {
     const change = () => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label);
+    const sharing = new Set(programs.filter((p) => p.family).flatMap((p) => p.people)).size;
+    if (!value && account?.membersSeeEveryone && sharing > 0) {
+      openConfirm(`${sharing === 1 ? '1 person is' : `${sharing} people are`} doing a ${vocab.group} program. It’s hidden while this is Private.`, change, {
+        title: 'Change to Private?',
+        confirmLabel: 'Change to Private',
+        destructive: false,
+      });
+      return;
+    }
     if (!value || account?.membersSeeEveryone === value) {
       change();
       return;

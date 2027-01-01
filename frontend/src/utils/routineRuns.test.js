@@ -86,6 +86,26 @@ describe('groupByRoutine', () => {
     ]);
   });
 
+  // Nate, 2027-01-01: two weeks of a program in one workout read as one.
+  it('gives each time a routine was done in one workout a group of its own', () => {
+    const squat = { exerciseId: 1, routineName: 'Legs', sets: ['a', 'b', 'c', 'late'] };
+    const plank4 = { exerciseId: 4, routineName: 'Legs', sets: ['p'] };
+    const week = (n) => ({ id: 3, name: 'Strong', week: n });
+    const session = {
+      routineName: 'Legs', entries: [squat, plank4],
+      runs: [
+        { routineId: 9, routineName: 'Legs', program: week(1), parts: [{ exerciseId: 1, sets: [0] }] },
+        { routineId: 9, routineName: 'Legs', program: week(1), parts: [{ exerciseId: 4, sets: [0] }] }, // carried on: still the first time
+        { routineId: 9, routineName: 'Legs', program: week(2), parts: [{ exerciseId: 1, sets: [1, 2] }] },
+      ],
+    };
+    const groups = groupByRoutine(session, session.entries);
+    expect(groups.map((g) => [g.name, programOf(session, g).week, g.entries.map((e) => [e.exerciseId, e.sets, e.setAt, e.again])])).toEqual([
+      ['Legs', 1, [[1, ['a'], [0], false], [4, ['p'], [0], false]]],
+      ['Legs', 2, [[1, ['b', 'c', 'late'], [1, 2, 3], true]]],
+    ]);
+  });
+
   it('still says an exercise was added when a search leaves only that one', () => {
     expect(groupByRoutine({ routineName: 'Push Day', entries: [push, curl] }, [curl])).toEqual([
       { kind: 'added', name: null, entries: [curl] },

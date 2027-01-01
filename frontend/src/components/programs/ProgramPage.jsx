@@ -113,7 +113,7 @@ export default function ProgramPage() {
 function Program({ program, programs, backTo, goBack, notices }) {
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
-  const { activePersonId, programDraft, clearProgramDraft } = useAppState();
+  const { activePersonId, programDraft, clearProgramDraft, activeRoutineId, routineRun, routineLoggedSteps } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
@@ -168,7 +168,11 @@ function Program({ program, programs, backTo, goBack, notices }) {
     requestAnimationFrame(() => openWeek.weeks.current?.scrollIntoView?.({ block: 'start' }));
   }
 
-  function start(slot, routine = routineOf(slot)) {
+  // Partway through it: Start opens it where they are (useRoutineStart.jsx), so it says so (Nate, 2027-01-01).
+  const at = activeRoutineId != null && routineLoggedSteps?.length > 0 ? routineRun?.program : null;
+  const isUnderWay = (slot) => at?.programId === program.id && at.lap === slot.lap && at.workoutId === slot.workout.id;
+
+  function start(slot, routine = (isUnderWay(slot) && everyRoutine.find((r) => r.id === activeRoutineId)) || routineOf(slot)) {
     startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people });
   }
 
@@ -271,9 +275,10 @@ function Program({ program, programs, backTo, goBack, notices }) {
               exerciseById={exerciseById}
               isNext={program.mine ? doing && slot === plan.next : null}
               justDone={slot === justDone}
-              text={slot.state ? slotStateText(slot, week, undefined, movedDays.get(slot.entry.key)) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
+              text={slot.state ? slotStateText(slot, week, undefined, movedDays.get(slot.entry.key)) : isUnderWay(slot) ? 'Under way' : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
               onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
-              onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
+              underWay={isUnderWay(slot)}
+              onStart={doing && canWrite && (slot === plan.next || (isUnderWay(slot) && !slot.state)) && routineOf(slot) ? () => start(slot) : null}
               quietStart={joinableGroups.has(String(routineOf(slot)?.id))}
             />
           ))}

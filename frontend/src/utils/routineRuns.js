@@ -66,6 +66,9 @@ export function nthTimeOf(routine, runKey) {
 // for such a workout). Each listing is the entry with `sets` cut down, `setAt` (where those sets are
 // in the whole entry, which is how the record marks are filed) and `again` from its second listing on.
 //
+// A routine done twice in one workout, as two of a program's are, is a group for each time, with that time's sets
+// (Nate, 2027-01-01). They were one, which read as a single week with twice the sets.
+//
 // `entries` may be fewer than the workout's (a search), so what kind of workout it is comes from
 // `session.entries`: a search that leaves only an added exercise must still say it was added.
 export function groupByRoutine(session, entries) {
@@ -81,7 +84,7 @@ export function groupByRoutine(session, entries) {
     else if (routines.has(entry.routineName)) routines.get(entry.routineName).push(entry);
     else routines.set(entry.routineName, [entry]);
   }
-  const groups = [...routines].map(([name, list]) => ({ kind: 'routine', name, entries: list }));
+  const groups = [...routines].flatMap(([name, list]) => eachTime(session.runs, { kind: 'routine', name, entries: list }));
   if (added.length) groups.push({ kind: 'added', name: null, entries: added });
   return groups;
 }
@@ -89,7 +92,37 @@ export function groupByRoutine(session, entries) {
 // The program a group's routine was done in, { id, name, week } as they were that day (HistoryRunDto), or null.
 export function programOf(session, group) {
   if (group.kind !== 'routine') return null;
+  if (group.program !== undefined) return group.program;
   return session.runs?.find((run) => run.routineName === group.name && run.program)?.program ?? null;
+}
+
+// One group for each time its routine was done, or the group as it is for the one time nearly every workout has. Carried
+// on after a pause it is still the one time, as in Trends (routineTrends.js#carriedOn). A set in none of them, logged
+// after the routine was over, stays with the exercise's last time.
+function eachTime(runs, group) {
+  const times = [];
+  for (const { routineId, routineName, parts, program } of runs ?? []) {
+    if (routineName !== group.name || !parts) continue;
+    const before = times.filter((t) => t.routineId === routineId).pop();
+    const sets = new Map(parts.map((part) => [part.exerciseId, part.sets]));
+    if (before && ![...sets.keys()].some((id) => before.sets.has(id))) sets.forEach((at, id) => before.sets.set(id, at));
+    else times.push({ routineId, program: program ?? null, sets });
+  }
+  if (times.length < 2) return [group];
+  const cut = times.map(({ program }) => ({ ...group, program, entries: [] }));
+  for (const entry of group.entries) {
+    const setAt = entry.setAt ?? entry.sets.map((_, i) => i);
+    const timeOf = (at) => times.findIndex((t) => t.sets.get(entry.exerciseId)?.includes(at));
+    const last = Math.max(0, times.map((t) => t.sets.has(entry.exerciseId)).lastIndexOf(true));
+    let again = entry.again ?? false;
+    cut.forEach((into, n) => {
+      const at = setAt.filter((i) => (timeOf(i) === -1 ? last : timeOf(i)) === n);
+      if (at.length === 0) return;
+      into.entries.push({ ...entry, sets: at.map((i) => entry.sets[setAt.indexOf(i)]), setAt: at, again });
+      again = true;
+    });
+  }
+  return cut.filter(({ entries }) => entries.length > 0);
 }
 
 function splitByPart(parts, entries) {

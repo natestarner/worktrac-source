@@ -183,7 +183,13 @@ export function targetSetParts(sets, exercise) {
     return weights[0] == null ? { before: '', parts: reps, after: ' reps' } : { before: `${weights[0]} ${unit} × `, parts: reps, after: '' };
   }
   if (sets.every((s) => s.targetReps == null)) {
+    if (!bodyweight && weights.includes(null)) return { before: '', parts: weights.map((w) => (w == null ? DASH : `${w} ${unit}`)), after: '' };
     return { before: '', parts: weights.map((w) => (w == null ? (bodyweight ? 'BW' : DASH) : String(w))), after: ` ${unit}` };
+  }
+  // A blank among them has no unit, so each weight brings its own: "– lb" read as a mistake (Nate, 2027-01-01).
+  if (!bodyweight && weights.includes(null)) {
+    const all = weights.map((w, i) => (w != null ? `${w} ${unit}${sets[i].targetReps == null ? '' : `×${reps[i]}`}` : sets[i].targetReps == null ? DASH : `${reps[i]} reps`));
+    return { before: '', parts: all, after: '' };
   }
   const parts = weights.map((w, i) => {
     if (w == null && sets[i].targetReps == null) return DASH;

@@ -3732,6 +3732,18 @@ describe('ExerciseDetail duration-tracked exercises', () => {
       expect(screen.getByRole('button', { name: /Stop timer/ })).toHaveTextContent('0:42');
     });
 
+    it('turns green at the time the routine asks for, and not before', async () => {
+      const target = { count: 1, differ: false, sets: [{ targetWeight: null, targetReps: null, targetUnit: null, targetSeconds: 30 }] };
+      const at = async (elapsed) => {
+        mockUI({ holdTimers: { 7: { startedAt: 0, elapsed } } });
+        const { unmount } = renderExerciseDetail({ exercise: plank, target });
+        const green = (await screen.findByRole('button', { name: /Stop timer/ })).classList.contains('hold-timer-button--reached');
+        unmount();
+        return green;
+      };
+      expect([await at(29), await at(30)]).toEqual([false, true]);
+    });
+
     it('its picture is a decoration: the button is named by its words alone', async () => {
       renderExerciseDetail({ exercise: plank });
 

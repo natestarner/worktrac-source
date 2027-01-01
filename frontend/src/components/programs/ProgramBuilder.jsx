@@ -105,6 +105,11 @@ export default function ProgramBuilder() {
   const draft = usable && programDraft.programId === programId ? programDraft : null;
   const elsewhere = !draft && isProgramDraftDirty(programDraft); // changes to another program are never replaced here
 
+  // Opened again with nothing changed in it, it is what the program is today: a draft left behind by the phone's own Back
+  // kept showing an old one, and couldn't be saved (Nate, 2027-01-01). Not on the way back from a routine's page.
+  const [cameBack] = useState(() => (draft && leftAt?.programId === programId ? leftAt : null));
+  const openingRef = useRef(!cameBack);
+
   // On the way out: the render before the navigation lands must not start a fresh draft.
   const leavingRef = useRef(false);
   const onScreenRef = useRef(true);
@@ -121,12 +126,14 @@ export default function ProgramBuilder() {
       if (draft.timesAround > 1) updateProgramDraft(asWeeks); // kept from before every week was written out
     } else if (elsewhere) navigate(programBuilderPath(programDraft.programId), { replace: true });
     else if (programId == null) setProgramDraft(draftFromProgram(null));
-    else if (program?.editable) setProgramDraft(draftFromProgram(program));
+    else if (program?.editable) {
+      openingRef.current = false; // made from it just now
+      setProgramDraft(draftFromProgram(program));
+    }
   }, [route, draft, elsewhere, programDraft, programId, program, setProgramDraft, updateProgramDraft, navigate]);
 
   // Making or changing a routine is another page. Back from it, the weeks that were open are open again and the one it
-  // was for is in sight.
-  const [cameBack] = useState(() => (draft && leftAt?.programId === programId ? leftAt : null));
+  // was for is in sight (`cameBack`).
   useLayoutEffect(() => {
     leftAt = null;
     window.scrollTo(0, 0);
@@ -134,9 +141,6 @@ export default function ProgramBuilder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Opened again with nothing changed in it, it is what the program is today: a draft left behind by the phone's own Back
-  // kept showing an old one, and couldn't be saved (Nate, 2027-01-01). Not on the way back from a routine's page.
-  const openingRef = useRef(!cameBack);
   useEffect(() => {
     if (!openingRef.current || !draft || programId == null || !program) return;
     openingRef.current = false;

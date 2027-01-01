@@ -4,6 +4,7 @@ import { copyRoutine } from '../../api/routines';
 import { queryKeys } from '../../api/queryKeys';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import Modal from '../shared/Modal';
 import LongName from '../shared/LongName';
@@ -17,6 +18,7 @@ import { planIncludes } from '../../utils/planFeatures';
 export default function CopyRoutineModal({ routine, personId, onClose }) {
   const { people, account } = useAuth();
   const { showToast } = useUI();
+  const { canWritePerson, selfPersonId } = useAccountAccess();
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState([]);
   const { run } = useGatedMutation();
@@ -35,15 +37,16 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
     enabled: canRemind,
   });
   const ownerPersonId = people.find((p) => p.isPrimary)?.id;
-  const canBeTold = canRemind && selectedIds.some((id) => id !== ownerPersonId
+  const isMe = (id) => String(id) === String(selfPersonId ?? ownerPersonId);
+  const canBeTold = canRemind && selectedIds.some((id) => !isMe(id)
     && roster?.some((entry) => entry.personId === id && entry.hasLogin && !entry.remindersOff));
 
   // The person whose routine this is comes first, then everyone else: a copy into the same list is
   // how a routine gets a variation without being rebuilt (the server lands it on top, marked
-  // "From ..." only when someone else's). Who may RECEIVE a copy is still the server's call
-  // (requireWritablePerson on every target).
-  const owner = people.find((p) => p.id === personId);
-  const listed = owner ? [owner, ...people.filter((p) => p.id !== personId)] : people;
+  // "From ..." only when someone else's). Only people this login may write for: the server refuses the rest
+  // (requireWritablePerson on every target), and Copy then seemed to do nothing (Nate, 2027-01-01).
+  const may = people.filter((p) => canWritePerson(p.id));
+  const listed = [...may.filter((p) => p.id === personId), ...may.filter((p) => p.id !== personId)];
 
   // Their targets come from this one's (RoutineTargets.copyOnto), so it says so: "Weights are never shared" is about links.
   const hasWeights = routine.exercises?.some((step) => step.targetWeight != null || step.targetSets?.some((set) => set.targetWeight != null));

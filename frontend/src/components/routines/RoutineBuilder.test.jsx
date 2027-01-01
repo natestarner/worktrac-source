@@ -1711,6 +1711,35 @@ describe('RoutineBuilder: tags', () => {
   });
 });
 
+// Nate, 2027-01-01: the routine and the program's copy of it look the same, and a week can have numbers of its own.
+describe('RoutineBuilder: a routine and the program it is in', () => {
+  afterEach(() => {
+    mockPrograms = [];
+  });
+  const copy = { ...push, id: 90, programId: 3, listedRoutineId: 9, exercises: push.exercises.map((e, i) => ({ ...e, id: i + 1 })) };
+  const program = { id: 3, name: 'Strong Winter', editable: true, workouts: [{ id: 21, week: 2, routineId: 90, targets: [{ stepId: 1, targetWeight: 200 }] }] };
+
+  it('says which program has a copy that stays as it is', () => {
+    mockPrograms = [program];
+    useRoutines.mockReturnValue({ ...routinesAnswer({ routines: [push, copy], loading: false, refetch: vi.fn() }), everyRoutine: [push, copy] });
+    renderAt('/app/routines/9/edit');
+    expect(builder()).toHaveTextContent('Strong Winter has its own copy and stays as it is.');
+  });
+
+  it('points to the week’s own numbers, and says where a replaced exercise needs its weight', () => {
+    mockPrograms = [program];
+    useRoutines.mockReturnValue({ ...routinesAnswer({ routines: [push], loading: false, refetch: vi.fn() }), everyRoutine: [push, copy] });
+    renderAt('/app/routines/90/edit', { ownNumbersIn: 2 });
+    expect(screen.getByRole('link', { name: 'change those in the program' })).toHaveAttribute('href', '/app/routines/program/3/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Replace: / }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Replace Barbell Bench Press' }));
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Search all exercises' }), { target: { value: 'cable' } });
+    fireEvent.click(sheet.getByRole('button', { name: /Cable Row/ }));
+    expect(builder()).toHaveTextContent('Week 2 has its own numbers: set the new weight there too.');
+  });
+});
+
 describe('RoutineBuilder: replacing an exercise', () => {
   it('is on the exercise\u2019s sheet', () => {
     renderAt('/app/routines/9/edit');

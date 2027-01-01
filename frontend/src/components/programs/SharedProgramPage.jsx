@@ -83,7 +83,7 @@ function SharedProgram({ code, signedIn }) {
         <SharedWorkout program={opened.program} routine={workout} exerciseById={opened.exerciseById} code={code} signedIn={signedIn} />
       ) : (
         <>
-          {signedIn && <BackLink onClick={goBack}>&larr; {openWeek.opened != null ? 'Week 1' : fromLog ? 'Log' : 'Routines'}</BackLink>}
+          {signedIn && <BackLink onClick={goBack}>&larr; {openWeek.opened != null ? 'Week 1' : { log: 'Log', explore: 'Explore' }[location.state?.from] ?? 'Routines'}</BackLink>}
           {link.loading || !shared ? (
             <LinkTrouble link={link} signedIn={signedIn} thing="program" />
           ) : (

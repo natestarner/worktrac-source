@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exerciseIdFromPath, exercisePath, isLogScreenPath, keepsPastWorkoutOpen } from './searchRoute';
+import { LOG_PATH, exerciseIdFromPath, exercisePath, isLogScreenPath, keepsPastWorkoutOpen, logPathNow } from './searchRoute';
 
 // The open exercise is a route; these are the two directions of its path.
 describe('the exercise route', () => {
@@ -33,6 +33,15 @@ describe('the exercise route', () => {
     expect(isLogScreenPath('/app/log/exercise/42')).toBe(true);
     expect(isLogScreenPath('/app/log/search')).toBe(false);
     expect(isLogScreenPath('/app/history')).toBe(false);
+  });
+
+  // Nate, 2027-01-01: Log opened on an exercise from weeks ago, with what was next behind it.
+  it('comes back to the exercise left open, for a day', () => {
+    const at = Date.parse('2027-01-01T18:00:00Z');
+    const hours = (n) => at + n * 3_600_000;
+    expect(logPathNow('/app/log/exercise/5', at, hours(23))).toBe('/app/log/exercise/5');
+    expect(logPathNow('/app/log/exercise/5', at, hours(25))).toBe(LOG_PATH);
+    expect(logPathNow('/app/log/exercise/5', null, at)).toBe('/app/log/exercise/5'); // kept by an older build
   });
 
   it('keeps a past workout being edited open on the way to an exercise’s own page, its workouts and back, and nowhere else', () => {

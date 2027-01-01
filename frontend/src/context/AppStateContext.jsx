@@ -116,6 +116,7 @@ const PERSON_DEFAULTS = {
   // /app/log) reopens it, as the persisted selection used to. Never the search: only a tap can
   // raise its keyboard.
   lastLogPath: '/app/log',
+  lastLogAt: null, // when that was (epoch ms): a day later Log opens on its list (searchRoute.js#logPathNow)
   // When somebody else was last put on screen in their place (epoch ms): "Working out now" on Log forgets
   // an exercise left open an hour ago (utils/workingOutNow.js).
   leftScreenAt: null,
@@ -390,7 +391,7 @@ export function reducer(state, action) {
     case 'SET_LAST_TAB':
       return updateActive(state, {
         lastTab: action.path,
-        ...(isLogScreenPath(action.path) ? { lastLogPath: action.path } : {}),
+        ...(isLogScreenPath(action.path) ? { lastLogPath: action.path, lastLogAt: action.at ?? null } : {}),
       });
     // Where the Log tab goes next, without going there: the Log page after ending a workout off the
     // Log tab (what clearing the selection used to do), or the tour putting back what it walked over.
@@ -892,7 +893,7 @@ export function AppStateProvider({ children }) {
   const actions = useMemo(
     () => ({
       selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId, at: Date.now() }),
-      setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
+      setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path, at: Date.now() }),
       setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
       setTrendsWeeklyMetric: (metric) => dispatch({ type: 'SET_TRENDS_WEEKLY_METRIC', metric }),

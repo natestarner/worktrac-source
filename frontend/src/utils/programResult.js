@@ -48,7 +48,8 @@ function timesOf(plan, routines) {
     .sort((a, b) => a.at - b.at)
     .map(({ slot, at }) => {
       const before = (time) => at - Date.parse(time.startedAt);
-      const elsewhere = (time) => fromHere(time) && time.program.week != null && time.program.week !== slot.weekNumber;
+      // Another week's, or another program's: one that names no program can be this one's, from before it was kept.
+      const elsewhere = (time) => time.program != null && (!fromHere(time) || (time.program.week != null && time.program.week !== slot.weekNumber));
       return { slot, at, time: pick(slot, (time) => before(time) >= 0 && before(time) <= SAME_WORKOUT_MS && !elsewhere(time), before) };
     });
   return done.map((d) => {

@@ -10048,6 +10048,12 @@ button.person-row {
   min-width: 0;
 }
 
+/* At the time the routine asks for (Nate, 2027-01-01). It runs on: longer is a better hold. */
+.hold-timer-button--reached {
+  background: #147038; /* both themes, as .tick's: --color-success is a text green, too light in dark for white */
+  color: #fff;
+}
+
 /* Level with the words' middle, which sits a pixel above their line's. */
 .hold-timer-button svg {
   transform: translateY(-1px);
