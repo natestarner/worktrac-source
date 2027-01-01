@@ -443,6 +443,17 @@ describe('RoutineBuilder: adding exercises', () => {
     expect(stepNames()).toEqual(['Barbell Bench Press', 'Dumbbell Curl', 'Barbell Back Squat', 'Barbell Bench Press']);
   });
 
+  it('starts a new search at the top of the list', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    renderAt('/app/routines/new/add');
+    scrollTo.mockClear();
+    window.scrollY = 900;
+    fireEvent.change(within(picker()).getByRole('textbox', { name: 'Search all exercises' }), { target: { value: 'curl' } });
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    window.scrollY = 0;
+    scrollTo.mockRestore();
+  });
+
   it('marks each ticked exercise with its place, and unticks on a second tap', async () => {
     renderAt('/app/routines/new/add');
     const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });

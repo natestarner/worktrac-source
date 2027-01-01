@@ -262,14 +262,15 @@ function toRoutineStep(slice, index) {
 }
 
 // Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
-// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets, swaps }.
+// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets, swaps,
+// movedAt }, the last for when it was last touched (hooks/usePutAwayOldRuns.js).
 export function selectRoutinePlacesByPerson(byPerson) {
   return Object.fromEntries(
     Object.entries(byPerson)
       .filter(([, slice]) => slice.activeRoutineId != null && slice.routineRun)
       .map(([personId, slice]) => [
         personId,
-        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [], swaps: slice.routineSwaps ?? {} },
+        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [], swaps: slice.routineSwaps ?? {}, movedAt: slice.routineMovedAt ?? null },
       ]),
   );
 }

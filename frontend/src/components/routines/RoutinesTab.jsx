@@ -147,7 +147,7 @@ export default function RoutinesTab() {
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   const joinableByRoutine = useJoinableGroups({ enabled: familyAccess, personId: activePersonId });
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
-  const { startRoutine: handleStart, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableByRoutine });
+  const { startRoutine: handleStart, resumeRoutine, isUnderWay, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableByRoutine });
   const familyWord = capitalize(accountVocab(account?.vocab).group);
 
   // Family routines running right now on someone else's phone, joinable on this one (useJoinableGroups).
@@ -407,6 +407,8 @@ export default function RoutinesTab() {
           personId={activePersonId}
           onStart={canWritePerson(activePersonId) ? handleStart : null}
           onOpenPlayer={timedPlay.openPlayer}
+          isUnderWay={isUnderWay}
+          onResume={resumeRoutine}
         />
       )}
 
@@ -544,7 +546,7 @@ export default function RoutinesTab() {
               personId={activePersonId}
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
-              onStart={inPlayer(r) ? null : () => handleStart(r)}
+              onStart={inPlayer(r) || isUnderWay(r) ? null : () => handleStart(r)}
               onMenu={() => openMenu(r)}
               note={alsoInText(activeProgram, everyRoutine, r, (copy) => startsVersion(r, copy))}
               showUpdate
@@ -553,7 +555,9 @@ export default function RoutinesTab() {
                   way back to it, in place of Join, which could only re-enter it (Duet, Dec 16).
                   Kept on the card above the last line (decided, loop 1). */}
               {inPlayer(r) ? (
-                <InPlayerRow routineName={r.name} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
+                <DoingNowRow label={`Open ${r.name} in the player`} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
+              ) : isUnderWay(r) ? (
+                <DoingNowRow label={`Open ${r.name}`} onOpen={() => resumeRoutine(r)} />
               ) : joinableByRoutine.has(String(r.id)) ? (
                 <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
               ) : null}
@@ -685,12 +689,12 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
   );
 }
 
-// The routine already in this phone's player: say so, and open it. Not a write, so not gated.
-function InPlayerRow({ routineName, reviewing, onOpen }) {
+// The routine already in this phone's player, or under way on Log: say so, and open it. Not a write, so not gated.
+function DoingNowRow({ label, reviewing = false, onOpen }) {
   return (
     <div className="routine-join">
       <span>{reviewing ? 'Waiting for your review' : 'You’re doing this now'}</span>
-      <Button variant="secondary" size="sm" onClick={onOpen} aria-label={`Open ${routineName} in the player`}>
+      <Button variant="secondary" size="sm" onClick={onOpen} aria-label={label}>
         {reviewing ? 'Review' : 'Open'}
       </Button>
     </div>

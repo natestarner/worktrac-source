@@ -94,6 +94,9 @@ export function programsVersionOf(client, personId, listedId) {
   return { routine: copy, from: { slot: runSlot(program.id, plan.next), people: program.people } };
 }
 
+export const programNamed = (client, personId, programId) =>
+  (client.getQueryData(queryKeys.programs(personId)) ?? []).find((p) => p.id === programId)?.name ?? null;
+
 // Whether they have already done the workout somebody else is starting.
 export function hasDone(client, personId, slot) {
   const { program, plan } = doingNow(client, personId) ?? {};

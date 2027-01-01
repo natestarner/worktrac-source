@@ -57,6 +57,18 @@ describe('ExerciseSearchScreen', () => {
     expect(screen.queryByRole('button', { name: 'Bench Press' })).toBeNull();
   });
 
+  // Typed after scrolling the library, the list opened in its middle with the best match out of sight above.
+  it('starts a new search at the top of the list, and leaves one already there alone', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    renderScreen({ search: 'squ' });
+    expect(scrollTo).not.toHaveBeenCalled();
+    window.scrollY = 900;
+    fireEvent.change(screen.getByPlaceholderText('Search all exercises'), { target: { value: 'squat' } });
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    window.scrollY = 0;
+    scrollTo.mockRestore();
+  });
+
   it('the X clears the field back to the full list, and tells LogTab the term changed', () => {
     const onTermChange = vi.fn();
     renderScreen({ search: 'squat', onTermChange });

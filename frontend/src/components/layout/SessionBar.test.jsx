@@ -648,6 +648,23 @@ describe('SessionBar end workout', () => {
     expect(screen.queryByText(/last set was/)).toBeNull();
   });
 
+  // 2.7's end user test, GAP-F10: ended here, it stayed "Next" in the program.
+  it('says where to end a program’s workout that somebody started on their own phone', () => {
+    const people = (hasOwnLogin) => useAuth.mockReturnValue({ people: [{ id: 7, name: 'Una', isPrimary: false, hasOwnLogin }, { id: 8, name: 'Alex', isPrimary: true }], account: { id: 1 } });
+    const theirs = { id: 55, startedAt: '2026-01-01T10:00:00Z' };
+    useLiveSession.mockReturnValue({ session: theirs, refetch: vi.fn() });
+    useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null, live: null, history: [{ ...theirs, entries: [], runs: [{ routineName: 'Pull Day', program: { id: 3, name: 'Spring Plan', week: 1 } }] }] });
+    people(true);
+    const { unmount } = render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(screen.getByText('End it on Una’s phone, so it’s ticked in Spring Plan.')).toBeInTheDocument();
+    unmount();
+    people(false);
+    render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(screen.getByText('End it on the phone it was started on, so it’s ticked in Spring Plan.')).toBeInTheDocument();
+  });
+
   // Without an answer that sticks, someone who trains alone was asked after every workout.
   it('stops asking once a finished workout is closed with the offer on it', async () => {
     const { unmount } = render(<SessionBar />);

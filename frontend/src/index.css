@@ -6650,9 +6650,6 @@ button.search-trigger:active {
 
 .code-letter-address span {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .code-stamp {
@@ -6722,6 +6719,8 @@ button.search-trigger:active {
   display: grid;
   place-items: center;
   min-height: 40px;
+  padding-bottom: 5px; /* two lines fill the rest, and Confirm is right under them */
+  line-height: 1.25;
   color: var(--color-danger);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
@@ -16340,8 +16339,9 @@ button.history-group-label--program {
     gap: var(--space-2) 10px;
   }
 
+  /* Within the row only: a program's finished workout uses the head by itself (PRG-F10). */
   .session-exercise-main,
-  .session-exercise-head {
+  .session-exercise .session-exercise-head {
     display: contents;
   }
 

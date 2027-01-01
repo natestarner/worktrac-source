@@ -5,6 +5,7 @@ import Skeleton from '../shared/Skeleton';
 import SearchInput from '../shared/SearchInput';
 import Button from '../shared/Button';
 import { allSearchableExercises, searchExercises } from '../../utils/exerciseSearch';
+import { showListFromTop } from '../../utils/listFromTop';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 
 // The Log tab's exercise search, as an ordinary SCREEN: the field at the top with Cancel beside
@@ -80,6 +81,7 @@ export default function ExerciseSearchScreen({
   function setSearchTerm(value) {
     setExerciseSearch(value);
     onTermChange?.(value);
+    showListFromTop();
   }
 
   function handleChange(event) {

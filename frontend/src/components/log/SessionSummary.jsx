@@ -4,6 +4,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
+import { useBeforeWindow } from '../../hooks/useHistoryWindow';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { dispatchDurableWrite, DELETE_SET_MUTATION_KEY } from '../../lib/queryClient';
@@ -48,7 +49,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
     );
 }
 
-export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, past = false, onSelectExercise, onChanged }) {
+export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, past = false, startedAt = null, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
@@ -56,6 +57,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   // Someone else's workout, for a login that may only look: the server refuses both buttons, so neither
   // is offered (the notice above the page says why). An exercise still opens from the picker below.
   const canWrite = useAccountAccess().canWritePerson(personId);
+  // `startedAt` only for a past workout.
+  const shownOnFree = useBeforeWindow(personId, startedAt);
 
   async function handleRemove(entry) {
     // Decided before anything below touches the mutation cache -- see mayHaveServerRows.
@@ -130,6 +133,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
       <Card size="dense" style={{ marginBottom: 16, color: 'var(--color-muted)', fontSize: 14 }}>
         {inPlayer
           ? 'Nothing logged in this workout yet. What you do in the routine is added when you save it.'
+          : shownOnFree
+          ? `Free shows ${shownOnFree}. This workout is saved.`
           : 'Nothing logged in this workout yet. Pick an exercise below to start.'}
       </Card>
     );

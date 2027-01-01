@@ -562,6 +562,21 @@ describe('TimedPlayer', () => {
     expect(play.resume).not.toHaveBeenCalled();
   });
 
+  // 2.7's end user test, TMR-F12: it stopped theirs too.
+  it('runs on while somebody swaps with another along on their own phone', () => {
+    const steps = [{ ...STEPS[0], alternatives: [{ exerciseId: 23, exerciseName: 'Bike' }] }, STEPS[1]];
+    const along = (followState) => {
+      setRun(runAt(1, 2_000, { steps }));
+      Object.assign(play, { role: 'starter', group: { heardAt: Date.now(), view: { members: [{ personId: 9, joinedAt: 'x', followState }] } } });
+      const { unmount } = mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+      unmount();
+      return play.pause.mock.calls.length;
+    };
+    expect(along('following')).toBe(0);
+    expect(along('left')).toBe(1);
+  });
+
   it('leaves a run that was already paused paused when End is cancelled', () => {
     setRun(runAt(1, 2_000, { pausedAt: Date.now() - 500 }));
     mount();

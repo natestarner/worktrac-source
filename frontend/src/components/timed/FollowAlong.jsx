@@ -67,6 +67,10 @@ export function StarterPresence({ play, now, personOf }) {
   );
 }
 
+// Whether somebody is along on their own phone, at this one's clock.
+export const hasFollower = ({ role, group }) =>
+  role === 'starter' && group?.view?.members?.some((m) => m.joinedAt && m.followState === 'following') === true;
+
 // The row's colour, for its dot: in step, on their own, or not here (invited, left, not connected).
 function rowTone(line) {
   if (line.text === 'Not connected') return 'away';

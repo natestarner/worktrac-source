@@ -7,6 +7,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useCanBeTold } from '../../hooks/useCanBeTold';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { possessive } from '../../utils/routineUpdate';
 import Modal from '../shared/Modal';
 import LongName from '../shared/LongName';
 import PersonCircle from '../shared/PersonCircle';
@@ -17,7 +18,7 @@ import LetThemKnow from '../shared/LetThemKnow';
 export default function CopyRoutineModal({ routine, personId, onClose }) {
   const { people } = useAuth();
   const { showToast } = useUI();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, selfPersonId } = useAccountAccess();
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState([]);
   const { run } = useGatedMutation();
@@ -38,6 +39,9 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
   // Their targets come from this one's (RoutineTargets.copyOnto), so it says so: "Weights are never shared" is about links.
   const hasWeights = routine.exercises?.some((step) => step.targetWeight != null || step.targetSets?.some((set) => set.targetWeight != null));
   const givesTargets = hasWeights && selectedIds.some((id) => id !== personId);
+
+  const me = selfPersonId ?? people.find((p) => p.isPrimary)?.id;
+  const whose = String(personId) === String(me) ? 'Your' : possessive(people.find((p) => p.id === personId)?.name ?? 'Their');
 
   function toggle(id) {
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -89,7 +93,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
           </label>
         ))}
       </div>
-      {givesTargets && <p className="field-why">Your target weights are copied too. They can change them.</p>}
+      {givesTargets && <p className="field-why">{whose} target weights are copied too. They can be changed.</p>}
       {canBeTold && <LetThemKnow checked={letThemKnow} onChange={setLetThemKnow} />}
       <div style={{ display: 'flex', gap: 10 }}>
         <button onClick={onClose} style={cancelButtonStyle}>

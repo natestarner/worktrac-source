@@ -168,7 +168,7 @@ describe('ConfirmEmailPage', () => {
 
     it('can be had a minute after the last one, counted by the clock', async () => {
       renderWithEmail();
-      expect(screen.getByText('Send a new code in 0:60')).toBeInTheDocument();
+      expect(screen.getByText('Send a new code in 1:00')).toBeInTheDocument();
       await pass(14);
       expect(screen.getByText('Send a new code in 0:46')).toBeInTheDocument();
       expect(again()).not.toBeInTheDocument();

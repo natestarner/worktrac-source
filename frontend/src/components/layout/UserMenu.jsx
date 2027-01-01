@@ -62,6 +62,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
   const [open, setOpen] = useState(false);
   const [pendingLogoutCount, setPendingLogoutCount] = useState(0);
   const containerRef = useRef(null);
+  const buttonRef = useRef(null);
   const closeMenu = useCallback(() => setOpen(false), []);
   // Shared with the paused-login screen (useHouseholdSwitch's header has the rules): only the OTHER
   // households, a suspension-not-loss confirm when work is unsynced, and no connectivity branch.
@@ -91,7 +92,10 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
       if (containerRef.current && !containerRef.current.contains(e.target)) close();
     }
     function handleKey(e) {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') {
+        close();
+        buttonRef.current?.focus(); // the row the arrow keys were on goes with the menu
+      }
       // A menu's own keys: up and down walk it, Home and End jump to its ends.
       const step = { ArrowDown: 1, ArrowUp: -1, Home: 'first', End: 'last' }[e.key];
       if (!step) return;
@@ -147,6 +151,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
   return (
     <div ref={containerRef} className="account-menu" style={{ position: 'relative', minWidth: 0 }}>
       <button
+        ref={buttonRef}
         onClick={() => setOpen((o) => !o)}
         disabled={booting}
         aria-expanded={open}

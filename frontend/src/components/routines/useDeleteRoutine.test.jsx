@@ -117,3 +117,12 @@ it('says who is doing it, in place of the question', async () => {
   expect(within(await sheet()).getByText('Ana is doing Push Day now. You can delete it once Ana has finished.')).toBeInTheDocument();
   expect(ui.openConfirm).not.toHaveBeenCalled();
 });
+
+// RTN-F8: its card says "Also in Winter Strong", and the question didn't say what happens to that one.
+it('says that a program keeps its own copy', async () => {
+  const copy = { id: 21, name: 'Push Day', exercises: [], programId: 4, listedRoutineId: 1 };
+  listRoutines.mockResolvedValue([push, copy]);
+  await tapDelete([program(4, 'Winter Strong', [21])]);
+  await waitFor(() => expect(ui.openConfirm).toHaveBeenCalled());
+  expect(ui.openConfirm.mock.calls[0][0]).toBe("This routine will be permanently deleted. This can't be undone. Winter Strong keeps its own copy.");
+});

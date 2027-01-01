@@ -44,7 +44,7 @@ export default function CheckInsTab() {
   const queryClient = useQueryClient();
   const { account, people } = useAuth();
   const { activePersonId, checkInDraft, setCheckInDraft, clearCheckInDraft } = useAppState();
-  const { canWritePerson, isMember, isOwner, selfPersonId } = useAccountAccess();
+  const { canWritePerson, isMember, isManager, isOwner, ownerName, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
   const { openConfirm, showToast } = useUI();
 
@@ -233,7 +233,7 @@ export default function CheckInsTab() {
                   {/* ⚠️ The trainer's own signal that this one is private. Without it a trainer
                       cannot tell, while reading, which entries their client can see -- and would
                       eventually write a private observation into the visible slot. */}
-                  {!entry.visibleToPerson && ' · you and your assistants'}
+                  {!entry.visibleToPerson && ` · ${isManager ? `${ownerName ?? 'the trainer'} and assistants` : 'you and your assistants'}`}
                 </div>
                 {entry.bodyWeight != null && (
                   <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)', marginTop: 2 }}>

@@ -330,6 +330,27 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(open(nate, natePersonId, home).get("mine").get("entries")).hasSize(2);
     }
 
+    // 2.7's end user test, GAP-F4: its step stayed behind, with no boxes and no word why.
+    @Test
+    @DisplayName("an exercise of your own can't be deleted while a routine or a program has it, and the refusal names them")
+    void exerciseInUse() throws Exception {
+        long row = ok(send(HttpMethod.POST, nate, "/api/exercises", Map.of("name", "Band Row"))).get("id").asLong();
+        long push = ok(send(HttpMethod.POST, nate, "/api/exercises", Map.of("name", "Band Push"))).get("id").asLong();
+        long day = ok(send(HttpMethod.POST, nate, "/api/people/" + natePersonId + "/routines", Map.of("name", "Band Day",
+                "exercises", List.of(Map.of("exerciseId", push, "alternatives", List.of(Map.of("exerciseId", row)))))))
+                .get("id").asLong();
+        JsonNode plan = ok(send(HttpMethod.POST, nate, programs(natePersonId), program("Band Plan", 1, row(1, day))));
+
+        String exercise = "/api/exercises/" + row;
+        assertThat(message(send(HttpMethod.DELETE, nate, exercise, null).andExpect(status().isConflict())))
+                .isEqualTo("Band Row is in Band Day and Band Plan. Take it out there first.");
+        send(HttpMethod.DELETE, nate, routine(natePersonId, day), null).andExpect(status().isNoContent());
+        assertThat(message(send(HttpMethod.DELETE, nate, exercise, null).andExpect(status().isConflict())))
+                .isEqualTo("Band Row is in Band Plan. Take it out there first.");
+        send(HttpMethod.DELETE, nate, program(natePersonId, plan), null).andExpect(status().isNoContent());
+        send(HttpMethod.DELETE, nate, exercise, null).andExpect(status().isNoContent());
+    }
+
     @Test
     @DisplayName("a Family routine in somebody else's program stays, and stays Family, and the refusal says whose it is")
     void routineInUseBySomebodyElse() throws Exception {

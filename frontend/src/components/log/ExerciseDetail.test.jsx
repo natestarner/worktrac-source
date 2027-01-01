@@ -179,6 +179,11 @@ describe('ExerciseDetail rest-timer live-vs-retroactive gating', () => {
     const { unmount } = renderExerciseDetail({ editingSessionId: 55 });
     expect(await screen.findByText(/You need a signal to see these sets/)).toBeInTheDocument();
     expect(screen.queryByText('Nothing logged yet')).toBeNull();
+    // One added now: the line stays, or the others look gone (2.7's end user test, SAV-F4).
+    logSetIntoSession.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(await screen.findByText('Log set'));
+    expect(await screen.findByText('Added now')).toBeInTheDocument();
+    expect(screen.getByText(/You need a signal to see these sets/)).toBeInTheDocument();
     unmount();
 
     renderExerciseDetail({ editingSessionId: 55, exercise: { ...exercise, id: 2 } }); // not in that workout

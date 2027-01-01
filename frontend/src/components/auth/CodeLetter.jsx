@@ -18,7 +18,7 @@ export default function CodeLetter({ email, onChangeEmail, disabled }) {
   );
 }
 
-// A long one breaks before the @ and nowhere else, and each half is shortened if it must be.
+// A long one breaks before the @, and is shown whole: this is where a typing mistake is seen (LOOK-F6).
 function Address({ email }) {
   const at = email.lastIndexOf('@');
   if (email.length <= 25 || at < 1) return email;

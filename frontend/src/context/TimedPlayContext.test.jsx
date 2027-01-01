@@ -45,7 +45,8 @@ class FakeSound {
 }
 vi.mock('../lib/cues', async (original) => ({ ...(await original()), playCue: vi.fn() }));
 vi.mock('../lib/haptics', () => ({ tryHaptic: vi.fn() }));
-vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
+const held = vi.hoisted(() => ({ routines: undefined }));
+vi.mock('../lib/queryClient', () => ({ queryClient: { getQueryData: ([key]) => held[key] }, dispatchDurableWrite: vi.fn(), PROGRAM_ENTRY_MUTATION_KEY: ['program-entry'], START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
 // The transport (phase 6): each test drives the exchange by hand through what was handed to it.
 const sync = { publish: null, watch: null, closed: [] };
 vi.mock('../lib/groupRunSync', () => ({
@@ -647,6 +648,20 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(play.role).toBe('follower');
     expect(where.pathname).toBe('/app/play');
     expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: 0, state: 'following' });
+  });
+
+  // 2.7's end user test, TMR-F9: nobody ticked them, and their player showed no target at all.
+  it('brings their own targets when they join without being picked, also after the next news from the starter', () => {
+    held.routines = [{ id: 6, name: 'Intervals', exercises: STEPS.map((s) => ({ id: s.stepId, exerciseId: s.exerciseId, exerciseName: s.exerciseName, targetWeight: 50, targetUnit: 'lb', targetReps: 12 })) }];
+    const view = starterView({ steps: STEPS.map((s) => ({ ...s, round: 1, targets: {} })), people: [{ personId: 7, runKey: 'nate', from: 0, to: null }] });
+    mount();
+    act(() => play.follow({ view, personId: 8, offset: 0 }));
+    const aim = () => play.run.steps[0].targets[8];
+    expect(aim()).toMatchObject({ weight: 50, reps: 12 });
+    act(() => sync.watch.onView({ ...view, state: JSON.stringify({ ...JSON.parse(view.state), seg: 1 }) }, 0));
+    expect(play.run.seg).toBe(1);
+    expect(aim()).toMatchObject({ weight: 50, reps: 12 });
+    held.routines = undefined;
   });
 
   // The program counted it, and History didn't say which (Duet, 2027-01-01, R14).

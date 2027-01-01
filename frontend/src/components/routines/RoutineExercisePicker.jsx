@@ -9,6 +9,7 @@ import Button from '../shared/Button';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { allSearchableExercises, searchExercises } from '../../utils/exerciseSearch';
+import { showListFromTop } from '../../utils/listFromTop';
 import { exerciseMuscles, MUSCLE_GROUPS } from '../../utils/muscles';
 import { EQUIPMENT, exerciseEquipment } from '../../utils/exerciseEquipment';
 import { recentExerciseIds } from '../../utils/recentExercises';
@@ -98,6 +99,11 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
 
   const leadingRecent = !searching && chip == null ? recentIds.slice(0, RECENT_SHOWN).map((id) => byId.get(id)).filter(Boolean) : [];
 
+  function search(value) {
+    setTerm(value);
+    showListFromTop();
+  }
+
   function toggleChip(id) {
     setChip((current) => (current === id ? null : id));
   }
@@ -186,8 +192,8 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
         <div className="routine-picker-field">
           <SearchInput
             value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            onClear={() => setTerm('')}
+            onChange={(e) => search(e.target.value)}
+            onClear={() => search('')}
             onKeyDown={handleKeyDown}
             placeholder="Search all exercises"
             enterKeyHint="search"

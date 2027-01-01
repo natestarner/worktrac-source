@@ -452,6 +452,14 @@ describe('moving weeks somebody is partway through', () => {
     expect(updateProgram).not.toHaveBeenCalled();
   });
 
+  // 2.7's end user test, PRG-F3.
+  it('doesn’t say partway through to somebody who has finished it', async () => {
+    const did = (workoutId, key) => ({ key, kind: 'DONE', lap: 1, week: 1, workoutId, happenedAt: '2026-12-22T10:00:00Z' });
+    await removeWeek1({ mine: { ...mine, entries: [...entries, did(11, 'b'), did(12, 'c')] } });
+    expect(mockOpenConfirm.mock.calls[0][0]).toContain('You have finished workouts');
+    expect(mockOpenConfirm.mock.calls[0][0]).not.toContain('partway');
+  });
+
   it('asks nothing of somebody whose place is read off the workouts alone', async () => {
     await removeWeek1({ mine });
     expect(mockOpenConfirm).not.toHaveBeenCalled();

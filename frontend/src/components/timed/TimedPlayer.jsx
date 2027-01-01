@@ -60,7 +60,7 @@ import PersonSheet from './PersonSheet';
 import SpokenSwitch from './SpokenSwitch';
 import { canSpeak } from '../../lib/native';
 import { useJoinRun } from './useJoinRun';
-import { FollowerControls, StarterPresence } from './FollowAlong';
+import { FollowerControls, StarterPresence, hasFollower } from './FollowAlong';
 import askToLeave from './askToLeave';
 
 // The timed routine player (phase 4, reworked from the player hand-off, Dec 10): a full screen, like
@@ -261,9 +261,10 @@ function Playing() {
   // On your own there is no tile to open, so Swap sits by the exercise, and only where the routine offers
   // others (or you already do one instead).
   const canSwap = !together && !locked && view.people.length === 1 && focusStep && (hasAlternatives(focusStep) || focusStep.insteadOf);
-  // The clock waits while somebody on their own picks, and until they tap to go on (Nate, 2027-01-01).
+  // The clock waits while somebody on their own picks, and until they tap to go on (Nate, 2027-01-01). Not with somebody
+  // along on their own phone: theirs is this one (TMR-F12).
   function openSwap() {
-    play.pause();
+    if (!hasFollower(play)) play.pause();
     openSheet(view.people[0]);
   }
   const swapButton = canSwap ? (

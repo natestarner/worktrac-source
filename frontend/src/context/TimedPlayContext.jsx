@@ -50,6 +50,7 @@ import {
   warningBetween,
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
+import { buildPlaySteps, routinesDoing } from '../components/timed/playSteps';
 import { programWorkoutOf } from '../utils/programPlan';
 import { SPOKEN_FINISH, spokenAhead, spokenLine, spokenWarning } from '../components/timed/playText';
 import { roundsOf } from '../utils/timedSteps';
@@ -617,6 +618,9 @@ export function TimedPlayProvider({ children }) {
       const startedAt = new Date(started).toISOString();
       const timeZone = deviceTimeZone();
       const program = picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId, startedFrom(snapshot.people));
+      // Joined without being picked: the starter's phone has none of their targets, as in useJoinRun (TMR-F9).
+      const routinesOf = routinesDoing(() => program);
+      const theirs = picked ? null : (routinesOf(personId) ?? []).find((r) => String(r.id) === String(snapshot.routineId));
       const live = queryClient.getQueryData(queryKeys.liveSession(personId));
       const freshWorkout = picked ? !!picked.freshWorkout : !(live && !isSessionEnded(personId, live.id));
       startRoutine(snapshot.routineId, {
@@ -639,6 +643,7 @@ export function TimedPlayProvider({ children }) {
           timeZone,
           starterName: view.starterName,
           program,
+          ownSteps: theirs && buildPlaySteps(theirs, [personId], routinesOf, undefined, defaultUnit),
           now,
         }),
       );
@@ -646,7 +651,7 @@ export function TimedPlayProvider({ children }) {
       navigate(PLAY_PATH, { replace: true });
       return 'joined';
     },
-    [navigate, openWorkoutFor, queryClient, startRoutine, update],
+    [navigate, openWorkoutFor, queryClient, startRoutine, update, defaultUnit],
   );
 
   const actions = useMemo(

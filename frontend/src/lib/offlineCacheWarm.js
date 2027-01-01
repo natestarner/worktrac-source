@@ -156,7 +156,7 @@ export function forgetUnseenPeople(queryClient, people) {
 export async function warmOfflineCache(
   queryClient,
   people,
-  { afterRestore = false, selfPersonId = null, activePersonId = null, programsOn = false } = {},
+  { afterRestore = false, selfPersonId = null, activePersonId = null, programsOn = false, isMember = false } = {},
 ) {
   if (!onlineManager.isOnline() || !people || people.length === 0) return;
   forgetUnseenPeople(queryClient, people);
@@ -177,7 +177,8 @@ export async function warmOfflineCache(
     //
     // Undefined weeks, matching what RosterTab asks for, so the warmed entry is the one the screen
     // reads rather than a sibling key nothing observes.
-    { queryKey: queryKeys.roster(undefined), queryFn: () => listRoster() },
+    // Not on a member's own login: it is refused there (ACC-F3).
+    ...(isMember ? [] : [{ queryKey: queryKeys.roster(undefined), queryFn: () => listRoster() }]),
     ...peopleToWarm(people, { selfPersonId, activePersonId })
       .flatMap((person) => personWarmTargets(queryClient, person, { programsOn })),
   ];

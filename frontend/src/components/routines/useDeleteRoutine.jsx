@@ -5,6 +5,7 @@ import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
+import { namesText } from '../../utils/groupRun';
 import { planOf } from '../../utils/programPlan';
 import { placeText } from '../../utils/programWords';
 import MenuRow from '../programs/MenuRow';
@@ -25,7 +26,7 @@ import { useDoingIt } from './useDoingIt';
 export function useDeleteRoutine({ from, onDeleted } = {}) {
   const { activePersonId, routineDraft, clearRoutineDraft } = useAppState();
   const { openConfirm, showToast } = useUI();
-  const { refetch } = useRoutines(activePersonId);
+  const { refetch, everyRoutine } = useRoutines(activePersonId);
   const { programs, active, refetch: refetchPrograms } = usePrograms(activePersonId);
   const openProgram = useOpenProgram(from);
   const doingIt = useDoingIt();
@@ -75,7 +76,11 @@ export function useDeleteRoutine({ from, onDeleted } = {}) {
     const question = routine.family
       ? "It goes from everyone's list, and this can't be undone. Workouts already done are kept."
       : "This routine will be permanently deleted. This can't be undone.";
-    openConfirm(question, () => handleDelete(routine), {
+    // Its card says "Also in Winter Strong", and the program's own copy isn't touched (RTN-F8).
+    const copies = new Set(everyRoutine.filter((r) => r.listedRoutineId === routine.id).map((r) => r.programId));
+    const inThem = programs.filter((p) => copies.has(p.id)).map((p) => p.name);
+    const stays = inThem.length === 0 ? '' : ` ${namesText(inThem)} ${inThem.length === 1 ? 'keeps its' : 'keep their'} own copy.`;
+    openConfirm(question + stays, () => handleDelete(routine), {
       title: `Delete "${routine.name}"?`,
     });
   }

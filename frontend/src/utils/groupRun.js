@@ -29,7 +29,7 @@
 // present (so the log stays whole), off its lanes and review (timedPlay.js#currentPeople).
 
 import { metaText } from '../components/timed/playText';
-import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf } from './timedPlay';
+import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf, withPersonSteps } from './timedPlay';
 
 export const SNAPSHOT_VERSION = 1;
 
@@ -139,7 +139,7 @@ export function snapshotPerson(snapshot, personId) {
 // the starter's phone named for them when they were picked, else a new one (joined without being
 // picked). Someone picked is there from where the starter's run has them (so a late join still
 // reviews the steps before it, from the log); someone who wasn't, from the step on screen.
-export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now, program = null }) {
+export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now, program = null, ownSteps = null }) {
   const picked = snapshotPerson(snapshot, personId);
   const run = {
     v: 1,
@@ -176,7 +176,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
     status: PLAYING,
     endedAt: null,
     lastActionAt: now,
-    group: { key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null, followedAt: now },
+    // `ownSteps`: theirs (buildPlaySteps), where the starter's phone didn't pick them and so sends none of their targets.
+    group: { ...(ownSteps ? { ownSteps } : {}), key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null, followedAt: now },
   };
   return applySnapshot(run, snapshot, offsetMs, now);
 }
@@ -190,10 +191,11 @@ export function applySnapshot(run, snapshot, offsetMs, now) {
   const personId = run.group.personId;
   let gaps = run.group.gaps ?? [];
   if (run.group.rejoinFrom != null) gaps = [...gaps, [run.group.rejoinFrom, snapshot.seg]];
+  const { steps } = run.group.ownSteps ? withPersonSteps(snapshot, personId, run.group.ownSteps) : snapshot;
   const base = {
     ...run,
     routineName: snapshot.routineName ?? run.routineName,
-    steps: snapshot.steps,
+    steps,
     rounds: snapshot.rounds ?? 1,
     roundRest: snapshot.roundRest ?? null,
     startedAt: toLocal(snapshot.startedAt, offsetMs),

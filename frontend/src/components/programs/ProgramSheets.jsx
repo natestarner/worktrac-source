@@ -302,7 +302,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
       )}
       <div className="program-choices">
         <Choice label="Start at" value={`Week ${at.number}`} onClick={() => setAsking('week')} />
-        <Choice label="Training days" hint={each && chosen.length > 1 ? 'Optional. The same days for everyone ticked.' : 'Optional'} value={trainingDaysText(days) ?? 'Not set'} onClick={() => setAsking('days')} />
+        <Choice label="Training days" hint={each && chosen.length > 1 ? 'Optional. The same days for everyone ticked.' : 'Optional'} value={trainingDaysText(days) ?? 'Not\u00a0set'} onClick={() => setAsking('days')} />
       </div>
       {canBeTold && <LetThemKnow checked={letThemKnow} onChange={setLetThemKnow} />}
       <Button

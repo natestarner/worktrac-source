@@ -40,6 +40,7 @@ const OWNER = {
 
 let appState;
 let start;
+let hook;
 let startNew;
 let joinable;
 const where = { pathname: null };
@@ -47,6 +48,7 @@ const where = { pathname: null };
 function Harness() {
   const starts = useRoutineStart({ goToLogWhenEmpty: true, joinable });
   const { whoSheet } = starts;
+  hook = starts;
   start = starts.startRoutine;
   startNew = starts.startNew;
   where.pathname = useLocation().pathname;
@@ -559,6 +561,43 @@ describe('useRoutineStart', () => {
     expect(where.pathname).toBe('/app/routines');
     act(() => start(FAMILY, null, { resume: true }));
     expect(where.pathname).toBe('/app/log/exercise/11');
+  });
+
+  // 2.7's end user test, JRN-F1: one child came late, and "Start for 3" began everybody's again.
+  it('doesn’t tick who is in the middle of it', () => {
+    appState = { ...appState, activePersonId: 9, activeRoutinesByPerson: { 7: { routineId: FAMILY.id }, 8: { routineId: FAMILY.id } } };
+    mount();
+    act(() => start({ ...FAMILY, lastTogether: [7, 8, 9] }));
+    expect(screen.getByRole('checkbox', { name: 'Lily' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Max' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  // 2.7's end user test, RTN-F2: a card says Open, and goes back to it, also where "Who's doing this?" would ask.
+  it('says what is under way, and takes them back to it', () => {
+    appState = { ...appState, activeRoutineId: FAMILY.id, routineIndex: 0, routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() } };
+    mount();
+    expect(hook.isUnderWay(FAMILY)).toBe(true);
+    expect(hook.isUnderWay(PLAIN)).toBe(false);
+    act(() => hook.resumeRoutine(FAMILY));
+    expect(where.pathname).toBe('/app/log/exercise/11');
+    expect(appState.startRoutine).not.toHaveBeenCalled();
+  });
+
+  // 2.7's end user test, GAP-F8: the program moved on without a word.
+  it('says that the program’s workout counts as done, when something was done in it', () => {
+    queryClient.setQueryData(queryKeys.programs(7), [{ id: 3, name: 'Finn Plan', timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 9 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } }]);
+    const going = (logged) => ({ ...appState, activeRoutineId: 9, routineIndex: 0, routineLoggedSteps: logged, routineRun: { program: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 21 }, startedAt: new Date().toISOString() }, activeRoutinesByPerson: { 7: { routineId: 9, routineName: 'Finn Day' } } });
+    appState = going([0]);
+    mount();
+    act(() => start(PLAIN));
+    expect(openConfirm.mock.lastCall[0]).toBe('Push Day will take its place. The sets you logged are kept, and Finn Day counts as done in Finn Plan.');
+    cleanup();
+    openConfirm.mockClear();
+    appState = going([]);
+    mount();
+    act(() => start(PLAIN));
+    for (const [text] of openConfirm.mock.calls) expect(text).not.toContain('counts as done');
   });
 
   it('counts as the next workout from the Routines tab too', () => {

@@ -9,10 +9,12 @@ import { useUI } from '../../context/UIContext';
 import { useHouseholdAsk } from '../../hooks/useHouseholdAsk';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { usePrograms } from '../../hooks/usePrograms';
 import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { useWorkoutCard } from '../../hooks/useWorkoutCard';
 import { useRoutines } from '../../hooks/useRoutines';
 import { localeFormat } from '../../utils/datetime';
+import { ENTRY } from '../../utils/programPlan';
 import { possessive } from '../../utils/routineUpdate';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutRecords } from '../../utils/workoutHeadline';
@@ -250,8 +252,16 @@ export default function EndWorkoutSheet({
   // This workout's exercises, from the same copy the headline is read from, for "End and save as a routine". Left
   // out for a workout that used a routine, and while this device can't list all of it (its History never loaded):
   // half a workout would make the wrong routine.
-  const entries = (stats.live ?? flattenHistory(stats.history).find((s) => s.id === sessionId))?.entries ?? [];
+  const theWorkout = flattenHistory(stats.history).find((s) => s.id === sessionId);
+  const entries = (stats.live ?? theWorkout)?.entries ?? [];
   const canSaveAsRoutine = !routine && hasSets && entries.length >= exerciseCount && !usedRoutine(entries);
+
+  // A program's workout started on another device is ticked by that one: ended here it would stay "Next" (GAP-F10; Nate,
+  // 2027-01-01: say so). `isTicked`: it was ended there already, and only the workout is still open.
+  const { programs } = usePrograms(personId);
+  const startedAs = somebodyElse && !routine && !ended ? theWorkout?.runs?.find((r) => r.program)?.program : null;
+  const isTicked = programs?.find((p) => p.id === startedAs?.id)?.mine?.entries.some((e) => e.kind === ENTRY.DONE && Date.parse(e.happenedAt) >= Date.parse(theWorkout.startedAt));
+  const phone = people?.find((p) => String(p.id) === String(personId))?.hasOwnLogin ? `${possessive(somebodyElse)} phone` : 'the phone it was started on';
 
   const householdAsk = useHouseholdAsk();
   const finishersOf = (ended) => (ended?.finished ? [{ personId, personName, date: today, program: ended }] : null);
@@ -366,6 +376,7 @@ export default function EndWorkoutSheet({
 
         {(done || !routine) && card?.tiles && cardFor(card)}
         {!done && lastSet && <p className="end-sheet-last-set">{possessive(somebodyElse)} last set was {lastSet}.</p>}
+        {!done && startedAs && !isTicked && <p className="end-sheet-last-set">End it on {phone}, so it’s ticked in {startedAs.name}.</p>}
 
         {done ? (
           <div className="end-sheet-done">

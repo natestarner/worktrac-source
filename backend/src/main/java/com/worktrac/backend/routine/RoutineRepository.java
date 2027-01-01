@@ -240,6 +240,13 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
             + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative a WHERE a.step.routine = r AND a.exercise.id = :exerciseId)")
     List<Routine> findAllUsing(@Param("exerciseId") Long exerciseId);
 
+    /** Where this account would miss the exercise: its routines' names, and the program's for one that lives in a program. */
+    @Query("SELECT DISTINCT COALESCE(p.name, r.name) FROM Routine r LEFT JOIN Program p ON p.id = r.programId "
+            + "WHERE r.person.account.id = :accountId "
+            + "AND (EXISTS (SELECT 1 FROM RoutineExercise s WHERE s.routine = r AND s.exercise.id = :exerciseId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative a WHERE a.step.routine = r AND a.exercise.id = :exerciseId))")
+    List<String> findNamesUsing(@Param("accountId") Long accountId, @Param("exerciseId") Long exerciseId);
+
     @Query("SELECT COUNT(w) > 0 FROM ProgramWorkout w WHERE w.routine.id = :routineId AND w.program.shareCode IS NOT NULL")
     boolean isInSharedProgram(@Param("routineId") Long routineId);
 

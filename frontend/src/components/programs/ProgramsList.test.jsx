@@ -116,3 +116,13 @@ it('offers to join somebody already doing the next workout, with Start quiet bes
   expect(screen.getAllByText('Max is doing Legs now')).toHaveLength(1);
   expect(button('Start Legs')).toHaveClass('routine-card-start--quiet');
 });
+
+// 2.7's end user test, PRG-F4: Start began it a second time.
+it('goes back to the workout already under way', () => {
+  const onResume = vi.fn();
+  list({ isUnderWay: (routine, from) => routine.id === 1 && from.slot.programId === 3, onResume });
+  expect(screen.getByText('Next: Legs · You’re doing this now')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull();
+  fireEvent.click(button('Open Legs'));
+  expect(onResume).toHaveBeenCalledWith(legs, { slot: expect.objectContaining({ programId: 3 }), people: [7] });
+});

@@ -3,7 +3,7 @@ import { isSessionEnded } from './endedSessions';
 import { queryClient } from './queryClient';
 
 // A copy of WorkoutSessionService.AUTOCLOSE: the server closes a workout nobody ended after this long.
-const AUTOCLOSE_MS = 8 * 60 * 60 * 1000;
+export const AUTOCLOSE_MS = 8 * 60 * 60 * 1000;
 
 // Whether a routine this device holds for somebody is still being done. Only End, here, lets go of one: a workout the
 // server closed by itself, or that was ended on another device, leaves it behind. Without this, Start opened Monday's

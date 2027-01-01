@@ -8,6 +8,7 @@ import Spinner from '../components/shared/Spinner';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
+import { formatRestTime } from '../utils/datetime';
 import { CODE_LENGTH } from '../utils/verificationCode';
 import CodeInput from '../components/auth/CodeInput';
 import CodeLetter from '../components/auth/CodeLetter';
@@ -238,7 +239,7 @@ export default function ConfirmEmailPage() {
               )}
             </span>
             {wait > 0 ? (
-              !(resent && since < SAY_SENT_SECONDS) && <span>Send a new code in 0:{String(wait).padStart(2, '0')}</span>
+              !(resent && since < SAY_SENT_SECONDS) && <span>Send a new code in {formatRestTime(wait)}</span>
             ) : (
               <button type="button" className="code-link pressable" onClick={handleResend} disabled={resending}>
                 {resending ? 'Sending a new code…' : 'Send a new code'}

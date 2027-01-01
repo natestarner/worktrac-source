@@ -16,7 +16,7 @@ import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { namesText } from '../../utils/groupRun';
 import { useSomebodyElse } from '../../hooks/useSomebodyElse';
-import { ENTRY } from '../../utils/programPlan';
+import { ENTRY, planOf } from '../../utils/programPlan';
 import { ownNumbersText } from '../../utils/programNumbers';
 import { count, pictureStep, weeksFromTo } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
@@ -218,11 +218,12 @@ export default function ProgramBuilder() {
       return `${namesText(names)} ${names.length === 1 && names[0] !== 'You' ? is : are} ${words}`;
     };
     const taken = doing.map((p) => ({ ...p, ...savingTakes(p.program, request) }));
-    const jumped = doing.some((p) => p.id !== activePersonId || p.program.mine.entries.some((e) => e.kind === ENTRY.GO_TO));
+    const midway = doing.filter((p) => !planOf(p.program).finished);
+    const jumped = midway.some((p) => p.id !== activePersonId || p.program.mine.entries.some((e) => e.kind === ENTRY.GO_TO));
     return [
       say(taken.filter((p) => p.finished), ['has', 'have'], 'finished workouts in the weeks you’re changing. They stay in History, but not in the program.'),
       say(taken.filter((p) => p.rest), ['has', 'have'], 'nothing left to do in it after this.'),
-      movesWeeks(program, request) && jumped && say(doing, ['is', 'are'], 'partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.'),
+      movesWeeks(program, request) && jumped && say(midway, ['is', 'are'], 'partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.'),
     ].filter(Boolean).join(' ') || null;
   }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { hasDone, nextWorkoutAs, programsVersionOf } from '../../lib/programEntries';
+import { hasDone, nextWorkoutAs, programNamed, programsVersionOf } from '../../lib/programEntries';
 import { queryClient } from '../../lib/queryClient';
 import { isRunUnderWay } from '../../lib/runUnderWay';
 import { useAppState } from '../../context/AppStateContext';
@@ -166,7 +166,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
     const at = runUnderWay.program;
     const same = String(activeRoutineId) === String(routine.id)
       && (!from || !at || (at.workoutId === from.slot.workoutId && at.lap === from.slot.lap));
-    return { same, name: activeRoutinesByPerson?.[activePersonId]?.routineName };
+    return { same, name: activeRoutinesByPerson?.[activePersonId]?.routineName, counts: at != null && routineLoggedSteps?.length > 0 };
   }
 
   // `save(personIds)` answers with the saved routine, or nothing when it couldn't be saved or its page was left.
@@ -220,7 +220,9 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
       const step = exercises?.[routineIndex] ?? exercises?.[0];
       if (step) openExercise(step.exerciseId);
     } else if (now && !asks) {
-      openConfirm(`${routine.name} will take its place. The sets you logged are kept.`, () => onceTimed(routine, go), {
+      // Something done in a program's workout counts it as done, also when this is how it ends.
+      const program = now.counts && programNamed(queryClient, activePersonId, runUnderWay.program.programId);
+      openConfirm(`${routine.name} will take its place. ${program ? `The sets you logged are kept, and ${now.name ?? 'it'} counts as done in ${program}.` : 'The sets you logged are kept.'}`, () => onceTimed(routine, go), {
         title: now.name ? `End ${now.name}?` : 'End the routine you’re doing?',
         confirmLabel: `Start ${routine.name}`,
         destructive: false,
@@ -308,7 +310,9 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
   // first time is everyone doing the program.
   function initialFor(routine, from) {
     const known = routine.lastTogether?.length ? routine.lastTogether : (from?.people ?? []);
-    const last = known.filter((id) => pickable.some((p) => String(p.id) === String(id)));
+    // Not somebody in the middle of it: a latecomer's Start began everybody's again (Nate, 2027-01-01).
+    const last = known.filter((id) => pickable.some((p) => String(p.id) === String(id))
+      && String(activeRoutinesByPerson?.[id]?.routineId) !== String(routine.id));
     if (last.length > 0) return last;
     return pickable.some((p) => String(p.id) === String(activePersonId)) ? [activePersonId] : [pickable[0]?.id];
   }
@@ -328,5 +332,10 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
     />
   ) : null;
 
-  return { startRoutine, startNew, startsVersion, runUnderWay, whoSheet };
+  // Whether the person on screen is in the middle of it, and the tap that takes them back (2.7's end user test, PRG-F4,
+  // RTN-F2: Start there began it a second time). One in the player opens the player.
+  const isUnderWay = (routine, from = null) => underWay(routine, from)?.same === true;
+  const resumeRoutine = (routine, from = null) => startRoutine(routine, from, { resume: true });
+
+  return { startRoutine, resumeRoutine, isUnderWay, startNew, startsVersion, runUnderWay, whoSheet };
 }

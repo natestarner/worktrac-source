@@ -534,3 +534,12 @@ it('walks its items with the arrow keys, round the ends', () => {
   key('ArrowUp');
   expect(items.at(-1)).toHaveFocus();
 });
+
+// 2.7's end user test, ACC-F14: the focus went to the top of the page.
+it('gives the focus back to its button on Escape', () => {
+  renderMenu();
+  openMenu();
+  fireEvent.keyDown(document.activeElement, { key: 'End' });
+  fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+  expect(document.activeElement).toHaveAttribute('aria-haspopup', 'menu');
+});

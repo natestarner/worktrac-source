@@ -90,7 +90,7 @@ export default function RoutinePage() {
     enabled: plain?.family === true && canWritePerson(activePersonId) && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
     personId: activePersonId,
   });
-  const { startRoutine, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable });
+  const { startRoutine, resumeRoutine, isUnderWay, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable });
   // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
   const opened = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
   const program = programs.find((p) => p.id === (opened?.programId ?? plain?.programId));
@@ -103,6 +103,7 @@ export default function RoutinePage() {
   const week = routine !== plain && planOf(program).weeks.find((w) => w.lap === slot.lap && w.week === slot.week);
   const alsoIn = plain && alsoInText(active, routines, plain, (copy) => startsVersion(plain, copy));
   const doing = program?.mine != null && program.mine.endedAt == null;
+  const asWorkout = doing && slot ? { slot, people: program.people } : null;
   const programId = slot?.programId ?? routine?.programId;
   const home = programId != null ? programPath(programId) : ROUTINES_PATH;
   const goBack = useGoBack(from === 'log' ? '/app/log' : home);
@@ -231,8 +232,9 @@ export default function RoutinePage() {
             // On its own it would count for nothing in the program, and somebody new thought they had begun (Duet,
             // 2026-12-31, F10): so the program is started first, and then this workout.
             startsWith={program && !doing ? <StartProgram program={program} personId={activePersonId} named /> : null}
-            onStart={() => startRoutine(plain, doing && slot ? { slot, people: program.people } : null)}
-            onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
+            onStart={() => startRoutine(plain, asWorkout)}
+            onOpen={inPlayer ? timedPlay.openPlayer : isUnderWay(plain, asWorkout) ? () => resumeRoutine(plain, asWorkout) : null}
+            openLabel={inPlayer ? 'Open in the player' : 'Open'}
             onEdit={() => openBuilder(routine.id, ...(week ? [{ state: { ownNumbersIn: week.number } }] : []))}
           />
         </>
@@ -298,7 +300,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
 // session bar sets while it is on screen), full width, at the height of the old Start routine button.
-function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsWith, onStart, onOpenPlayer, onEdit }) {
+function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsWith, onStart, onOpen, openLabel, onEdit }) {
   // Someone else's routine: whose it is, with a lock, where Start would be (Duet loop 5, N23), as the
   // card does. In flow, not the sticky bar: there is nothing to press.
   if (!canWrite) {
@@ -313,9 +315,9 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsW
   const targets = !editable && familyAccess;
   return (
     <div className="routine-page-bar">
-      {onOpenPlayer ? (
-        <Button variant="primary" onClick={onOpenPlayer} style={{ flex: 1 }}>
-          Open in the player
+      {onOpen ? (
+        <Button variant="primary" onClick={onOpen} aria-label={openLabel === 'Open' ? `Open ${routine.name}` : undefined} style={{ flex: 1 }}>
+          {openLabel}
         </Button>
       ) : startsWith ?? (
         <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>

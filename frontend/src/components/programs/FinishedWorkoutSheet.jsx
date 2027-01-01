@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useBeforeWindow } from '../../hooks/useHistoryWindow';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useKeepPlace } from '../../hooks/useListScroll';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -29,6 +30,7 @@ export default function FinishedWorkoutSheet({ personId, program, slot, day, exe
     () => (status === 'ready' ? timeOfSlot(planOf(program), routinesDone(history, { live, routines: everyRoutine }), slot) : null),
     [status, program, history, live, everyRoutine, slot],
   );
+  const shownOnFree = useBeforeWindow(personId, slot.entry.happenedAt);
   const sessions = useMemo(() => flattenHistory(history), [history]);
   const { setMarks } = useMemo(() => buildHistoryPrFlags(sessions), [sessions]);
   const session = time?.sessionId == null ? null : sessions.find((s) => s.id === time.sessionId);
@@ -55,6 +57,10 @@ export default function FinishedWorkoutSheet({ personId, program, slot, day, exe
   return (
     <Modal title={slotName(slot)} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
       <p className="program-sheet-sub">{slotText(slot)} &middot; {day}</p>
+      {/* "Anything", since one only marked as done has nothing behind it, and nothing here can tell which it was. */}
+      {status === 'ready' && !time && shownOnFree && (
+        <p className="program-sheet-sub" style={{ marginTop: 0 }}>Free shows {shownOnFree}. Anything you logged then is saved.</p>
+      )}
       {time && (
         <ul className="program-done-sets">
           {time.entries.map((entry) => (

@@ -1,6 +1,7 @@
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { formatDateLabel, formatTime, toLocalDateStr } from '../../utils/datetime';
+import { isWorkingSet } from '../../utils/formulas';
 import { formatSetSpaced } from '../../utils/formatSet';
 import Card from './Card';
 import ExerciseThumb from './ExerciseThumb';
@@ -41,8 +42,9 @@ export default function WaitingWorkouts({ workouts, title = null, sets = false }
         <ul>
           {workouts.map(({ id, startedAt, entries, who }) => {
             const all = entries.flatMap((e) => e.sets);
+            const working = all.filter(isWorkingSet).length; // as the end card and a synced workout count them
             const facts = [who, `${formatDateLabel(toLocalDateStr(startedAt))}, ${formatTime(startedAt)}`];
-            if (!sets) facts.push(all.length === 1 ? '1 set' : `${all.length} sets`);
+            if (!sets) facts.push(working === 1 ? '1 set' : `${working} sets`);
             return (
               <li key={id}>
                 <span className="waiting-workouts-pictures" aria-hidden="true">

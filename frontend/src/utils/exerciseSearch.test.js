@@ -40,7 +40,31 @@ describe('searchExercises', () => {
     // "barbell squat" is not a contiguous substring of "Barbell Back Squat" (tier 2), but
     // exact would be tier 0/1 -- verify a case where only scattered matching applies.
     const results = searchExercises(catalog, 'barbell squat');
-    expect(results.map((e) => e.name)).toEqual(['Barbell Back Squat']);
+    expect(results.map((e) => e.name)).toEqual(['Barbell Back Squat', 'Squat']); // Squat itself: below
+  });
+});
+
+// "Dumbbell Hammer Curl" found only Preacher Hammer Curl, and plain Hammer Curl was in the list all along (JRN-F9).
+describe('a word for the equipment that the exercise’s name leaves out', () => {
+  const names = (term) => searchExercises([
+    { id: 1, name: 'Hammer Curl' },
+    { id: 2, name: 'Preacher Hammer Curl', aliases: ['Dumbbell Preacher Hammer Curl'] },
+    { id: 3, name: 'Dumbbell Cross-Body Hammer Curl' },
+    { id: 4, name: 'Lat Pulldown' },
+    { id: 5, name: 'Row' },
+    { id: 6, name: 'Dumbbell Row' },
+    { id: 7, name: 'Band Row' },
+  ], term).map((e) => e.name);
+
+  it('finds the plain one too, below the names that say all of it', () => {
+    expect(names('Dumbbell Hammer Curl')).toEqual(['Dumbbell Cross-Body Hammer Curl', 'Hammer Curl', 'Preacher Hammer Curl']);
+    expect(names('db hammer curls')).toContain('Hammer Curl');
+    expect(names('Cable Lat Pulldown')).toEqual(['Lat Pulldown']);
+  });
+
+  it('adds nothing where a whole name is what was typed, or equipment is all that was typed', () => {
+    expect(names('dumbbell row')).toEqual(['Dumbbell Row']);
+    expect(names('dumbbell')).not.toContain('Row');
   });
 });
 

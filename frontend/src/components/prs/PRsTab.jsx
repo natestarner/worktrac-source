@@ -245,14 +245,16 @@ function PRsTabContent({ initialFilter }) {
             // longer fits a narrow right-hand column now that it is uncapped. Set-level captions are
             // short ("185lb×5") and stay where they were.
             const captionOnOwnLine = !!shown && prMeasureSpec(prsMeasure).pr?.scope === 'session';
-            // The date follows the measure, so it always names the day the number above it was set.
+            // The date follows the measure, so it always names the day the number above it was set. A
+            // row this measure can't rank shows what est. 1RM does, which for a run is its longest distance and not
+            // `best`, its longest time.
             //
             // ⚠️ Optional-chained on `best` like everything else that reads a row here. Every access
             // in prMeasures.js is written this way for resilience.md's axis D -- a row restored from
             // a cache written by an older build -- and this one was the exception: `pr.best.x` on a
             // row with no `best` threw, which unmounts the whole tab rather than degrading the one
             // row. The board must render what it can.
-            const dateSource = entry?.sessionStartedAt ?? pr.best?.sessionStartedAt;
+            const dateSource = (entry ?? measureEntry(pr, 'est1rm'))?.sessionStartedAt ?? pr.best?.sessionStartedAt;
             const isNew = !!dateSource && new Date(dateSource).getTime() >= newSince;
             return (
               <button

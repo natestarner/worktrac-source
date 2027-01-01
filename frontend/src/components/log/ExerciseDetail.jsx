@@ -323,6 +323,7 @@ export default function ExerciseDetail({
   const deleteExercise = useGatedMutation({
     offlineMessage: 'Deleting needs a connection.',
     errorMessage: "Couldn't delete that exercise. Try again.",
+    showServerMessage: true, // "Band Row is in Band Day. Take it out there first."
   });
 
   // The one flag that decides what this screen measures. exercise.trackingType has shipped to the
@@ -463,7 +464,8 @@ export default function ExerciseDetail({
   const sessionSets = sessionSetsQuery.data ?? [];
   // A past workout's sets, which this device has never asked for and can't now: History says there are some, so it isn't
   // left looking empty (Nate, 2026-12-31: say so, rather than make History carry each set's id).
-  const pastSetsNeedSignal = !!editingSessionId && sessionSetsQuery.data == null && !sessionSetsQuery.isLoading
+  // One added now is all that is known of them: the line stays (SAV-F4).
+  const pastSetsNeedSignal = !!editingSessionId && !sessionSetsQuery.isLoading && (sessionSets.some((s) => s.ontoUnread) || sessionSetsQuery.data == null)
     && history.find((s) => s.id === editingSessionId)?.entries.some((e) => e.exerciseId === exercise.id) === true;
   const customFields = customFieldsQuery.data ?? [];
   // Prefix-matches the registered defaults in queryClient.js (SAVE_NOTE_MUTATION_KEY =
@@ -675,7 +677,7 @@ export default function ExerciseDetail({
         await queryClient.cancelQueries({ queryKey: key });
         const previous = queryClient.getQueryData(key);
         const optimisticSet = { id: vars.tempId, weight: vars.weight, reps: vars.reps, durationSeconds: vars.durationSeconds ?? null, unit: defaultUnit, ...distanceOf(vars), ...(vars.warmup ? { warmup: true } : {}), optimistic: true };
-        queryClient.setQueryData(key, (old = []) => [...old, optimisticSet]);
+        queryClient.setQueryData(key, (old) => [...(old ?? []), { ...optimisticSet, ...(!old || old.some((s) => s.ontoUnread) ? { ontoUnread: true } : {}) }]);
         setJustAddedSetId(vars.tempId);
         return { previous, key };
       } finally {

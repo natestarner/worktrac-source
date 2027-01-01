@@ -199,6 +199,14 @@ describe('CheckInsTab', () => {
     expect(await screen.findByText(/you and your assistants/)).toBeInTheDocument();
   });
 
+  it('says it to an assistant by the trainer’s name', async () => {
+    useAccountAccess.mockReturnValue({ isManager: true, ownerName: 'Tess', canWritePerson: () => true });
+    listCheckIns.mockResolvedValue([entry({ visibleToPerson: false, note: 'Knee' })]);
+    renderTab();
+    expect(await screen.findByText(/Tess and assistants/)).toBeInTheDocument();
+    expect(screen.queryByText(/your assistants/)).toBeNull();
+  });
+
   // jsdom lays nothing out, so how tall the note is against its six lines is stated here.
   it('cuts a long one with More, which opens it in place', async () => {
     const heights = [

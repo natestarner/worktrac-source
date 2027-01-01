@@ -8,6 +8,7 @@ vi.mock('../api/exercises', () => ({
   listExercises: vi.fn().mockResolvedValue([{ id: 1, name: 'Squat' }]),
   listPersonExercises: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../api/roster', () => ({ listRoster: vi.fn().mockResolvedValue([]) }));
 vi.mock('../api/tags', () => ({
   listTags: vi.fn().mockResolvedValue([]),
 }));
@@ -26,6 +27,7 @@ vi.mock('../api/stats', () => ({
 }));
 
 import { listExercises, listPersonExercises } from '../api/exercises';
+import { listRoster } from '../api/roster';
 import { listTags } from '../api/tags';
 import { listRoutines } from '../api/routines';
 import { getLiveSession, getHistory, getHistoryWindow } from '../api/sessions';
@@ -45,6 +47,14 @@ describe('warmOfflineCache', () => {
   afterEach(() => {
     client.clear();
     onlineManager.setOnline(true);
+  });
+
+  // 2.7's end user test, ACC-F3: a client's phone asked at every start, and was refused.
+  it('asks for the trainer’s client list, and not on a client’s own login', async () => {
+    await warmOfflineCache(client, PEOPLE, { isMember: true });
+    expect(listRoster).not.toHaveBeenCalled();
+    await warmOfflineCache(client, PEOPLE);
+    expect(listRoster).toHaveBeenCalledTimes(1);
   });
 
   it('warms the shared catalog/tags once and each person\'s logging-essentials keys', async () => {

@@ -48,6 +48,19 @@ describe('CopyRoutineModal', () => {
     expect(screen.getAllByRole('checkbox').map((b) => b.getAttribute('aria-label'))).toEqual(['Sam']);
   });
 
+  // 2.7's end user test, RTN-F4: "your" weights, on somebody else's page.
+  it('says whose target weights go along', () => {
+    const heavy = { ...routine, exercises: [{ targetWeight: 50 }] };
+    useAuth.mockReturnValue({ people, account: { plan: 'PLUS' }, membership: { accountRole: 'MANAGER', personId: 1, ownerPersonId: 9 } });
+    const { unmount } = renderWithQuery(<CopyRoutineModal routine={heavy} personId={2} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Nate' }));
+    expect(screen.getByText('Sam’s target weights are copied too. They can be changed.')).toBeInTheDocument();
+    unmount();
+    renderWithQuery(<CopyRoutineModal routine={heavy} personId={1} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sam' }));
+    expect(screen.getByText(/^Your target weights/)).toBeInTheDocument();
+  });
+
   it('copies to the same person', async () => {
     renderWithQuery(<CopyRoutineModal routine={routine} personId={1} onClose={vi.fn()} />);
 

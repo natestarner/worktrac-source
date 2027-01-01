@@ -8,6 +8,7 @@ import { DEFAULT_REST_TARGET_SECONDS, isRestTimerExpired } from '../utils/restTa
 import { migrateLegacyRestTimerPrefs } from '../lib/restTimerMigration';
 import { tryForceUpdate } from '../lib/swUpdate';
 import { clearOnboardingPending, isOnboardingPending } from '../lib/onboardingPending';
+import { usePutAwayOldRuns } from '../hooks/usePutAwayOldRuns';
 import { useOfflineCacheWarming } from '../hooks/useOfflineCacheWarming';
 import { useAccountAccess } from '../hooks/useAccountAccess';
 import { usePhoneLayout } from '../hooks/usePhoneLayout';
@@ -63,7 +64,7 @@ export default function AppShell() {
   const lastLogPath = logPathNow(lastLeftLog, lastLogAt);
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
-  const { selfPersonId, isPaused } = useAccountAccess();
+  const { selfPersonId, isMember, isPaused } = useAccountAccess();
   const play = useTimedPlay();
   const phone = usePhoneLayout();
   useLostEditNotice();
@@ -134,10 +135,12 @@ export default function AppShell() {
   const prevPathRef = useRef(location.pathname);
   const migratedRestTimerRef = useRef(false);
 
+  usePutAwayOldRuns();
+
   // Proactively warms every person's logging-essentials data into the offline cache (not just
   // whichever person/tab is on screen), so a device hand-off mid-outage still has something to
   // render. See useOfflineCacheWarming.js for the full trigger list.
-  useOfflineCacheWarming(people, { selfPersonId, activePersonId, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
+  useOfflineCacheWarming(people, { selfPersonId, activePersonId, isMember, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
 
   // Which person the app opens on when nothing is persisted for this login yet.
   //

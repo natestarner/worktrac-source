@@ -11,8 +11,8 @@ import { useAccountAccess } from './useAccountAccess';
 // didn't see.
 export function useCanBeTold(personIds) {
   const { people, account } = useAuth();
-  const { selfPersonId } = useAccountAccess();
-  const canRemind = planIncludes(account?.plan, 'CLIENT_REMINDERS');
+  const { selfPersonId, isMember } = useAccountAccess();
+  const canRemind = !isMember && planIncludes(account?.plan, 'CLIENT_REMINDERS'); // a client may not see the roster
   const { data: roster } = useQuery({
     queryKey: queryKeys.roster(undefined),
     queryFn: () => listRoster(),

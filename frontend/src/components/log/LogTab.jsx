@@ -933,6 +933,7 @@ export default function LogTab() {
               personId={activePersonId}
               inPlayer={inPlayer}
               past={!!editingSession}
+              startedAt={editingSession?.startedAt}
               onSelectExercise={(id) => openExercise(id)}
               onChanged={(removedExerciseId) => {
                 // See PERSON_DEFAULTS.volumePrCelebrated: removing an entry's sets lowers that

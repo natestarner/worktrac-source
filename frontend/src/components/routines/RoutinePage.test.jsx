@@ -61,6 +61,8 @@ const circuit = {
 };
 
 let startRoutine;
+let resumeRoutine;
+let underWay;
 let openBuilder;
 
 function Where() {
@@ -84,18 +86,30 @@ describe('RoutinePage', () => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
     startRoutine = vi.fn();
+    resumeRoutine = vi.fn();
+    underWay = false;
     openBuilder = vi.fn();
     useAppState.mockReturnValue({ activePersonId: 7 });
     useAuth.mockReturnValue({ account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Nate' }] });
     useAccountAccess.mockReturnValue({ canWritePerson: () => true });
     useExercises.mockReturnValue({ exercises: [] });
     useRoutines.mockReturnValue(routinesAnswer({ routines: [strongman, circuit], loading: false, isFetching: false, updatedAt: 1 }));
-    useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null });
+    useRoutineStart.mockReturnValue({ startRoutine, resumeRoutine, isUnderWay: () => underWay, whoSheet: null });
     useOpenBuilder.mockReturnValue({ openBuilder });
   });
   afterEach(() => {
     mockTimedPlay = null;
     onlineManager.setOnline(true);
+  });
+
+  // TMR/JRN: its own page offered Start, a second run of the routine the person was in the middle of.
+  it('opens the one you are in the middle of, in place of Start', () => {
+    underWay = true;
+    renderPage(7, { from: 'routines' });
+    expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Open / }));
+    expect(resumeRoutine).toHaveBeenCalledWith(strongman, null);
+    expect(startRoutine).not.toHaveBeenCalled();
   });
 
   it('names where it was opened from: the Routines tab, the Log page or its progress', () => {

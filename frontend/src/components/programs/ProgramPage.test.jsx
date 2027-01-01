@@ -3,6 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProgram, listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
+import { getHistoryWindow } from '../../api/sessions';
 import { listRoster } from '../../api/roster';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
@@ -19,6 +20,7 @@ vi.mock('../../api/programs', () => ({
   createProgram: vi.fn(), updateProgram: vi.fn(), deleteProgram: vi.fn(),
 }));
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
+vi.mock('../../api/sessions', async (original) => ({ ...(await original()), getHistoryWindow: vi.fn(() => Promise.resolve({ windowStart: null, hiddenSessions: 0 })) }));
 vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -422,6 +424,16 @@ describe('a finished workout', () => {
     expect(sheet.queryByRole('button', { name: 'Open in History' })).toBeNull();
     fireEvent.click(sheet.getByRole('button', { name: /^Not done after all/ }));
     await waitFor(() => expect(recordProgramEntry).toHaveBeenCalledWith(7, 3, expect.objectContaining({ kind: 'UNDONE' })));
+  });
+
+  it('says what Free shows when the workout is from before it, in place of looking empty', async () => {
+    const day = (ago) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString();
+    useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'ready' });
+    getHistoryWindow.mockResolvedValue({ windowStart: day(90), hiddenSessions: 4 });
+    const old = structuredClone(done());
+    old.mine.entries.forEach((e) => { e.happenedAt = day(100); });
+    const sheet = await openLegs(old);
+    expect(await sheet.findByText('Free shows the last 90 days. Anything you logged then is saved.')).toBeInTheDocument();
   });
 
   it('is there to read for somebody who may only look, with nothing to undo', async () => {

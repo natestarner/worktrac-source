@@ -5,12 +5,14 @@ import { renderWithQuery } from '../../test/queryWrapper';
 import { LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { useUI } from '../../context/UIContext';
 import { listSessionSets, deleteSet, logLiveSet } from '../../api/sets';
+import { getHistoryWindow } from '../../api/sessions';
 import SessionSummary from './SessionSummary';
 import { buildHistoryPrFlags } from '../../utils/historyPrFlags';
 
 const access = vi.hoisted(() => ({ canWritePerson: () => true }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => access }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../../api/sessions', async (original) => ({ ...(await original()), getHistoryWindow: vi.fn() }));
 vi.mock('../../api/sets', () => ({
   listSessionSets: vi.fn(),
   deleteSet: vi.fn(),
@@ -46,6 +48,18 @@ describe('SessionSummary', () => {
   });
 
   afterEach(() => onlineManager.setOnline(true));
+
+  // Moved to before the last 90 days, the page said "Nothing logged in this workout yet" where the sets had just been.
+  it('says what Free shows for a past workout from before it, and not for a recent one', async () => {
+    const day = (ago) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString();
+    getHistoryWindow.mockResolvedValue({ windowStart: day(90), hiddenSessions: 1 });
+    const { unmount } = renderWithQuery(<SessionSummary entries={[]} past startedAt={day(120)} sessionId={101} personId={7} />);
+    expect(await screen.findByText('Free shows the last 90 days. This workout is saved.')).toBeInTheDocument();
+    unmount();
+    renderWithQuery(<SessionSummary entries={[]} past startedAt={day(3)} sessionId={101} personId={7} />);
+    await waitFor(() => expect(getHistoryWindow).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(/^Nothing logged in this workout yet/)).toBeInTheDocument();
+  });
 
   it('renders each entry with its exercise name and sets', () => {
     const entries = [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ id: 55, weight: 135, reps: 5, unit: 'lb' }] }];
