@@ -91,7 +91,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
                 setOpenKey(null);
               }}
             >
-              {planned.has(open.stepId) ? 'Same as the program' : 'Same as the routine'}
+              {planned.has(open.stepId) ? 'Use the program’s numbers' : 'Use the routine’s numbers'}
             </Button>
           )}
           <Button variant="primary" className="step-editor-done" onClick={() => setOpenKey(null)}>
@@ -114,6 +114,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
                 {[text(row) ?? 'No target', isThisWeeks(row) && 'only this week'].filter(Boolean).join(', ')}
               </span>
             }
+            opens
             onClick={() => setOpenKey(row.key)}
           />
         ))}
@@ -121,7 +122,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
       <div className="step-editor-buttons">
         {changed.size > 0 && (
           <Button variant="secondary" onClick={() => reset()}>
-            {planned.size > 0 ? 'Same as the program' : 'Same as the routine'}
+            {planned.size > 0 ? 'Use the program’s numbers' : 'Use the routine’s numbers'}
           </Button>
         )}
         <Button variant="primary" className="step-editor-done" onClick={onClose}>

@@ -18,7 +18,7 @@ import { useProgramActions } from './useProgramActions';
 //
 // Finished, it says so until they start it again or put it away.
 export default function ProgramNext({ program, routines, personId, exerciseById, onOpen, onOpenRoutine, onStart, unsavedRoutineId = null, joinableGroups = null }) {
-  const { goTo, startOver, stop } = useProgramActions(personId, program);
+  const { repeat, startOver, stop } = useProgramActions(personId, program);
   const plan = planOf(program);
   const { next } = plan;
   const routine = next && routines.find((r) => r.id === next.workout.routineId);
@@ -69,7 +69,7 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
           <button
             type="button"
             className="picker-all-link pressable"
-            onClick={() => goTo(next)}
+            onClick={() => repeat(plan.current)}
           >
             Repeat week {next.weekNumber}
           </button>

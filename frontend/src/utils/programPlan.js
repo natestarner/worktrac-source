@@ -84,7 +84,8 @@ export function planOf(program) {
       states = new Map([...states].filter(([, held]) => placeHeld(held) < from));
     } else if (e.kind === ENTRY.UNDONE) {
       states.delete(slotKey(e.lap, e.workoutId));
-    } else {
+    } else if (e.kind !== ENTRY.SKIPPED || states.get(slotKey(e.lap, e.workoutId))?.kind !== ENTRY.DONE) {
+      // Skipped on a screen that didn't know it was done: what was done stands (Nate, 2027-01-01).
       states.set(slotKey(e.lap, e.workoutId), e);
     }
   }

@@ -21623,13 +21623,17 @@ button.program-row {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid transparent;
   border-radius: var(--radius-full);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .program-mark--next {
   border-width: 2px;
   border-color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .program-mark--done {
@@ -21871,6 +21875,10 @@ button.program-row {
 }
 .circuit-between + .program-week {
   margin-top: 0;
+}
+/* Nothing in any week yet: under the first one, and clear of the second. */
+.program-builder-error {
+  margin: var(--space-2) var(--space-1) var(--space-5);
 }
 /* What a closed week holds: one line, however many routines. */
 .program-week-names {

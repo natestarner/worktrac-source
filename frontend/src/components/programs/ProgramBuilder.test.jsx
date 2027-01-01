@@ -136,7 +136,7 @@ it('names a week, and gives one workout targets of its own', async () => {
   fireEvent.click(button('Done'));
   expect(button(/^Exercise.*3 sets · 95 lb × 5, only this week/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
-  expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('Its own targets');
+  expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('95 lb × 5'); // the numbers, not that it has some (Nate, 2027-01-01)
   fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
   fireEvent.click(button('Replace'));
   expect(screen.getByText('Its own targets are removed.')).toBeInTheDocument();
@@ -160,7 +160,7 @@ it("puts a workout's targets back to the routine's", async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' }));
   fireEvent.click(button(/^Targets for week 1/));
   expect(button(/^Exercise.*4 sets · 5 reps, only this week/)).toBeInTheDocument();
-  fireEvent.click(button('Same as the routine'));
+  fireEvent.click(button('Use the routine’s numbers'));
   expect(button(/^Exercise.*No target$/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
   fireEvent.click(button('Save'));
@@ -182,7 +182,7 @@ it('a week somebody else planned shows its sets and reps, which stay under a per
   fireEvent.blur(weight);
   fireEvent.click(button('Done'));
   expect(button(/^Exercise.*2 sets · 95 lb × 6–8, only this week/)).toBeInTheDocument();
-  fireEvent.click(button('Same as the program'));
+  fireEvent.click(button('Use the program’s numbers'));
   expect(button(/^Exercise.*2 sets · 6–8 reps, only this week/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
   fireEvent.click(button('Save'));
@@ -259,7 +259,7 @@ it('duplicates a week or one routine into the weeks picked, and says when it tak
 it('takes weeks away with their routines in one Undo, however many taps', async () => {
   open('/app/routines/program/3/edit');
   fireEvent.click(await screen.findByRole('button', { name: 'More weeks' }));
-  fireEvent.click(button(/^Duplicate weeks 1–2 into 3/));
+  fireEvent.click(button(/^Duplicate week 1 into 3/));
   fireEvent.click(button('Fewer weeks'));
   expect(showToast.mock.calls.at(-1)[0]).toBe('Removed week 3');
   fireEvent.click(button('Fewer weeks'));
@@ -267,6 +267,25 @@ it('takes weeks away with their routines in one Undo, however many taps', async 
   expect(said).toBe('Removed weeks 2 and 3');
   act(() => action.onClick());
   expect(held.weeks.map((w) => w.rows.map((r) => r.name))).toEqual([['Legs'], ['Push'], ['Legs']]);
+});
+
+// Left behind by the phone's own Back, an unchanged draft showed an old program and couldn't be saved (Nate, 2027-01-01).
+it('opens as the program is today when nothing was changed in it', async () => {
+  const first = open('/app/routines/program/3/edit');
+  await screen.findByRole('textbox', { name: 'Program name' });
+  first.unmount();
+  listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Stronger at Home' }]);
+  open('/app/routines/program/3/edit');
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Program name' })).toHaveValue('Stronger at Home'));
+});
+
+it('says on Cancel that a routine of its own saved meanwhile stays saved', async () => {
+  open('/app/routines/program/3/edit');
+  await screen.findByRole('textbox', { name: 'Program name' });
+  held = { ...held, routinesSaved: ['Legs'] };
+  fireEvent.change(screen.getByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
+  fireEvent.click(button('Cancel'));
+  expect(showToast).toHaveBeenCalledWith('Your changes to Legs are already saved.');
 });
 
 it('asks about weeks still empty before it saves', async () => {
@@ -369,10 +388,17 @@ describe('moving weeks somebody is partway through', () => {
 
   it('says so before it saves, to somebody who jumped to a week', async () => {
     await removeWeek1({ mine: { ...mine, entries } });
-    expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringMatching(/^You are partway/), expect.any(Function), expect.objectContaining({ title: 'Save with the weeks moved?' }));
+    expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringContaining('You are partway through this program.'), expect.any(Function), expect.objectContaining({ title: 'Save anyway?' }));
     expect(updateProgram).not.toHaveBeenCalled();
     await act(async () => mockOpenConfirm.mock.calls[0][1]());
     expect(updateProgram).toHaveBeenCalled();
+  });
+
+  // Nate, 2027-01-01: say so and ask, rather than keep what a save takes away.
+  it('says whose finished workouts a save would take out of the program', async () => {
+    await removeWeek1({ mine: { ...mine, entries: [{ key: 'b', kind: 'DONE', lap: 1, week: 1, workoutId: 11, happenedAt: '2026-12-21T10:00:00Z' }] } });
+    expect(mockOpenConfirm.mock.calls[0][0]).toContain('You have finished workouts in the weeks you’re changing. They stay in History');
+    expect(updateProgram).not.toHaveBeenCalled();
   });
 
   it('asks nothing of somebody whose place is read off the workouts alone', async () => {

@@ -8,6 +8,7 @@
 
 import { planByStep, withPlan } from './planTargets';
 import { stepAsDone, writtenStep } from './stepAlternatives';
+import { roundsAt, stepTargetText, timedTargetText } from './timedSteps';
 
 /** What a target is made of, on a routine's step and in a week's numbers alike. */
 export const targetOfStep = ({ targetWeight = null, targetReps = null, targetRepsMax = null, targetUnit = null, targetSets = null, targetSetCount = null }) => ({
@@ -44,6 +45,16 @@ export function withWeekTargets(routine, workout) {
       return stepAsDone(own || withPlan(week) !== week ? { ...week, weekTarget: true } : week);
     }),
   };
+}
+
+/** A workout's own numbers in a line, "35 lb × 10, 4 sets", for the builder's row (Nate, 2027-01-01), or null for none. */
+export function ownNumbersText(routine, { targets, plan }, exerciseOf) {
+  const week = withWeekTargets(routine && { ...routine, exercises: routine.exercises.map((step) => ({ ...writtenStep(step), chosen: null })) }, { targets, plan });
+  const says = (week?.exercises ?? []).filter((step) => step.weekTarget).map(withPlan).map((step) => {
+    const args = [step, exerciseOf(step.exerciseId), roundsAt(week, step)];
+    return timedTargetText(...args) ?? stepTargetText(...args);
+  }).filter(Boolean);
+  return says.length > 0 ? says.join(', ') : null;
 }
 
 /** The workout of a program a run was started from (programEntries.js#runSlot), while it still holds that routine. */

@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { setReminder } from '../../lib/programReminders';
-import { activeProgram } from '../../utils/programPlan';
+import { activeProgram, planOf } from '../../utils/programPlan';
 import { StartProgramSheet } from './ProgramSheets';
 
 // The start sheet, for whoever this login can start it for, with what each of them is doing now: their lists are
@@ -27,7 +27,7 @@ export default function StartFor({ program, onStart, ...sheet }) {
   people.forEach((p, i) => {
     const active = activeProgram(lists[i].data);
     if (active?.id === program.id) inThis.add(p.id);
-    else if (active) doing[p.id] = active.name;
+    else if (active && !planOf(active).finished) doing[p.id] = active.name; // a finished one has nothing to stop
   });
   const { login, reminders } = useProgramReminders();
   return (

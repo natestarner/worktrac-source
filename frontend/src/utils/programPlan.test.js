@@ -38,6 +38,11 @@ describe('what is next', () => {
     expect(planOf(p).weeks[0].slots.map((s) => s.state)).toEqual([null, DONE]);
   });
 
+  // Nate, 2027-01-01: skipped on a second phone that didn't know it was done.
+  it('keeps what was done when it is skipped afterwards', () => {
+    expect(planOf(program([done(1, 1, 11), entry(ENTRY.SKIPPED, 1, 1, 11)])).weeks[0].slots[0].state).toBe(DONE);
+  });
+
   it('comes back to a workout that was undone', () => {
     expect(nextOf(program([entry(ENTRY.SKIPPED, 1, 1, 11), entry(ENTRY.UNDONE, 1, 1, 11)]))).toEqual([1, 'Legs']);
   });

@@ -242,6 +242,14 @@ export default function RoutineBuilder() {
     navigate(builderPath(routineDraft.routineId), { replace: true, state: builderState(routineDraft) });
   }, [draftElsewhereDirty, routineDraft, navigate]);
 
+  // Opened again with nothing changed in it, it is the routine as it is today (ProgramBuilder.jsx, the same).
+  const openingRef = useRef(true);
+  useEffect(() => {
+    if (!openingRef.current || !draft || !routine) return;
+    openingRef.current = false;
+    if (!forProgram && !isDraftDirty(draft)) setRoutineDraft(draftFromRoutine(routine));
+  }, [draft, routine, forProgram, setRoutineDraft]);
+
   // An exercise made offline gets its real id when it is saved, and the catalog's row changes to it then: the
   // draft's row follows, or it loses its name and picture.
   useEffect(() => {
@@ -326,6 +334,8 @@ export default function RoutineBuilder() {
         const replaced = replacedSteps(draft, saved, exerciseOf);
         // The program it was opened from may still hold each week's numbers under the old exercise.
         if (replaced.length > 0) updateProgramDraft((d) => carryReplaced(d, draft.routineId, replaced));
+        // For Cancel there, which doesn't take this back.
+        if (location.state?.fromProgram) updateProgramDraft((d) => ({ ...d, routinesSaved: [...new Set([...(d.routinesSaved ?? []), saved.name])] }));
       }
       leavingRef.current = true;
       clearRoutineDraft();

@@ -21,7 +21,8 @@ vi.mock('../../api/routines', async (original) => ({ ...(await original()), list
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 const mockOpenConfirm = vi.fn();
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: mockOpenConfirm }) }));
+const mockShowToast = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: mockShowToast, openConfirm: mockOpenConfirm }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 let mockCanWrite = true;
@@ -106,7 +107,7 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   open([program({ mine: null }), program({ id: 4, name: 'Other Plan' })]);
   fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
   const sheet = () => within(screen.getByRole('dialog'));
-  await waitFor(() => expect(sheet().getAllByText(/^Doing Other Plan now/)).toHaveLength(2));
+  await waitFor(() => expect(sheet().getAllByText(/^This stops Other Plan/)).toHaveLength(2));
   // The words a routine's start asks with.
   expect(sheet().getByText('Who’s doing this?')).toBeInTheDocument();
   fireEvent.click(sheet().getByRole('checkbox', { name: 'Sam' }));
@@ -153,6 +154,35 @@ it('says a program needs a connection only where this device never held them', a
   onlineManager.setOnline(false);
   open([]);
   expect(await screen.findByText('Programs need a connection the first time.')).toBeInTheDocument();
+});
+
+// Nate, 2027-01-01: anything that stops counting what was done asks first, wherever it is tapped.
+it('asks before starting over once something was done, and says what is kept', async () => {
+  const entries = [{ key: 'a', kind: 'DONE', lap: 1, week: 1, workoutId: 11, routineName: 'Legs', happenedAt: '2026-12-21T10:00:00Z' }];
+  open([program({ mine: { ...program().mine, entries } })]);
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Start over/ }));
+  expect(mockOpenConfirm).toHaveBeenCalledWith('You go back to week 1. Your workouts stay in History.', expect.any(Function), expect.objectContaining({ title: 'Start Strong at Home over?' }));
+  expect(recordProgramEntry).not.toHaveBeenCalled();
+});
+
+it('adds somebody to the program from its menu, and says they started', async () => {
+  startProgram.mockResolvedValue(program());
+  open([program()]);
+  listPrograms.mockImplementation(async (id) => (id === 7 ? [program()] : []));
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Add someone/ }));
+  const sheet = within(screen.getByRole('dialog', { name: 'Add someone' }));
+  await waitFor(() => expect(sheet.getByRole('checkbox', { name: 'Sam' })).toBeChecked());
+  fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8] })));
+  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Strong at Home started for Sam'));
+});
+
+it('numbers a workout until it is done', async () => {
+  const { container } = open([program()]);
+  await screen.findByRole('button', { name: 'Start Legs' });
+  expect([...container.querySelectorAll('.program-mark')].slice(0, 2).map((m) => m.textContent)).toEqual(['1', '2']);
 });
 
 it('calls a workout done by what was done, not by what the program holds now', async () => {

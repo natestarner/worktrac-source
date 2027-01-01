@@ -15,7 +15,9 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { namesText } from '../../utils/groupRun';
+import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { ENTRY } from '../../utils/programPlan';
+import { ownNumbersText } from '../../utils/programNumbers';
 import { count, pictureStep, weeksFromTo } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -59,6 +61,7 @@ import {
   removeWeek,
   removeWorkout,
   rowOf,
+  savingTakes,
   setWeekCount,
   setWorkoutTargets,
   stepRow,
@@ -91,6 +94,7 @@ export default function ProgramBuilder() {
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openBuilder } = useOpenBuilder(everyRoutine);
   const { people } = useAuth();
+  const somebodyElse = useSomebodyElse(activePersonId);
   const { openConfirm, showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
@@ -130,6 +134,15 @@ export default function ProgramBuilder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Opened again with nothing changed in it, it is what the program is today: a draft left behind by the phone's own Back
+  // kept showing an old one, and couldn't be saved (Nate, 2027-01-01). Not on the way back from a routine's page.
+  const openingRef = useRef(!cameBack);
+  useEffect(() => {
+    if (!openingRef.current || !draft || programId == null || !program) return;
+    openingRef.current = false;
+    if (program.editable && !isProgramDraftDirty(draft)) setProgramDraft(draftFromProgram(program));
+  }, [draft, programId, program, setProgramDraft]);
+
   const [errors, setErrors] = useState({}); // { name, workouts }: the sentences
   const nameRef = useRef(null);
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
@@ -137,15 +150,22 @@ export default function ProgramBuilder() {
 
   const sentRef = useRef(false); // RoutineBuilder.jsx's: a save whose answer was lost isn't somebody else's change
   const save = run(
-    async (request, { anyway = sentRef.current } = {}) => {
-      if (programId != null && !anyway) {
-        const now = (await listPrograms(activePersonId)).find((p) => p.id === programId);
-        if (now && changedSinceOpened(draft, now)) {
-          openConfirm('This program changed since you opened it.', () => save(request, { anyway: true }), {
+    async (request, { anyway = sentRef.current, told = anyway } = {}) => {
+      if (programId != null && !(anyway && told)) {
+        const ids = [activePersonId, ...(people ?? []).map((p) => p.id).filter((id) => id !== activePersonId && program?.people?.includes(id))];
+        const theirs = (await Promise.all(ids.map((id) => listPrograms(id)))).map((list) => list.find((p) => p.id === programId));
+        if (!anyway && theirs[0] && changedSinceOpened(draft, theirs[0])) {
+          // Not waited for: what it opens can ask a question of its own.
+          openConfirm('This program changed since you opened it.', () => void save(request, { anyway: true, told: false }), {
             title: 'Save yours anyway?',
             confirmLabel: 'Save mine',
             destructive: false,
           });
+          return;
+        }
+        const warning = whatASaveChanges(request, ids.map((id, i) => ({ id, program: theirs[i] })).filter((p) => p.program));
+        if (!told && warning) {
+          openConfirm(warning, () => void save(request, { anyway: true, told: true }), { title: 'Save anyway?', confirmLabel: 'Save', destructive: false });
           return;
         }
       }
@@ -163,19 +183,23 @@ export default function ProgramBuilder() {
     { offlineMessage: 'Saving a program needs a connection.', errorMessage: "Couldn't save that program.", showServerMessage: true },
   );
 
-  // Somebody can be in it at a week they jumped to, which is kept as its number: with other numbers they can find
-  // themselves elsewhere. Said, not prevented and not worked around (Nate, 2026-12-31).
-  function saveOnceTold(request) {
-    const jumped = program?.mine?.entries.some((e) => e.kind === ENTRY.GO_TO);
-    const others = (people ?? []).filter((p) => p.id !== activePersonId && program?.people?.includes(p.id)).map((p) => p.name);
-    if ((!jumped && others.length === 0) || !movesWeeks(program, request)) return save(request);
-    const who = namesText([...(program.mine ? ['You'] : []), ...others]);
-    openConfirm(`${who} ${who === others[0] ? 'is' : 'are'} partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.`, () => void save(request), {
-      title: 'Save with the weeks moved?',
-      confirmLabel: 'Save',
-      destructive: false,
-    });
-    return undefined;
+  // What this save does to where people are in the program, by name, or null. Said, not prevented and not worked around
+  // (Nate, 2026-12-31: warn, don't add complexity). Somebody can also be at a week they jumped to, which is kept as its
+  // number: with other numbers they can find themselves elsewhere.
+  function whatASaveChanges(request, inIt) {
+    const doing = inIt.filter((p) => p.program.mine);
+    const say = (list, [is, are], words) => {
+      if (list.length === 0) return null;
+      const names = list.map((p) => (p.id === activePersonId ? (somebodyElse ?? 'You') : (people ?? []).find((other) => other.id === p.id)?.name));
+      return `${namesText(names)} ${names.length === 1 && names[0] !== 'You' ? is : are} ${words}`;
+    };
+    const taken = doing.map((p) => ({ ...p, ...savingTakes(p.program, request) }));
+    const jumped = doing.some((p) => p.id !== activePersonId || p.program.mine.entries.some((e) => e.kind === ENTRY.GO_TO));
+    return [
+      say(taken.filter((p) => p.finished), ['has', 'have'], 'finished workouts in the weeks you’re changing. They stay in History, but not in the program.'),
+      say(taken.filter((p) => p.rest), ['has', 'have'], 'nothing left to do in it after this.'),
+      movesWeeks(program, request) && jumped && say(doing, ['is', 'are'], 'partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.'),
+    ].filter(Boolean).join(' ') || null;
   }
 
   if (!route) return null;
@@ -258,6 +282,8 @@ export default function ProgramBuilder() {
   return (
     <BuilderPage
       draft={draft}
+      somebodyElse={somebodyElse}
+      sharedBy={program?.family ? (people ?? []).filter((p) => program.people.includes(p.id)).map((p) => p.name) : []}
       routineById={routineById}
       choicesFor={(except) => routineChoices({ uses, routineById, routines, except })}
       canEdit={(routine) => listedIds.has(routine.id) || routine.editable !== false}
@@ -290,6 +316,11 @@ export default function ProgramBuilder() {
       onCancel={() => {
         // Cancel keeps what changed: the Routines list offers it back, and that is where it is discarded.
         leavingRef.current = true;
+        // One of the program's own routines was saved by itself, at once: cancelling here doesn't take that back.
+        if (draft.routinesSaved?.length > 0) {
+          showToast(`Your changes to ${namesText(draft.routinesSaved)} are already saved.`);
+          updateProgramDraft(({ routinesSaved: _said, ...d }) => d);
+        }
         if (!isProgramDraftDirty(draft)) clearProgramDraft();
         goBack();
       }}
@@ -299,14 +330,14 @@ export default function ProgramBuilder() {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
           // Changes to one of its routines that were left with Cancel aren't in the program.
           if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
-            openConfirm('They aren’t in the program until you tap Done on them.', () => void saveOnceTold(request), { // not waited for: it can ask a question of its own
+            openConfirm('They aren’t in the program until you tap Done on them.', () => void save(request), { // not waited for: it can ask a question of its own
               title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
               confirmLabel: 'Save program',
               destructive: false,
             });
             return undefined;
           }
-          return saveOnceTold(request);
+          return save(request);
         }
         setErrors({
           name: request.name ? undefined : 'Give this program a name.',
@@ -319,7 +350,7 @@ export default function ProgramBuilder() {
   );
 }
 
-function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, onSave }) {
+function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, onSave }) {
   const { account } = useAuth();
   const { exercises } = useExercises();
   const exerciseById = new Map((exercises ?? []).map((e) => [e.id, e]));
@@ -383,7 +414,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
   const showNote = noteOpen || draft.note !== '';
   const weeks = filledWeeks(draft);
   const toCopy = weeksToCopy(draft);
-  const copyWords = toCopy > 0 && `Duplicate ${weekSpan(1, toCopy)} into ${toCopy === 1 ? weekSpan(2, draft.weeks.length) : span(toCopy + 1, draft.weeks.length)}`;
+  const copyWords = toCopy > 0 && `Duplicate ${weekSpan(1, Math.min(toCopy, draft.weeks.length - toCopy))} into ${toCopy === 1 ? weekSpan(2, draft.weeks.length) : span(toCopy + 1, draft.weeks.length)}`;
   const empties = draft.weeks.flatMap((w, i) => (w.rows.length === 0 ? [i + 1] : []));
 
   return (
@@ -392,7 +423,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
         <button type="button" className="routine-builder-cancel pressable" onClick={onCancel}>
           Cancel
         </button>
-        <h2 className="routine-builder-title">{draft.programId == null ? 'New program' : 'Edit program'}</h2>
+        <h2 className="routine-builder-title">{`${draft.programId == null ? 'New' : 'Edit'} program${somebodyElse && draft.programId == null ? ` for ${somebodyElse}` : ''}`}</h2>
         <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => onSave(false) === 'empty' && setOpen({ empty: true })}>
           Save
         </Button>
@@ -415,6 +446,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
       {/* What a program is, until it has something in it (Nate, 2026-12-30). Here a routine is added; "workout" is
           the word for doing one. */}
       {weeks === 0 && <p className="program-builder-what">A program is a series of routines, week by week.</p>}
+      {sharedBy.length > 1 && <p className="program-builder-what">Changes it for {namesText(sharedBy)}.</p>}
 
       <div className="routine-builder-options program-builder-card">
         <div className="routine-builder-switch-row">
@@ -501,7 +533,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
                         <WorkoutRow
                           key={r.key}
                           row={r}
-                          routine={routineById.get(r.routineId)}
+                          numbers={hasOwnTargets(r, routineById.get(r.routineId)) ? (ownNumbersText(routineById.get(r.routineId), { targets: r.targets, plan: r.planned }, (id) => exerciseById.get(id)) ?? 'Its own targets') : null}
                           name={nameOf(r)}
                           position={`${nameOf(r)} (${several ? `week ${i + 1}, ` : ''}${place + 1} of ${week.rows.length})`}
                           exercise={pictureOf(r)}
@@ -512,7 +544,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
                     </ol>
                   )}
                 </WeekBox>
-                {errors.workouts && i === 0 && <div className="field-error">{errors.workouts}</div>}
+                {errors.workouts && i === 0 && <div className="field-error program-builder-error">{errors.workouts}</div>}
               </Fragment>
             );
           })}

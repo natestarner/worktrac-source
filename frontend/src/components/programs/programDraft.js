@@ -26,6 +26,7 @@
 // its rows name it by an id of its own, below 0, and `again` says which listed routine each of those is of.
 
 import { planBeneath } from '../../utils/planTargets';
+import { DONE, planOf } from '../../utils/programPlan';
 import { carriedTarget } from '../../utils/stepAlternatives';
 
 export const MAX_PROGRAM_WORKOUTS = 364; // seven a week (Program.WORKOUTS_MAX)
@@ -99,6 +100,20 @@ export function movesWeeks(program, request) {
   const weeks = [...new Set(request.workouts.map((w) => w.week))];
   const weekOf = new Map(request.workouts.map((w) => [w.id, weeks.indexOf(w.week) + 1]));
   return program.workouts.some((w) => weekOf.has(w.id) && weekOf.get(w.id) !== w.week);
+}
+
+/**
+ * What a save would take from somebody who is in the program: workouts they have finished that it no longer holds, and
+ * the rest of it, when nothing they haven't done is left. `program` is theirs, `mine` included.
+ */
+export function savingTakes(program, request) {
+  const kept = new Set(request.workouts.map((w) => w.id));
+  const before = planOf(program);
+  const after = planOf({ ...program, timesAround: request.timesAround, workouts: request.workouts.map((w, i) => ({ ...w, id: w.id ?? `new-${i}` })) });
+  return {
+    finished: before.weeks.some((w) => w.slots.some((s) => s.state === DONE && !kept.has(s.workout.id))),
+    rest: !before.finished && after.finished,
+  };
 }
 
 // Whether the program, as it is now, still is what this draft was made from (routineDraft.js#changedSinceOpened).

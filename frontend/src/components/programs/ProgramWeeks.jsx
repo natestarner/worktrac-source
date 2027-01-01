@@ -34,11 +34,11 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, between = null
                 aria-current={w === week ? 'true' : undefined}
                 onClick={() => onWeek(w.number)}
               >
-                {isWeekDone(w) && <StateMark state={DONE} />}
                 <span className="program-row-text">
                   <span className="program-row-name">Week {w.number}</span>
                   <span className="program-row-sub">{weekLine(w)}</span>
                 </span>
+                {isWeekDone(w) && <StateMark state={DONE} />}
                 {w === week ? <span className="program-row-open-now">Showing</span> : <IconChevronRight size={18} />}
               </button>
             ))}
@@ -49,11 +49,13 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, between = null
   );
 }
 
-// `ticks`: the key of the entry that did it, when its tick is still to be shown (tickMotion.js).
-function StateMark({ state, isNext = false, ticks = null }) {
+// `number`: which workout of the week it is, until it is done: an empty circle there reads as a box to tick (Nate,
+// 2027-01-01). `ticks`: the key of the entry that did it, when its tick is still to be shown (tickMotion.js).
+function StateMark({ state, number = null, isNext = false, ticks = null }) {
   const ref = useArrival((play, mark) => tickOff(play, mark, ticks), { slower: TICK_PACE, on: ticks != null });
   return (
     <span ref={ref} className={`program-mark${state === DONE ? ' program-mark--done' : ''}${isNext ? ' program-mark--next' : ''}`} aria-hidden="true">
+      {!state && number}
       {state === DONE && <IconCheck size={14} />}
       {state === SKIPPED && <span className="program-mark-skipped" />}
     </span>
@@ -67,7 +69,7 @@ export function SlotRow({ slot, routine, exerciseById, isNext = null, justDone =
   const step = pictureStep(routine);
   return (
     <div className="program-row">
-      {isNext !== null && <StateMark state={slot.state} isNext={isNext} ticks={justDone ? slot.entry.key : null} />}
+      {isNext !== null && <StateMark state={slot.state} number={slot.place} isNext={isNext} ticks={justDone ? slot.entry.key : null} />}
       <ExerciseThumb exercise={step ? (exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }) : null} />
       <span className="program-row-text">
         <button type="button" className="program-row-open" onClick={onOpen}>{slotName(slot)}</button>

@@ -17,7 +17,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import { DONE, nextDay, planOf } from '../../utils/programPlan';
-import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
+import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, startedText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -47,6 +47,7 @@ import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { freshlyDone } from './tickMotion';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
+import StartFor from './StartFor';
 import StartProgram from './StartProgram';
 import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
@@ -158,6 +159,14 @@ function Program({ program, programs, backTo, goBack, notices }) {
   });
   const joinable = everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id) && joinableGroups.has(String(r.id)));
   const close = () => setOpen(null);
+  // Somebody it can still be started for. Where people can't see each other it can't be shared with them (StartFor.jsx).
+  const canAdd = doing && account?.membersSeeEveryone !== false && (people ?? []).some((p) => canWritePerson(p.id) && p.id !== activePersonId && !program.people.includes(p.id));
+
+  // Start is at the foot of the page, and what comes next is at the top of the weeks. A frame later: they are still
+  // being drawn as under way.
+  function showWeeks() {
+    requestAnimationFrame(() => openWeek.weeks.current?.scrollIntoView?.({ block: 'start' }));
+  }
 
   function start(slot, routine = routineOf(slot)) {
     startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people });
@@ -166,6 +175,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   async function remove() {
     if (!(await actions.remove())) return;
     if (programDraft?.programId === program.id) clearProgramDraft(); // changes to it have nowhere to go
+    keepRoutinesView(activePersonId, 'programs'); // the list it was in
     openWeek.leaveFor(ROUTINES_PATH);
     actions.refresh();
   }
@@ -193,7 +203,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const starts = canWrite && (doing ? (
     plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
   ) : (
-    <StartProgram program={program} personId={activePersonId} />
+    <StartProgram program={program} personId={activePersonId} onStarted={showWeeks} />
   ));
 
   // What went up is the news once it is finished, and comes after this week until then.
@@ -284,15 +294,10 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onClose={close}
           remindedAt={reminders[activePersonId]}
           onDays={() => setOpen('days')}
-          onRepeat={() => actions.goTo(plan.current)}
+          onRepeat={() => actions.repeat(plan.current)}
           onGoTo={() => setOpen('week')}
-          onStartOver={() =>
-            openConfirm('You go back to week 1. Your workouts stay in History.', actions.startOver, {
-              title: `Start ${program.name} over?`,
-              confirmLabel: 'Start over',
-              destructive: false,
-            })
-          }
+          onStartOver={actions.startOver}
+          onAddSomeone={canAdd ? () => setOpen('add') : null}
           onStop={() => actions.stop(`${program.name} stopped. Your place is kept.`)}
           onShare={program.canShare === true ? () => setOpen('share') : null}
           onCover={program.canAddCover === true ? () => setOpen('cover') : null}
@@ -302,6 +307,15 @@ function Program({ program, programs, backTo, goBack, notices }) {
               ? () => openConfirm(deleteText(program, accountVocab(account?.vocab)), remove, { title: `Delete "${program.name}"?` })
               : null
           }
+        />
+      )}
+      {open === 'add' && (
+        <StartFor
+          program={program}
+          onClose={close}
+          onStart={async (request) => {
+            if (await actions.start(request, startedText(program, request.personIds, activePersonId, people))) close();
+          }}
         />
       )}
       {open === 'share' && (
@@ -348,16 +362,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onPick={(w) => {
             close();
             openWeek.close();
-            if (w.number === plan.current?.number) return;
-            // From there on, what was done no longer counts, as with Start over: that is asked first.
-            if (!plan.weeks.some((other) => other.number >= w.number && other.done > 0)) actions.goTo(w);
-            else {
-              openConfirm(`You start again from week ${w.number}. Your workouts stay in History.`, () => actions.goTo(w), {
-                title: `Go to week ${w.number}?`,
-                confirmLabel: `Go to week ${w.number}`,
-                destructive: false,
-              });
-            }
+            if (w.number !== plan.current?.number) actions.goTo(w);
           }}
         />
       )}
@@ -376,7 +381,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {open?.workout && open.state !== DONE && (
         <WorkoutSheet
           slot={open}
-          nextName={plan.next && plan.next.workout.id !== open.workout.id ? plan.next.workout.name : null}
+          nextName={plan.next && plan.next.workout.name !== slotName(open) ? plan.next.workout.name : null}
           onClose={close}
           onStart={routineOf(open) ? start : null}
           onMarkDone={actions.markDone}

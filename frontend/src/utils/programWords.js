@@ -2,6 +2,7 @@
 // program's page say it alike.
 
 import { formatDateLabel, formatTime, localeFormat, toLocalDateStr } from './datetime';
+import { namesText } from './groupRun';
 import { MAIN, sectionOf } from './timedSteps';
 import { DONE, SKIPPED, WEEKDAYS, finishDay, nextDay, trainingDayCount, weekdayOf, weeksIn, weeksNeeded } from './programPlan';
 
@@ -15,6 +16,13 @@ export function count(n, one, many = `${one}s`) {
 // "5 of 30 done".
 export function doneText(plan) {
   return `${plan.done} of ${plan.total} done`;
+}
+
+// Said once it has started. Who is named only when it is anybody else: on their own page "started" says it.
+export function startedText(program, personIds, activePersonId, people) {
+  const names = (people ?? []).filter((p) => personIds.includes(p.id)).map((p) => p.name);
+  const alone = personIds.length === 1 && personIds[0] === activePersonId;
+  return `${program.name} started${alone ? '' : ` for ${namesText(names)}`}`;
 }
 
 // Where they are in it, in a few words. `doing`: it is the one they are doing now.
@@ -129,7 +137,7 @@ export function weekLine(week) {
 export const isWeekDone = (week) => week.slots.every((s) => s.state) && week.slots.some((s) => s.state === DONE);
 
 export function awayText(weeks) {
-  return `${NUMBERS[weeks] ?? weeks} weeks away`;
+  return `It’s been ${NUMBERS[weeks]?.toLowerCase() ?? weeks} weeks.`;
 }
 
 // "From Huddle", "Managed by Nate", or null, as routineCard.js#routineWho says it for a routine.

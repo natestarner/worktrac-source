@@ -4,7 +4,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { holdProgram, refreshProgramLists } from '../../hooks/usePrograms';
 import { useUI } from '../../context/UIContext';
 import { goToWeek, markSlot } from '../../lib/programEntries';
-import { ENTRY } from '../../utils/programPlan';
+import { ENTRY, planOf } from '../../utils/programPlan';
 import { swapRequest } from './programDraft';
 
 // What somebody can do in a program, from its page or the Log card. Marking, skipping, undoing and going to a week
@@ -13,22 +13,33 @@ import { swapRequest } from './programDraft';
 // and stops another.
 export function useProgramActions(personId, program) {
   const queryClient = useQueryClient();
-  const { showToast } = useUI();
+  const { showToast, openConfirm } = useUI();
   const { run } = useGatedMutation({ showServerMessage: true });
   const ids = { personId, programId: program?.id };
+  // From the week they go to on, what was done no longer counts. So that is asked first, wherever it is tapped (Nate,
+  // 2027-01-01), and only where there is something to lose.
+  const goBackTo = ({ lap, week, number }, { title, message, confirmLabel }) => {
+    const go = () => goToWeek(queryClient, { ...ids, lap, week });
+    if (planOf(program).weeks.some((w) => w.number >= number && w.done > 0)) openConfirm(`${message} Your workouts stay in History.`, go, { title, confirmLabel, destructive: false });
+    else go();
+  };
 
   return {
     refresh: () => refreshProgramLists(queryClient),
     markDone: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.DONE }),
     skip: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.SKIPPED }),
     undo: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.UNDONE }),
-    goTo: ({ lap, week }) => goToWeek(queryClient, { ...ids, lap, week }),
-    startOver: () => goToWeek(queryClient, { ...ids, lap: 1, week: 1 }),
+    goTo: ({ lap, week, number }) =>
+      goBackTo({ lap, week, number }, { title: `Go to week ${number}?`, message: `You start again from week ${number}.`, confirmLabel: `Go to week ${number}` }),
+    repeat: ({ lap, week, number }) =>
+      goBackTo({ lap, week, number }, { title: `Repeat week ${number}?`, message: `Week ${number} starts again from workout 1.`, confirmLabel: `Repeat week ${number}` }),
+    startOver: () => goBackTo({ lap: 1, week: 1, number: 1 }, { title: `Start ${program.name} over?`, message: 'You go back to week 1.', confirmLabel: 'Start over' }),
     // Each answers true once saved, so a sheet stays open on a refusal.
     start: run(
-      async (request) => {
+      async (request, message) => {
         await startProgram(personId, program.id, request);
         await refreshProgramLists(queryClient);
+        showToast(message);
         return true;
       },
       { offlineMessage: 'Starting a program needs a connection.', errorMessage: "Couldn't start that program. Try again." },

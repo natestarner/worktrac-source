@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useAppState } from '../../context/AppStateContext';
 import { useExercises } from '../../hooks/useExercises';
+import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 import { routineFacts } from '../../utils/routineCard';
 import { pictureStep } from '../../utils/programWords';
 import ExerciseThumb from '../shared/ExerciseThumb';
@@ -15,6 +17,8 @@ import MenuRow from './MenuRow';
 // program got it has two versions, and picking it asks which: "clear to someone that isn't familiar with the app ...
 // why is there two routines, why is one different" (Nate, 2026-12-31).
 export default function RoutinePickList({ choices, copies = false, selected = null, onSelect, children }) {
+  const { activePersonId } = useAppState();
+  const somebodyElse = useSomebodyElse(activePersonId);
   const [term, setTerm] = useState('');
   const [asking, setAsking] = useState(null);
   const { exercises } = useExercises();
@@ -23,7 +27,7 @@ export default function RoutinePickList({ choices, copies = false, selected = nu
   const matching = (list) => (words ? list.filter((r) => r.name.toLowerCase().includes(words)) : list);
   const groups = [
     { key: 'own', label: 'Only in this program', routines: matching(choices.own) },
-    { key: 'yours', label: 'Your routines', note: copies ? 'Changing a program never changes your own routines.' : null, routines: matching(choices.yours) },
+    { key: 'yours', label: somebodyElse ? `${somebodyElse}’s routines` : 'Your routines', note: copies ? `Changing a program never changes ${somebodyElse ? 'these' : 'your own'} routines.` : null, routines: matching(choices.yours) },
   ].filter((group) => group.routines.length > 0);
   return (
     <>
