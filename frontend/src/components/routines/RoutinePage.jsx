@@ -215,6 +215,7 @@ export default function RoutinePage() {
                 )}
               </>
             }
+            unit={account?.defaultUnit}
             onChoose={
               canWritePerson(activePersonId)
                 ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
@@ -244,7 +245,7 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line, and for a shared program's workout (SharedProgramPage), which says `shared`.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null, shared = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, unit = null, onChoose = null, shared = null }) {
   const tags = routineTags(routine, (id) => exerciseById?.get(id)).filter((tag) => !sameTag(tag, routine.name));
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -290,7 +291,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {notice}
-      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} shared={shared} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} unit={unit} onChoose={onChoose} shared={shared} />
     </>
   );
 }

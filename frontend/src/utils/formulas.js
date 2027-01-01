@@ -212,6 +212,21 @@ export function prefillWithTarget(usual, target, defaultUnit) {
   };
 }
 
+// A target (or a routine's step, with one for each set) as it reads in `unit`, whatever it was written in, for
+// showing it. What is stored stays as written until somebody types over it. Half of one routine in kilos and the
+// other in pounds read "9 × 12, 11.5 × 10, 30 × 8 kg" (2.7's end user test, TMR-F7).
+export function targetIn(target, unit) {
+  if (!target || !unit) return target;
+  const weighed = target.targetWeight != null && (target.targetUnit || 'lb') !== unit;
+  const sets = target.targetSets?.map((t) => targetIn(t, unit));
+  if (!weighed && !sets?.some((t, i) => t !== target.targetSets[i])) return target;
+  return {
+    ...target,
+    ...(weighed ? { targetWeight: convertWeight(Number(target.targetWeight), target.targetUnit || 'lb', unit), targetUnit: unit } : {}),
+    ...(sets ? { targetSets: sets } : {}),
+  };
+}
+
 // Whether a set counts: toward set and rep totals, targets, and as somewhere to start the next one. All but a
 // warm-up (V195), which is done to get ready and says nothing about what somebody can lift. The workout it is
 // in still counts as a workout, and its time as time. Mirrors SetMeasures.java#isWorkingSet.

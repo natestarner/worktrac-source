@@ -2606,6 +2606,8 @@ p.routine-round-rest .routine-round-rest-value {
   font-weight: var(--weight-semibold);
 }
 
+/* A step's own are held at the sheet's foot (.when-foot): with its number boxes open from the start, Done was below the
+   edge (2.7's end user test, LOOK-F8). */
 .step-editor-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -10744,9 +10746,12 @@ button.person-row {
   margin: 0;
 }
 
-/* The day and the number, with the button beside them on every day: a button that moves takes the chart with it. */
+/* The day and the number, with the button beside them on every day: a button that moves takes the chart with it. Where
+   the chart has a day from another year, which is longer, every day keeps the room the longest one needs, so on a phone
+   the button is under them on all of them (2.7's end user test, ACC-F15: it ran off the phone in January). */
 .body-weight-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
@@ -10755,6 +10760,10 @@ button.person-row {
 
 .body-weight-head > .btn {
   flex: 0 1 auto;
+}
+
+.body-weight-head--years > div {
+  min-width: 17.5rem;
 }
 
 @media (max-width: 350px) {
@@ -12191,7 +12200,7 @@ p.household-plates-note + .household-plates {
   background: var(--color-border);
 }
 
-.summary-record-label > span {
+.summary-card-label > div {
   white-space: nowrap;
 }
 

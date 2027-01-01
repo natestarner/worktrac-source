@@ -28,35 +28,45 @@ export function planAfter(program, run, now = new Date()) {
 }
 
 // Every finished workout of the program, oldest first, with the sets done in it (`time`, routineTrends.js) where
-// History has them. One marked done somewhere else has none. First by when it was done. A workout since moved to
-// another day in History (`moved`) is found by the program and week its run was started from, which History keeps.
+// History has them. One marked done somewhere else has none. In this order:
+//   1. A run started from this program, by when it was recorded.
+//   2. One since moved to another day in History (`moved`), by the week its run was started from, which History keeps.
+//   3. One that names no program, done that day.
+// ⚠️ The week a run keeps is the number it had THEN: taking a week out or moving one changes the numbers and not the
+// run, so it only ever breaks a tie. What was done in a removed week claims its own run first, or the week that now
+// has its number would show those sets (2.7's end user test, PRG-F1 and NUM-F2).
 function timesOf(plan, routines) {
   const used = new Set();
   const times = [...routines.values()].flatMap(({ routineId, name, times: all }) => all.map((time) => ({ routineId, name, time })));
   const fromHere = ({ program }) => program != null && program.id === plan.programId;
   const pick = (slot, fits, order) => {
     const found = times
-      .filter(({ routineId, name, time }) => !used.has(time) && (routineId === slot.workout.routineId || name === slot.entry.routineName) && fits(time))
+      .filter(({ routineId, name, time }) => !used.has(time) && (routineId === slot.workout?.routineId || name === slot.entry.routineName) && fits(time))
       .sort((a, b) => order(a.time) - order(b.time))[0]?.time ?? null;
     if (found) used.add(found);
     return found;
   };
-  const done = plan.weeks
-    .flatMap((w) => w.slots)
-    .filter((s) => s.state === DONE)
+  const thatDay = ({ slot, at }, fits) => {
+    const before = (time) => at - Date.parse(time.startedAt);
+    const otherWeek = (time) => (fromHere(time) && time.program.week != null && time.program.week !== slot.weekNumber ? SAME_WORKOUT_MS : 0);
+    return pick(slot, (time) => before(time) >= 0 && before(time) <= SAME_WORKOUT_MS && fits(time), (time) => before(time) + otherWeek(time));
+  };
+  const done = [...plan.weeks.flatMap((w) => w.slots).filter((s) => s.state === DONE), ...(plan.removed ?? []).map((entry) => ({ entry }))]
     .map((slot) => ({ slot, at: Date.parse(slot.entry.happenedAt) }))
     .sort((a, b) => a.at - b.at)
-    .map(({ slot, at }) => {
-      const before = (time) => at - Date.parse(time.startedAt);
-      // Another week's, or another program's: one that names no program can be this one's, from before it was kept.
-      const elsewhere = (time) => time.program != null && (!fromHere(time) || (time.program.week != null && time.program.week !== slot.weekNumber));
-      return { slot, at, time: pick(slot, (time) => before(time) >= 0 && before(time) <= SAME_WORKOUT_MS && !elsewhere(time), before) };
-    });
-  return done.map((d) => {
-    if (d.time) return d;
-    const time = pick(d.slot, (t) => fromHere(t) && t.program.week === d.slot.weekNumber, (t) => Math.abs(d.at - Date.parse(t.startedAt)));
-    return time ? { ...d, time, moved: true } : d;
-  });
+    .map((d) => ({ ...d, time: thatDay(d, fromHere) }));
+
+  // What each week was called when its workouts were done, as far as those found say.
+  const then = new Map(done.filter((d) => d.slot.workout && d.time?.program.week != null).map((d) => [d.slot.weekNumber, d.time.program.week]));
+  const calledThen = (week) => then.get(week) ?? ([...then.values()].includes(week) ? null : week);
+  return done
+    .map((d) => {
+      if (d.time || !d.slot.workout) return d;
+      const week = calledThen(d.slot.weekNumber);
+      const time = week && pick(d.slot, (t) => fromHere(t) && t.program.week === week, (t) => Math.abs(d.at - Date.parse(t.startedAt)));
+      return time ? { ...d, time, moved: true } : { ...d, time: thatDay(d, (t) => t.program == null) };
+    })
+    .filter((d) => d.slot.workout);
 }
 
 // When the workouts moved to another day are now, by the key of what was recorded: the page says that day.

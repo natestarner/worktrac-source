@@ -5,6 +5,7 @@ import {
   comparableValue,
   computePrefillDraft,
   prefillWithTarget,
+  targetIn,
   convertWeight,
   displayWeight,
   distanceMeasure,
@@ -296,5 +297,19 @@ describe('prefillWithTarget', () => {
 
   it('converts a target written in the other unit', () => {
     expect(prefillWithTarget(usual, { targetWeight: 20, targetReps: 8, targetUnit: 'kg' }, 'lb').weight).toBe(44);
+  });
+});
+
+// 2.7's end user test, TMR-F7: a plan half done since the change to kilos read "9 × 12, 11.5 × 10, 30 × 8 kg".
+describe('targetIn', () => {
+  const t = (targetWeight, targetUnit) => ({ targetWeight, targetUnit, targetReps: 8 });
+  it('reads every weight of a target in one unit, and changes nothing that is in it already', () => {
+    const step = { id: 3, ...t(9, 'kg'), targetSets: [t(9, 'kg'), t(11.5, 'kg'), t(30, 'lb')] };
+    expect(targetIn(step, 'kg')).toEqual({ id: 3, ...t(9, 'kg'), targetSets: [t(9, 'kg'), t(11.5, 'kg'), t(13.5, 'kg')] });
+    expect(targetIn(t(240, 'lb'), 'kg')).toEqual(t(109, 'kg'));
+    const own = t(30, 'lb');
+    expect(targetIn(own, 'lb')).toBe(own);
+    expect(targetIn(own, undefined)).toBe(own);
+    expect(targetIn({ targetWeight: null, targetUnit: null, targetReps: 8 }, 'kg')).toEqual({ targetWeight: null, targetUnit: null, targetReps: 8 });
   });
 });

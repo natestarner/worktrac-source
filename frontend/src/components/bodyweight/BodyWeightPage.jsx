@@ -191,7 +191,7 @@ function WeightChart({ entries, unit, today, action }) {
 
   return (
     <Card ref={ref} as="section" size="dense" className="body-weight-chart" data-testid="body-weight-chart">
-      <div className="body-weight-head">
+      <div className={`body-weight-head${points.some((p) => p.date.slice(0, 4) !== today.slice(0, 4)) ? ' body-weight-head--years' : ''}`}>
         <div>
           <h2 className="trends-card-title">
             {latest ? 'Latest · ' : ''}

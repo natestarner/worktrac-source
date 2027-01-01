@@ -59,7 +59,8 @@ export function weeksIn(program) {
  *                its beginning
  * @returns {{
  *   programId, weeks: Array<{number, lap, week, name, note, slots, done, skipped, left}>, every week in order, each time around
- *   next: slot|null, current: the week `next` is in|null, done, left, total, finished, lastAt
+ *   next: slot|null, current: the week `next` is in|null, done, left, total, finished, lastAt,
+ *   removed: what was done in workouts the program no longer has
  * }} a slot is { lap, week, weekNumber, place, of, workout, state: null|'done'|'skipped', entry }
  */
 export function planOf(program) {
@@ -120,13 +121,13 @@ export function planOf(program) {
     }
   }
   // Done in a workout the program no longer has: it still counts, though no week lists it.
-  const removed = [...states.values()].filter((e) => e.kind === ENTRY.DONE).length;
+  const removed = [...states.values()].filter((e) => e.kind === ENTRY.DONE);
 
-  const done = removed + weeks.reduce((sum, w) => sum + w.done, 0);
+  const done = removed.length + weeks.reduce((sum, w) => sum + w.done, 0);
   const left = weeks.reduce((sum, w) => sum + w.left, 0);
   const current = weeks.find((w) => w.left > 0) ?? null;
   const next = current?.slots.find((s) => !s.state) ?? null;
-  return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt };
+  return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt, removed };
 }
 
 // What doing a workout with somebody counts as for a person it isn't next for (Nate, 2027-01-01: who started the

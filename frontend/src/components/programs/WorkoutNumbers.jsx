@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { targetIn } from '../../utils/formulas';
 import { stepTargetText, countsSets, groupsOf, isTimedRoutine, roundsAt, targetFieldsFor, timedTargetText } from '../../utils/timedSteps';
 import { withWeekTargets } from '../../utils/programNumbers';
 import { writtenStep } from '../../utils/stepAlternatives';
@@ -53,7 +54,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
     const fields = targetFieldsFor(exerciseOf(row.exerciseId) ?? {});
     return fields.weight || fields.reps || (!timed && roundsAt(draft, row) < 2);
   };
-  const text = (row) => (timed ? timedTargetText : stepTargetText)(aimedRow(row), exerciseOf(row.exerciseId), roundsAt(draft, row));
+  const text = (row) => (timed ? timedTargetText : stepTargetText)(targetIn(aimedRow(row), defaultUnit), exerciseOf(row.exerciseId), roundsAt(draft, row));
 
   const isThisWeeks = (row) => changed.has(row.stepId) || (planned.has(row.stepId) && aimedRow(row).planTarget === true);
 

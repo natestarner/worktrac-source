@@ -158,7 +158,7 @@ it('gives clients who can’t see each other a copy each, says so, and offers to
   fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
   const sheet = within(screen.getByRole('dialog'));
   // Ana has hers, which isn't this one.
-  expect(await sheet.findByText('Doing this now')).toBeInTheDocument();
+  expect(await sheet.findByText('Doing this now. To give Ana the new version, stop it on Ana’s page first.')).toBeInTheDocument();
   expect(sheet.getByRole('checkbox', { name: 'Ana' })).toBeDisabled();
   expect(sheet.queryByText(/own copy/)).toBeNull();
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Nora' }));

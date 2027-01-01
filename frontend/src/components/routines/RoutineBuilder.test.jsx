@@ -324,6 +324,14 @@ describe('RoutineBuilder: saving', () => {
     expect(request.exercises[1]).toMatchObject({ exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null });
   });
 
+  // 2.7's end user test, TMR-F7: two units in one plan read as one.
+  it('shows a target in the household’s unit, in the row and in its box', () => {
+    renderAt('/app/routines/9/edit');
+    expect(screen.getByText('408 lb × 5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Details: Barbell Bench Press/ }));
+    expect(screen.getByLabelText('Target weight: Barbell Bench Press (1 of 2)')).toHaveValue('408');
+  });
+
   it('does not pull the person back to the list when they left before the save landed', async () => {
     let land;
     createRoutine.mockReturnValue(new Promise((resolve) => (land = resolve)));
@@ -1254,7 +1262,9 @@ describe('RoutineBuilder: circuits', () => {
     press('Cable Row');
     press('Cool-down', within(screen.getByRole('group', { name: 'Add to section' })));
     press('Dumbbell Curl');
-    press('Add 1 to workout, 1 to cool-down');
+    // Only how many on the button: a list of places ran off both its ends (2.7's end user test, RTN-F6).
+    expect(screen.getByRole('button', { name: 'Add 2 exercises: 1 to workout, 1 to cool-down' })).toHaveTextContent(/^Add 2 exercises$/);
+    press('Add 2 exercises: 1 to workout, 1 to cool-down');
     expect(box('Cool-down').getAllByRole('listitem')).toHaveLength(1);
     expect((await saved()).exercises.slice(-2).map((e) => [e.exerciseId, e.section])).toEqual([[4, 'main'], [3, 'cooldown']]);
   });

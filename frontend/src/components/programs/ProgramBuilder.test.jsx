@@ -10,6 +10,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { renderWithQuery } from '../../test/queryWrapper';
 import { readRoutinesViews } from '../../lib/routinesView';
 import ProgramBuilder from './ProgramBuilder';
+import { addWorkouts, draftFromProgram } from './programDraft';
 
 vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(), createProgram: vi.fn(), updateProgram: vi.fn() }));
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
@@ -456,4 +457,15 @@ describe('moving weeks somebody is partway through', () => {
     expect(mockOpenConfirm).not.toHaveBeenCalled();
     expect(updateProgram).toHaveBeenCalled();
   });
+});
+
+// 2.7's end user test, RTN-F3: it opened at week 1, and nothing said what was added or that it waits for Save.
+it('opens at the week a routine was just added to, and says it isn’t saved', async () => {
+  held = addWorkouts(draftFromProgram(PROGRAM), draftFromProgram(PROGRAM).weeks[1].key, [routine(1, 'Legs')]);
+  const { key, rows: inWeek } = held.weeks[1];
+  open({ pathname: '/app/routines/program/3/edit', state: { added: { weekKey: key, rowKey: inWeek[1].key } } });
+  expect(await screen.findByRole('button', { name: 'Open week 1' })).toBeInTheDocument();
+  expect(rows()).toEqual(['Push (week 2, 1 of 2)', 'Legs (week 2, 2 of 2)']);
+  expect(screen.getAllByText('Not saved yet')).toHaveLength(1);
+  expect(button('Details: Legs (week 2, 2 of 2)')).toHaveTextContent('LegsNot saved yet');
 });

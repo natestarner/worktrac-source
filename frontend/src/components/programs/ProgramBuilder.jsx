@@ -110,6 +110,8 @@ export default function ProgramBuilder() {
   // kept showing an old one, and couldn't be saved (Nate, 2027-01-01). Not on the way back from a routine's page.
   const [cameBack] = useState(() => (draft && leftAt?.programId === programId ? leftAt : null));
   const openingRef = useRef(!cameBack);
+  // Something put into it on the way here (AddToProgramSheet.jsx): it opens at that week, and the row says it isn't saved.
+  const added = location.state?.added ?? null;
 
   // On the way out: the render before the navigation lands must not start a fresh draft.
   const leavingRef = useRef(false);
@@ -138,7 +140,8 @@ export default function ProgramBuilder() {
   useLayoutEffect(() => {
     leftAt = null;
     window.scrollTo(0, 0);
-    if (cameBack) document.getElementById(weekElementId(cameBack.weekKey))?.scrollIntoView?.({ block: 'center' });
+    const at = cameBack ? document.getElementById(weekElementId(cameBack.weekKey)) : added && document.querySelector(`[data-grip-key="${added.rowKey}"]`);
+    at?.scrollIntoView?.({ block: 'center' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -153,7 +156,7 @@ export default function ProgramBuilder() {
   const [errors, setErrors] = useState({}); // { name, workouts }: the sentences
   const nameRef = useRef(null);
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
-  const [opened, setOpened] = useState(cameBack?.opened ?? null); // weeks shown in full, by key; null is the first alone
+  const [opened, setOpened] = useState(cameBack?.opened ?? (added && [added.weekKey])); // weeks shown in full, by key; null is the first alone
 
   // Checked before every save, a second try too: one that failed says nothing of what somebody else has saved since
   // (Duet, 2027-01-01, R02). After an answer that was lost this asks about the person's own save, and both answers are right.
@@ -317,6 +320,7 @@ export default function ProgramBuilder() {
       }}
       onAdd={openAdd}
       openWeeks={openWeeks}
+      unsavedRow={added?.rowKey}
       onToggle={(key) => setOpened(openWeeks.includes(key) ? openWeeks.filter((k) => k !== key) : [...openWeeks, key])}
       onLength={changeLength}
       // `change` gives the same draft back when a program can't hold it.
@@ -373,7 +377,7 @@ export default function ProgramBuilder() {
   );
 }
 
-function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, saving, onSave }) {
+function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, unsavedRow, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, saving, onSave }) {
   const { account } = useAuth();
   const { exercises } = useExercises();
   const exerciseById = new Map((exercises ?? []).map((e) => [e.id, e]));
@@ -560,7 +564,8 @@ function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, c
                         <WorkoutRow
                           key={r.key}
                           row={r}
-                          numbers={hasOwnTargets(r, routineById.get(r.routineId)) ? (ownNumbersText(routineById.get(r.routineId), { targets: r.targets, plan: r.planned }, (id) => exerciseById.get(id)) ?? 'Its own targets') : null}
+                          unsaved={r.key === unsavedRow && r.id == null}
+                          numbers={hasOwnTargets(r, routineById.get(r.routineId)) ? (ownNumbersText(routineById.get(r.routineId), { targets: r.targets, plan: r.planned }, (id) => exerciseById.get(id), account?.defaultUnit) ?? 'Its own targets') : null}
                           name={nameOf(r)}
                           position={`${nameOf(r)} (${several ? `week ${i + 1}, ` : ''}${place + 1} of ${week.rows.length})`}
                           exercise={pictureOf(r)}

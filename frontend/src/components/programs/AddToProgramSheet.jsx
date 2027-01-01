@@ -25,7 +25,7 @@ export default function AddToProgramSheet({ routine, personId, onClose }) {
   function addTo(program, weekIndex) {
     onClose();
     const draft = program ? draftOf(program) : draftFromProgram(null);
-    openProgramBuilder(program?.id ?? null, () => addRoutine(draft, draft.weeks[weekIndex].key, routine, { routines, everyRoutine }));
+    openProgramBuilder(program?.id ?? null, () => addRoutine(draft, draft.weeks[weekIndex].key, routine, { routines, everyRoutine }), weekIndex);
   }
 
   if (chosen) {

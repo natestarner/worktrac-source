@@ -75,6 +75,15 @@ describe('the weights kept for next time', () => {
     expect(kept({}, line([[20, 12], [25, 12], null])).to.sets.map((t) => t.targetWeight)).toEqual([20, 25, null]);
   });
 
+  it('leave a weight planned for a round that wasn’t done', () => {
+    const planned = [20, 25, 30].map((targetWeight, i) => ({ targetWeight, targetReps: 12 - 2 * i, targetUnit: 'lb' }));
+    const plan = { targetWeight: 20, targetReps: 12, targetUnit: 'lb', targetSets: planned };
+    expect(kept(plan, line([[20, 12], null, null]))).toBeNull();
+    expect(kept(plan, line([[22.5, 12], null, [null, 8]])).to.sets.map((t) => t.targetWeight)).toEqual([22.5, 25, 30]);
+    // One weight planned for all of them still goes up as one.
+    expect(kept({ targetWeight: 20, targetReps: 12, targetUnit: 'lb' }, line([[25, 12], null, null])).to).toEqual(LB(25, 12));
+  });
+
   it('go back to one weight when rounds planned apart were done at one', () => {
     const planned = [20, 25].map((targetWeight) => ({ targetWeight, targetReps: 8, targetUnit: 'lb' }));
     expect(kept({ targetWeight: 20, targetReps: 8, targetUnit: 'lb', targetSets: planned }, line([[25, 8], [25, 8]]))).toEqual({

@@ -336,6 +336,14 @@ describe('ExerciseDetail with a self-paced target', () => {
     vi.unstubAllGlobals();
   });
 
+  // 2.7's end user test, JRN-F4: "TARGET 240 lb × 5" over a box that said 109 kg.
+  it('says a target written in pounds in kilos, as the box under it does', async () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'kg' }, people: [] });
+    renderExerciseDetail({ target: { count: 3, sets: [t(240, 5)], differ: false } });
+    expect(await screen.findByText('109 kg × 5')).toBeInTheDocument();
+    await seeded({ weight: 109, reps: 5 });
+  });
+
   it('takes a weight the target leaves blank from last time', async () => {
     renderExerciseDetail({ target: { count: 3, sets: [t(null, 12)], differ: false } });
     await seeded({ weight: 50, reps: 12 });
@@ -4169,6 +4177,6 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
   it('dates a best set added to a past workout by that day', async () => {
     listSessionSets.mockResolvedValue([{ id: 5, exerciseId: exercise.id, weight: 145, reps: 5, unit: 'lb' }]);
     const { container } = renderExerciseDetail({ editingSessionId: 9, editingStartedAt: '2025-09-30T18:00:00' });
-    await waitFor(() => expect([...container.querySelectorAll('.summary-card')].map((card) => card.textContent).join()).toMatch(/Est. 1RM · Sep 30, 2025/));
+    await waitFor(() => expect([...container.querySelectorAll('.summary-card')].map((card) => card.textContent).join()).toMatch(/Est. 1RMSep 30, 2025/));
   });
 });

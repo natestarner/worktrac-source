@@ -67,7 +67,7 @@ export function WeekBox({ id, week, number, names, open, canDrag, dropping, onTo
 
 // One workout: the routine builder's compact row. The grip carries the drag and the arrow keys; the rest of the
 // row is one button. `numbers`: what it aims for only that week, or null.
-export function WorkoutRow({ row, numbers, name, position, exercise, onOpen, onStep }) {
+export function WorkoutRow({ row, unsaved = false, numbers, name, position, exercise, onOpen, onStep }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key });
   return (
     <li
@@ -96,6 +96,7 @@ export function WorkoutRow({ row, numbers, name, position, exercise, onOpen, onS
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
             {numbers && <span className="routine-step-summary program-week-names">{numbers}</span>}
+            {unsaved && <span className="routine-step-summary program-week-names">Not saved yet</span>}
           </span>
           <IconChevronRight size={18} className="routine-step-chevron" />
         </button>

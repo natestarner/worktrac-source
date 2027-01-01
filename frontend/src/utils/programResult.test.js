@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY, planOf } from './programPlan';
-import { movedTo, planAfter, programResult, sinceTheStart, weekPiles } from './programResult';
+import { movedTo, planAfter, programResult, sinceTheStart, timeOfSlot, weekPiles } from './programResult';
 import { routinesDone } from './routineTrends';
 
 const HOUR = 3_600_000;
@@ -170,5 +170,53 @@ describe('a workout moved to another day in History', () => {
     // The same day's, in another program with a routine of the same name.
     const others = inWeek(workout(7, { Squat: [set(95)] }), 1, 6);
     expect(sinceTheStart(plan, routinesDone([second, others]), 'lb').rows).toEqual([]);
+  });
+
+  // 2.7's end user test, NUM-F2: the one done alone that day stood in for it.
+  it('wins over the same routine done alone on the day it was first recorded', () => {
+    const alone = workout(7, { Squat: [set(10)] });
+    const first = inWeek(workout(4, { Squat: [set(20)] }), 1);
+    expect(sinceTheStart(plan, routinesDone([second, alone, first]), 'lb').rows[0].text).toBe('20 → 30 lb');
+    // Moved on the same day, to before the one done alone.
+    const sameDay = inWeek(workout(6.9, { Squat: [set(20)] }), 1);
+    expect(sinceTheStart(plan, routinesDone([second, alone, sameDay]), 'lb').rows[0].text).toBe('20 → 30 lb');
+  });
+});
+
+// 2.7's end user test, PRG-F1: a run keeps the week's number of that day, and the weeks left are counted anew.
+describe('a program whose weeks changed since', () => {
+  const inWeek = (session, week) => ({ ...session, runs: session.runs.map((r) => ({ ...r, program: { id: 5, name: 'Plan', week } })) });
+  const entry = (key, days, workoutId) => ({ key, kind: ENTRY.DONE, lap: 1, workoutId, routineName: 'Legs', happenedAt: at(days, 1) });
+  const weeks = (...ids) => ids.map((id, i) => ({ id, week: i + 1, routineId: 1, name: 'Legs' }));
+  const planWith = (workouts, entries) => planOf({ id: 5, timesAround: 1, workouts, mine: { entries } });
+  const entries = [entry('a', 0, 11), entry('b', 7, 12), entry('c', 14, 13)];
+  const three = [inWeek(workout(14, { Squat: [set(30)] }), 3), inWeek(workout(7, { Squat: [set(25)] }), 2), inWeek(workout(0, { Squat: [set(20)] }), 1)];
+  const series = (plan, history) => sinceTheStart(plan, routinesDone(history), 'lb').rows[0]?.series;
+
+  it('keeps each workout’s own sets after a week is removed or moved', () => {
+    expect(series(planWith(weeks(11, 12, 13), entries), three)).toEqual([20, 25, 30]);
+    expect(series(planWith(weeks(12, 13), entries), three)).toEqual([25, 30]);
+    expect(series(planWith(weeks(12, 11, 13), entries), three)).toEqual([20, 25, 30]);
+    expect([...movedTo(planWith(weeks(12, 13), entries), routinesDone(three))]).toEqual([]);
+  });
+
+  it('also when two weeks were done on one day', () => {
+    const sameDay = [entry('a', 0, 11), { ...entry('b', 0, 12), happenedAt: at(0, 3) }];
+    const both = [inWeek(workout(1 / 12, { Squat: [set(25)] }), 2), inWeek(workout(0, { Squat: [set(20)] }), 1)];
+    const only = planWith(weeks(12), sameDay);
+    expect(programResult(only, routinesDone(both)).seconds).toBe(1800);
+    expect(timeOfSlot(only, routinesDone(both), only.weeks[0].slots[0]).startedAt).toBe(at(1 / 12));
+  });
+
+  it('finds one that was moved to another day too, and never takes a removed week’s for it', () => {
+    const plan = planWith(weeks(12, 13), entries);
+    const slot = plan.weeks[0].slots[0];
+    const moved = [three[0], inWeek(workout(5, { Squat: [set(25)] }), 2), three[2]];
+    // Nothing else done that week says what it was called then: no sets, rather than another week's.
+    expect(timeOfSlot(plan, routinesDone(moved), slot)).toBeNull();
+    const two = [...weeks(12, 13), { id: 14, week: 1, routineId: 2, name: 'Pull' }];
+    const pull = inWeek(workout(8, { Row: [set(40)] }, { routineId: 2, routineName: 'Pull' }), 2);
+    const known = planWith(two, [...entries, { ...entry('d', 8, 14), routineName: 'Pull' }]);
+    expect(timeOfSlot(known, routinesDone([pull, ...moved]), known.weeks[0].slots[0]).startedAt).toBe(at(5));
   });
 });

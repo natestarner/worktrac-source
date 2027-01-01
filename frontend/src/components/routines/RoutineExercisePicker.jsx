@@ -138,15 +138,14 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
     onPreview: (ex) => setPreview({ id: ex.id, name: ex.name }),
   };
 
-  // Where the ticked ones go, a section at a time. All in one place says where; more than one lists them.
+  // Where the ticked ones go, a section at a time. All in one place says where. With more than one the button says only how
+  // many, since a list of places ran off both its ends (2.7's end user test, RTN-F6): the sections say what goes where.
   const adding = SECTIONS.map((s) => ({ section: s, ids: selected.filter((id) => tickedIn[id] === s) })).filter((g) => g.ids.length > 0);
   const only = adding.length === 1 ? adding[0].section : null;
   const intoMain = (n) => (!mainCircuit || mainCircuit.own ? '' : circuitId !== NEW_CIRCUIT ? ` to ${mainCircuit.name}` : (['', '', ' as a superset'][n] ?? ' as a circuit'));
-  const addWords =
-    only === MAIN
-      ? `Add ${selected.length}${intoMain(selected.length)}`
-      : `Add ${adding.map((g) => `${g.ids.length} to ${SECTION_NAMES[g.section].toLowerCase()}`).join(', ')}`;
-  const addLabel = only == null ? undefined : only !== MAIN ? `Add ${selected.length} to the ${SECTION_NAMES[only].toLowerCase()}` : intoMain(selected.length) ? undefined : `Add ${selected.length} to the routine`;
+  const places = adding.map((g) => `${g.ids.length} to ${SECTION_NAMES[g.section].toLowerCase()}`).join(', ');
+  const addWords = only === MAIN ? `Add ${selected.length}${intoMain(selected.length)}` : only == null ? `Add ${selected.length} exercises` : `Add ${places}`;
+  const addLabel = only == null ? `${addWords}: ${places}` : only !== MAIN ? `Add ${selected.length} to the ${SECTION_NAMES[only].toLowerCase()}` : intoMain(selected.length) ? undefined : `Add ${selected.length} to the routine`;
 
   const pills = section === MAIN && circuits && (
     <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label="Add to superset or circuit">

@@ -25,6 +25,7 @@ import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { formatRestTime } from '../../utils/datetime';
+import { targetIn } from '../../utils/formulas';
 import {
   CIRCUIT_ROUNDS_MAX,
   COUNTDOWN,
@@ -808,6 +809,7 @@ function BuilderPage({
       <StepRow
         key={row.key}
         row={row}
+        unit={defaultUnit}
         index={index}
         total={rows.length}
         rounds={roundsAt(draft, row)}
@@ -1170,7 +1172,7 @@ function circuitChoices(draft, nameOf, asked) {
 // every scroll) and the arrow keys. The rest of the row is ONE button that opens the step's editor,
 // named "Details: {name} (3 of 7)" like the chevron it replaced. Under it, on a timed routine, the
 // rest after the step once it has one ("Rest 0:15"; until then it is set from the sheets), inside the same list item so it moves with its step.
-function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, own, onPickAfter, onOpen, onPickTime, onMoveByKey }) {
+function StepRow({ row, unit, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, own, onPickAfter, onOpen, onPickTime, onMoveByKey }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.key,
     disabled: locked,
@@ -1183,7 +1185,7 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const aimed = aimedRow(row);
+  const aimed = targetIn(aimedRow(row), unit);
   // "3 sets · 1:00 · rest 0:30 between", for one on its own.
   const [setCount, between] = own ? ownSets(rounds, roundRestOf(own.circuit)) : [];
   const target = timed ? stepSummary(aimed, doing, rounds) : (stepTargetText(aimed, doing, rounds) ?? (sectionOf(row) === MAIN ? optionalTargets(doing, rounds > 1) : null));
@@ -1404,7 +1406,7 @@ function StepEditor({
           About this exercise
         </Button>
       )}
-      <div className="step-editor-buttons">
+      <div className="step-editor-buttons when-foot">
         {!locked && (
           <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
             Duplicate

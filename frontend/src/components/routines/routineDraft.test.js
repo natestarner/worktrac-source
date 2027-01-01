@@ -226,10 +226,15 @@ describe('routineDraft', () => {
       expect(routineRequest(theirs, 'lb').exercises[0]).toMatchObject({ targetReps: null });
     });
 
-    it('a weight keeps the unit it was written in', () => {
+    // The boxes show the account's unit whatever a target was written in (StepTargets.jsx).
+    it('a weight typed is in the account’s unit, and one left alone keeps the unit it was written in', () => {
       const draft = draftFromRoutine(routine);
-      const next = setRowTarget(draft, draft.rows[0].key, { targetWeight: 140 }, 'lb');
-      expect(next.rows[0].targetUnit).toBe('kg');
+      const key = draft.rows[0].key;
+      expect(setRowTarget(draft, key, { targetWeight: 140 }, 'lb').rows[0].targetUnit).toBe('lb');
+      expect(setRowTarget(draft, key, { targetReps: 9 }, 'lb').rows[0].targetUnit).toBe('kg');
+      const sets = [20, 25].map((targetWeight) => ({ targetWeight, targetReps: 8, targetUnit: 'kg' }));
+      const each = { ...draft, timed: false, rows: [{ ...draft.rows[0], targetSets: sets, targetSetCount: 2 }] };
+      expect(setRowRoundTarget(each, key, 1, { targetWeight: 60 }, 'lb').rows[0].targetSets.map((t) => [t.targetWeight, t.targetUnit])).toEqual([[20, 'kg'], [60, 'lb']]);
     });
   });
 });

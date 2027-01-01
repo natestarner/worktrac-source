@@ -208,7 +208,7 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 // Who, from where, and on which days: one sheet with everything already answered. `doing` names the program each
 // person is doing now, which this one stops (keeping their place). `inThis`: who is
 // in this very program already. They can't be picked, since starting it would put them back at its beginning; with the
-// person on screen among them it is for adding somebody. `reminder` goes back only if the days were opened.
+// person on screen among them it is for adding somebody. Each with why, in words (StartFor.jsx). `reminder` goes back only if the days were opened.
 // `each`: what one of them is called ("client"), where they can't see each other and each gets their own copy (Nate,
 // 2027-01-01); null where it is the one program for everybody.
 export function StartProgramSheet({ program, people, activePersonId, doing, inThis, reminder = null, each = null, onStart, onClose }) {
@@ -286,7 +286,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
               <span>
                 {p.name}
                 {doing[p.id] && <span id={`${hintId}-${p.id}`} className="who-picker-hint">This stops {doing[p.id]}. It keeps their place.</span>}
-                {inThis?.has(p.id) && <span id={`${hintId}-${p.id}`} className="who-picker-hint">Doing this now</span>}
+                {inThis?.has(p.id) && <span id={`${hintId}-${p.id}`} className="who-picker-hint">{inThis.get(p.id)}</span>}
               </span>
             </label>
           ))}

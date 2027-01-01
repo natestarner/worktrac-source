@@ -42,6 +42,7 @@ import {
   isWorkingSet,
   warmupsAsSets,
   prefillWithTarget,
+  targetIn,
   setHasNumbers,
   speedMeasure,
 } from '../../utils/formulas';
@@ -268,7 +269,7 @@ export default function ExerciseDetail({
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
     [
-      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
+      formatStepTarget(targetIn(prescribed, account?.defaultUnit), { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
       prescribedTimed ? prescribed?.note?.trim() : null,
     ]
       .filter(Boolean)
@@ -2034,19 +2035,17 @@ export default function ExerciseDetail({
             <div className="summary-card-frame">
               <div className="summary-cards-grid">
                 <div className="summary-card">
-                  <div style={cardLabelStyle}><Skeleton text="Last time" /></div>
+                  <CardLabel name={<Skeleton text="Last time" />} />
                   <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}><Skeleton text="No sets yet" /></div>
+                  <CardDateRoom />
                 </div>
                 <div className="summary-card summary-card--record is-empty">
-                  {/* With room for a date, or the hairline moves when the numbers load. */}
-                  <div className="summary-record-label" style={cardLabelStyle}>
-                    <span><Skeleton text={bestCardLabel} /><Reserved> ·</Reserved></span>
-                    <Reserved> Today</Reserved>
-                  </div>
+                  <CardLabel name={<Skeleton text={bestCardLabel} />} />
                   <div className="summary-card-value summary-record-value">
                     <Skeleton text="No PR yet" />
                     {!isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
                   </div>
+                  <CardDateRoom />
                 </div>
               </div>
             </div>
@@ -2111,7 +2110,7 @@ export default function ExerciseDetail({
                         if (view === 'target') {
                           return (
                             <div key={view} className="summary-card-page" aria-hidden={hidden || undefined} inert={hidden || undefined}>
-                              <TargetPage target={target} logged={targetSetsLogged} offer={targetOffer} paged />
+                              <TargetPage target={target} unit={defaultUnit} logged={targetSetsLogged} offer={targetOffer} paged />
                             </div>
                           );
                         }
@@ -2145,14 +2144,10 @@ export default function ExerciseDetail({
                     </div>
                   </>
                 ) : target ? (
-                  <TargetPage target={target} logged={targetSetsLogged} offer={targetOffer} />
+                  <TargetPage target={target} unit={defaultUnit} logged={targetSetsLogged} offer={targetOffer} />
                 ) : (
                   <>
-                    {/* The separator belongs to the date, not to the label: with no previous session
-                        `lastLabel` is empty and a bare "Last time ·" left a middot dangling off the
-                        end of the card -- in both themes, on the app's most-used screen. */}
-                    <div style={cardLabelStyle}>
-                      Last time{lastLabel && ` · ${lastLabel}`}
+                    <CardLabel name="Last time" date={lastLabel}>
                       {/* The last session IS the volume record, so there is no second page to
                           offer -- say so instead, with the glyph History's volume badge uses. */}
                       {lastIsBestVolume && (
@@ -2165,12 +2160,13 @@ export default function ExerciseDetail({
                           <PrBadge type="sessionVolume" size={11} />
                         </span>
                       )}
-                    </div>
+                    </CardLabel>
                     {shownLast ? (
                       <CappedSetPills key={exercise.id} sets={shownLast.sets} distanceStyle={distanceStyle} />
                     ) : (
                       <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>No sets yet</div>
                     )}
+                    {!lastLabel && <CardDateRoom />}
                   </>
                 )}
               </div>
@@ -2178,16 +2174,8 @@ export default function ExerciseDetail({
                   (1.5 test pass). */}
               {showsRecord && (
               <div className={`summary-card summary-card--record${effectiveBest ? '' : ' is-empty'}`}>
-                {/* The separator belongs to the date, for the same reason it does on the "Last
-                    time" side: a best merged from a set that predates this field (a query cache
-                    written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
-                    middot dangling. Two pieces, so a narrow card breaks between them. */}
-                <div className="summary-record-label" style={cardLabelStyle}>
-                  <span>{bestCardLabel}{bestDateLabel ? ' ·' : !effectiveBest && <Reserved> ·</Reserved>}</span>
-                  {/* The space between them, not inside one: Safari can't break at a space it was told to hold. */}
-                  {' '}
-                  {bestDateLabel ? <span>{bestDateLabel}</span> : !effectiveBest && <Reserved>Today</Reserved>}
-                </div>
+                {/* A best merged from a set that predates this field (a query cache written before it shipped) has no date. */}
+                <CardLabel name={bestCardLabel} date={bestDateLabel} />
                 {distanceRecords ? (
                   <ul className="distance-records">
                     {distanceRecords.map((record) => (
@@ -2206,6 +2194,7 @@ export default function ExerciseDetail({
                     {!effectiveBest && !isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
                   </div>
                 )}
+                {!bestDateLabel && !distanceRecords && <CardDateRoom />}
               </div>
               )}
             </div>
@@ -2799,8 +2788,33 @@ function Reserved({ className, children }) {
   return <span className={['reserved', className].filter(Boolean).join(' ')} aria-hidden="true">{children}</span>;
 }
 
-function TargetPage({ target, logged, offer = null, paged = false }) {
-  const { count, sets, differ } = target;
+// "EST. 1RM" and under it "DEC 21, 2026". ⚠️ Never on one line with a "·" between them: with a year in it the date
+// dropped below on most phones and left the dot behind, and on the small ones Log set moved down as the numbers
+// loaded, under the thumb (2.7's end user test, LOOK-F2 and AUTO-1). A card with no date keeps its line's room, below
+// the value, so it is as tall with one as without (CardDateRoom).
+function CardLabel({ name, date = null, children = null }) {
+  return (
+    <div className="summary-card-label" style={cardLabelStyle}>
+      <div>
+        {name}
+        {children}
+      </div>
+      {date && <div>{date}</div>}
+    </div>
+  );
+}
+
+function CardDateRoom() {
+  return (
+    <div style={{ ...cardLabelStyle, marginBottom: 0 }}>
+      <Reserved>Today</Reserved>
+    </div>
+  );
+}
+
+function TargetPage({ target, unit, logged, offer = null, paged = false }) {
+  const { count, differ } = target;
+  const sets = target.sets.map((set) => targetIn(set, unit)); // as the box under it
   const done = count != null && logged >= count;
   // Pills that share a unit say it once, beside the label: with it in every pill, three sets stack one
   // to a line on a phone and push Log set under the bottom bar.

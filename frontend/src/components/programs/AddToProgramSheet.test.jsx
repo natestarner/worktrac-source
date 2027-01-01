@@ -14,7 +14,7 @@ let opened = null;
 vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: held, active: null }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: () => ({ routines: [push], everyRoutine: [push] }) }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ programDraft }) }));
-vi.mock('./useOpenProgramBuilder', () => ({ useOpenProgramBuilder: () => ({ openProgramBuilder: (id, draft) => { opened = { id, draft: draft() }; } }) }));
+vi.mock('./useOpenProgramBuilder', () => ({ useOpenProgramBuilder: () => ({ openProgramBuilder: (id, draft, into) => { opened = { id, draft: draft(), into }; } }) }));
 
 const names = (draft) => draft.weeks.map((w) => w.rows.map((r) => r.name));
 const tap = (name) => fireEvent.click(screen.getByRole('button', { name }));
@@ -31,7 +31,7 @@ it('asks which program and which week, and opens the builder with it there', () 
   expect(screen.queryByText('Coach’s')).toBeNull(); // somebody else's to change
   tap(/^Strong/);
   tap(/^Week 2/);
-  expect(opened.id).toBe(3);
+  expect(opened).toMatchObject({ id: 3, into: 1 });
   expect(names(opened.draft)).toEqual([['Legs'], ['Legs', 'Push']]);
 });
 

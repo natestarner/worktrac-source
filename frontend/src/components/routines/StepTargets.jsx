@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
+import { targetIn } from '../../utils/formulas';
 import { SETS_MAX, setCountOf, targetFieldsFor } from '../../utils/timedSteps';
 import IconButton from '../shared/IconButton';
 import { IconMinus, IconPlus } from '../shared/icons';
@@ -169,12 +170,12 @@ export function SetTargets({ row: own, exercise, position, label, rounds, noun, 
 function TargetLines({ row, exercise, position, each, noun, all, range, defaultUnit, onTarget, onRoundTarget }) {
   const fields = fieldsOf(exercise);
   if (!fields.weight && !fields.reps) return null;
-  const unit = targetUnitOf(row, defaultUnit);
+  const unit = defaultUnit ?? targetUnitOf(row);
   const boxes = (target, name, onCommit) => ({
     weight: fields.weight && (
       <TargetField
         ariaLabel={`Target weight${name}: ${position}`}
-        value={target.targetWeight}
+        value={targetIn(target, unit).targetWeight}
         decimal
         onCommit={(targetWeight) => onCommit({ targetWeight })}
       />

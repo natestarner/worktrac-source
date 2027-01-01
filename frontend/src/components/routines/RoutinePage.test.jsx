@@ -234,6 +234,10 @@ describe('RoutinePage', () => {
     // Rests that are run: none after a section's last step. Someone else's target is never shown as yours.
     expect([...container.querySelectorAll('.plan-rest')].map((r) => r.textContent)).toEqual(['Rest 0:15']);
     expect([...container.querySelectorAll('.routine-page-step-target')].map((t) => t.textContent)).toEqual(['20 lb × 10']);
+    // In the household's unit now, whatever it was written in (2.7's end user test, JRN-F4).
+    useAuth.mockReturnValue({ account: { defaultUnit: 'kg' }, people: [{ id: 7, name: 'Nate' }] });
+    renderPage(9);
+    expect(screen.getByText('9 kg × 10')).toBeInTheDocument();
   });
 
   // Nate, 2026-12-28: only a circuit has a box; the exercises around it are rows, several sets of one too.

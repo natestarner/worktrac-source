@@ -6,6 +6,7 @@
 //   plan     the program's own sets and reps for it (V227), standing in for the routine's plan. A person's own
 //            targets in the routine are never put aside for them (utils/planTargets.js).
 
+import { targetIn } from './formulas';
 import { planByStep, withPlan } from './planTargets';
 import { planOf } from './programPlan';
 import { stepAsDone, writtenStep } from './stepAlternatives';
@@ -49,10 +50,10 @@ export function withWeekTargets(routine, workout) {
 }
 
 /** A workout's own numbers in a line, "35 lb × 10, 4 sets", for the builder's row (Nate, 2027-01-01), or null for none. */
-export function ownNumbersText(routine, { targets, plan }, exerciseOf) {
+export function ownNumbersText(routine, { targets, plan }, exerciseOf, unit = null) {
   const week = withWeekTargets(routine && { ...routine, exercises: routine.exercises.map((step) => ({ ...writtenStep(step), chosen: null })) }, { targets, plan });
   const says = (week?.exercises ?? []).filter((step) => step.weekTarget).map(withPlan).map((step) => {
-    const args = [step, exerciseOf(step.exerciseId), roundsAt(week, step)];
+    const args = [targetIn(step, unit), exerciseOf(step.exerciseId), roundsAt(week, step)];
     return timedTargetText(...args) ?? stepTargetText(...args);
   }).filter(Boolean);
   return says.length > 0 ? says.join(', ') : null;

@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { formatRestTime } from '../../utils/datetime';
+import { targetIn } from '../../utils/formulas';
 import {
   COUNTDOWN,
   MAIN,
@@ -31,11 +32,11 @@ import { haveSeenAlternatives, markAlternativesSeen } from './alternativesSeen';
 // The steps as the builder, the player's list and the review draw them (RoutineParts; Nate, 2026-12-26: one
 // routine had four looks). Sections, rounds, times and rests only on a timed routine: on a standard one
 // they are not played (Nate, Dec 13), so its steps are one box. Each step says this person's own target,
-// if they have one; a shared link's steps carry none.
+// if they have one, in the household's `unit`; a shared link's steps carry none.
 //
 // A step with alternatives is a button, to its sheet: choosing yours (`onChoose`), or only looking, at what a link
 // shares (`shared`: 'routine' or 'program', whichever has to be added first) and at one of somebody you can't log for.
-export default function RoutineSteps({ routine, exerciseById, onChoose = null, shared = null }) {
+export default function RoutineSteps({ routine, exerciseById, unit = null, onChoose = null, shared = null }) {
   const [openId, setOpenId] = useState(null);
   const [seen, setSeen] = useState(() => haveSeenAlternatives(routine.id));
   const open = (step) => {
@@ -66,6 +67,7 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
                 key={step.id ?? `${step.exerciseId}-${i}`}
                 step={step}
                 exercise={exerciseById.get(step.exerciseId)}
+                unit={unit}
                 timed={timed}
                 rounds={plays}
                 own={own}
@@ -177,8 +179,8 @@ function AlternativesSheet({ step, exerciseById, shared, onChoose, onClose }) {
   );
 }
 
-function Step({ step, exercise, timed, rounds, own: [sets, between], rest, onOpen }) {
-  const numbers = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise, rounds);
+function Step({ step, exercise, unit, timed, rounds, own: [sets, between], rest, onOpen }) {
+  const numbers = (timed ? timedTargetText : stepTargetText)(targetIn(step, unit), exercise, rounds);
   const target = [sets, numbers, between].filter(Boolean).join(' · ');
   return (
     <li className="routine-step plan-item">
