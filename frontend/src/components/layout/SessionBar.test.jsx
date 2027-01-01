@@ -65,6 +65,17 @@ vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [
 // The Routines list, for the routine sheet's "Nth time" (phase 1d).
 vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: [], active: null }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// The program a workout is part of (useProgramAfter.test.js); its page is ProgramFinish.test.jsx's.
+let mockProgram = null;
+vi.mock('../programs/useProgramAfter', () => ({ useProgramAfter: () => mockProgram }));
+vi.mock('../programs/ProgramFinish', () => ({
+  default: ({ finishers, goesOn, onClose }) => (
+    <div role="dialog" aria-label="Program finished">
+      {finishers[0].personName} {finishers[0].program.name}{goesOn && ', goes on'}
+      <button type="button" onClick={onClose}>Done</button>
+    </div>
+  ),
+}));
 // The running self-paced routine, null for none; its progress is routineProgress.test.js's.
 vi.mock('../../hooks/useRunningRoutine', () => ({ useRunningRoutine: vi.fn(() => null) }));
 // The routine's own contents are RoutineBar.test.jsx's; here, that the bar draws them and what it hands over.
@@ -900,6 +911,48 @@ describe('SessionBar end routine', () => {
       expect(tryForceUpdate).not.toHaveBeenCalled();
       expect(ui.showToast).not.toHaveBeenCalled();
       expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
+    });
+
+    // Nate, 2027-01-01: finishing a whole program has a page of its own, whichever way the last routine ends.
+    describe('that finishes its program', () => {
+      beforeEach(() => {
+        mockProgram = { programId: 1, name: 'Strong Base', done: 12, total: 12, finished: true };
+      });
+      afterEach(() => {
+        mockProgram = null;
+      });
+      const open = () => {
+        const appState = baseAppState({ routineRun: run });
+        useAppState.mockReturnValue(appState);
+        const ui = baseUI();
+        mockUI(ui, doneSheet);
+        render(<SessionBar />);
+        return { appState, ui };
+      };
+
+      it('asks with the ordinary card, and the page comes once it has ended', async () => {
+        const { ui } = open();
+        expect(screen.getByRole('dialog')).toHaveTextContent(/12sets.*Strong Base12 of 12 done/);
+        fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
+        await waitFor(() => expect(endWorkout).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('dialog', { name: 'Program finished' })).toHaveTextContent('Nate Strong BaseDone');
+        // The update and the rating ask wait for it to close.
+        expect(tryForceUpdate).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(tryForceUpdate).toHaveBeenCalledTimes(1);
+        expect(ui.showToast).not.toHaveBeenCalled();
+      });
+
+      it('comes with the workout carrying on too, which nothing then interrupts', () => {
+        const { appState } = open();
+        fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
+        expect(appState.endRoutine).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('dialog', { name: 'Program finished' })).toHaveTextContent('goes on');
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(endWorkout).not.toHaveBeenCalled();
+        expect(tryForceUpdate).not.toHaveBeenCalled();
+      });
     });
 
     // The card was on the question, so nothing follows it, however the workout began (a run from an

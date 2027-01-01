@@ -17,7 +17,8 @@ import { possessive } from '../../utils/routineUpdate';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
-import { WorkoutEndCard, useProgramAfter } from '../programs/WorkoutEndCard';
+import ProgramFinish from '../programs/ProgramFinish';
+import { useProgramAfter } from '../programs/useProgramAfter';
 import { usedRoutine } from '../routines/workoutDraft';
 import { fileAway } from './finishMotion';
 import AddPersonModal from './AddPersonModal';
@@ -26,6 +27,7 @@ import BeatNextTime from './BeatNextTime';
 import Button from './Button';
 import Modal from './Modal';
 import ReadOnlyWrap from './ReadOnlyWrap';
+import WorkoutCard from './WorkoutCard';
 import { IconClipboardList } from './icons';
 
 // What "End workout" on the session bar opens: ONE sheet that asks the question and shows the
@@ -59,8 +61,9 @@ import { IconClipboardList } from './icons';
 // even when the workout began before the routine: that case used to show a thin card of the
 // routine's steps, and then the workout's own card after the choice, two sheets in a row.
 //
-// The one other card is a program's: the workout that finishes a program shows what the program came to in its
-// place (WorkoutEndCard.jsx).
+// One of a program's says which, how far along it is, and when it was the last of its week. The workout that finishes
+// the whole program is followed by a page of its own in place of "Workout done" (programs/ProgramFinish.jsx), also
+// when only the routine was ended.
 //
 // ## What follows the End
 //
@@ -180,7 +183,7 @@ export default function EndWorkoutSheet({
   routine = null,
   canEndWorkout = true,
   // Ended already, on the Apple Watch: `{ tiles, headline, toBeat, program, reviewDue, at }` as captured there the
-  // moment before (components/watch/WatchFinish.jsx). The sheet opens on "Workout done", the state an End here
+  // moment before (components/watch/WatchFinish.jsx), or `{ finishers, reviewDue }` after a timed routine's finish. The sheet opens on "Workout done", the state an End here
   // leaves it in, and everything after is the same.
   ended = null,
   onCancel,
@@ -251,10 +254,12 @@ export default function EndWorkoutSheet({
   const canSaveAsRoutine = !routine && hasSets && entries.length >= exerciseCount && !usedRoutine(entries);
 
   const householdAsk = useHouseholdAsk();
+  const finishersOf = (ended) => (ended?.finished ? [{ personId, personName, date: today, program: ended }] : null);
 
   function handleEnd({ saveAs = null } = {}) {
     // Captured first, while the workout is still live in every cache it is read from.
     const captured = { tiles: asking?.tiles ?? tiles, headline, program, toBeat };
+    const finishers = hasSets && !saveAs ? finishersOf(program) : null;
     endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer: () => setRestTimer({}) });
     // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
     tryHaptic('complete');
@@ -264,11 +269,11 @@ export default function EndWorkoutSheet({
     const reviewDue = noteWorkoutEnded({ setCount });
     const hadSets = !!captured.tiles;
     // The question showed the card, so "Workout done" follows only with something new to say under it.
-    const staysOpen = hadSets && (!!toBeat || householdAsk.due) && !saveAs;
+    const staysOpen = hadSets && (!!toBeat || householdAsk.due || !!finishers) && !saveAs;
     // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
     onEnded({ hadSets, staysOpen });
     if (staysOpen) {
-      setDone({ ...captured, reviewDue });
+      setDone({ ...captured, finishers, reviewDue });
       return;
     }
     if (!saveAs) fileAway(content.current);
@@ -287,6 +292,16 @@ export default function EndWorkoutSheet({
     onClose({ reviewDue: done?.reviewDue ?? false });
   };
 
+  // The routine ended, the workout carries on: a finished program is said now, since the End to come knows nothing of it.
+  function handleEndRoutineOnly() {
+    const finishers = finishersOf(program);
+    if (finishers) setDone({ finishers, goesOn: true });
+    onEndRoutineOnly({ staysOpen: !!finishers });
+  }
+
+  const finishers = done && (done.finishers ?? finishersOf(done.program));
+  if (finishers) return <ProgramFinish finishers={finishers} goesOn={done.goesOn} onClose={() => onClose({ reviewDue: done.reviewDue ?? false })} />;
+
   if (addingPerson) return <AddPersonModal onClose={close} />;
 
   // The workout's card: live while asking, captured on "Workout done". On the routine form the
@@ -303,7 +318,7 @@ export default function EndWorkoutSheet({
   const arrives = !done || done === ended;
   const cardFor = ({ tiles, headline }) => (
     <div className="end-sheet-card">
-      <WorkoutEndCard
+      <WorkoutCard
         program={done ? done.program : program}
         personName={personName}
         date={today}
@@ -371,7 +386,7 @@ export default function EndWorkoutSheet({
             {/* The two fit the card at its 380px with a slimmer inset, and stack where a phone is narrower
                 still: at the full one, End workout ran past the card's edge. */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-              <Button variant="quiet" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+              <Button variant="quiet" size="lg" onClick={handleEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                 Keep logging
               </Button>
               <ReadOnlyWrap personId={personId}>
@@ -392,7 +407,7 @@ export default function EndWorkoutSheet({
               personId={personId}
               canEndWorkout={canEndWorkout}
               onEndBoth={() => handleEnd()}
-              onEndRoutineOnly={onEndRoutineOnly}
+              onEndRoutineOnly={handleEndRoutineOnly}
               onBack={onCancel}
             />
           </>

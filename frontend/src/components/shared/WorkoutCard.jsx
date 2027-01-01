@@ -31,7 +31,7 @@ function Headline({ text, emphasis }) {
 // index.css; the --brand-card-* tokens). The same object in light and dark mode, like the
 // home-screen icon it matches. The mark in its corner is HuddleMark, never a third copy of the
 // geometry (frontend-core.md), with its hairline pinned off: the ground is dark in both themes.
-// `program`: the one this workout is part of, and how far along it is with this one done (programs/WorkoutEndCard.jsx).
+// `program`: the one this workout is part of, and how far along it is with this one done (programs/useProgramAfter.js).
 // `arrives`: its numbers count in as it comes up (finishMotion.js).
 export default function WorkoutCard({ personName, date, tiles, headline, program = null, arrives = false }) {
   const ref = useArrival(buildCard, { slower: FINISH_PACE, on: arrives });
@@ -64,6 +64,12 @@ export default function WorkoutCard({ personName, date, tiles, headline, program
             <strong>{doneText(program)}</strong>
           </div>
           <ProgramBar plan={program} />
+          {program.week && (
+            <p className="brand-card__program-week">
+              <strong>Week {program.week} done</strong>
+              {program.next && ` · ${program.next} is next`}
+            </p>
+          )}
         </div>
       )}
     </div>

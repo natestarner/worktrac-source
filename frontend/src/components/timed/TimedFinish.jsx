@@ -12,11 +12,11 @@ import { runElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { doneLines, exercisesIn, lineTakesReps, needsWeight, repsLogged, reviewWrites } from '../../utils/timedReview';
 import { WARMUP } from '../../utils/timedSteps';
 import { finishLine } from '../../utils/timedFinish';
-import { WorkoutEndCard, useProgramAfter } from '../programs/WorkoutEndCard';
+import { useProgramAfter } from '../programs/useProgramAfter';
 import AddPersonModal from '../shared/AddPersonModal';
 import AddPersonRow from '../shared/AddPersonRow';
 import Button from '../shared/Button';
-import { CardPager } from '../shared/WorkoutCard';
+import WorkoutCard, { CardPager } from '../shared/WorkoutCard';
 import { fileAwayFromPage } from '../shared/finishMotion';
 import { followPath } from './playRoutes';
 import { usePlayPeople } from './playPeople';
@@ -61,6 +61,8 @@ export default function TimedFinish() {
   }, []);
   const [shown, setShown] = useState(0);
   const [adding, setAdding] = useState(false);
+  // What each person's card knows about their program, for the page after a finished one.
+  const programs = useRef(new Map());
 
   // Who did it HERE: someone following on their own phone has their own finish there (phase 6).
   const did = run.people.filter((p) => p.to == null && !p.away);
@@ -83,7 +85,10 @@ export default function TimedFinish() {
     const setCount = who ? setsDone(review.linesOf(who.personId)) : 0;
     // Finishing with the offer on the page is an answer to it.
     if (end && askForPerson) householdAsk.decline();
-    save({ end, setCount, beforeLeaving: end ? () => fileAwayFromPage(page.current) : undefined });
+    const finishers = cards
+      .map(({ personId }) => ({ personId, personName: review.nameOf(personId), date: finishedOn(run), program: programs.current.get(personId) }))
+      .filter(({ program }) => program?.finished);
+    save({ end, setCount, finishers, beforeLeaving: end && !finishers.length ? () => fileAwayFromPage(page.current) : undefined });
   }
 
   const burst = useMemo(
@@ -131,6 +136,7 @@ export default function TimedFinish() {
               lines={review.linesOf(person.personId)}
               rows={review.rowsByPerson[person.personId]}
               arrives={arrives && cards.length === 1}
+              onProgram={(program) => void programs.current.set(person.personId, program)}
             />
           ))}
         </CardPager>
@@ -224,9 +230,11 @@ function missingText(review) {
 
 const setsDone = (lines) => lines.flatMap((l) => l.rounds).filter((r) => (r.ticked || r.saved) && r.section !== WARMUP).length;
 
+const finishedOn = (run) => localeFormat(new Date(run.endedAt ?? Date.now()), CARD_DATE);
+
 // One person's card. Their workout's, when it holds the routine; otherwise (it ended meanwhile, or a newer one began)
 // the routine's alone, which has nothing to be compared with here.
-function FinishCard({ run, person, personName, lines, rows, arrives }) {
+function FinishCard({ run, person, personName, lines, rows, arrives, onProgram }) {
   const { personId } = person;
   const queryClient = useQueryClient();
   const { session } = useLiveSession(personId);
@@ -245,12 +253,15 @@ function FinishCard({ run, person, personName, lines, rows, arrives }) {
     [person.runKey, person.program, run.routineId, run.routineName],
   );
   const program = useProgramAfter(personId, person.program ? facts : null, card.stats);
+  useEffect(() => {
+    onProgram(program);
+  });
   const alone = sessionRecapTiles({ exerciseCount: exercisesIn(doneLines(lines)), setCount: setsDone(lines), elapsedMs: runElapsedMs(run) });
   return (
-    <WorkoutEndCard
+    <WorkoutCard
       program={program}
       personName={personName}
-      date={localeFormat(new Date(run.endedAt ?? openedAt), CARD_DATE)}
+      date={finishedOn(run)}
       tiles={(mine && card.tiles) || alone}
       headline={mine ? card.headline : null}
       arrives={arrives}

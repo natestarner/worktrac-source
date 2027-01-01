@@ -9,7 +9,7 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets } from '../../lib/native';
 import { noteWorkoutEnded } from '../../lib/reviewPrompt';
 import { useExerciseScreen } from '../log/useExerciseScreen';
-import { useProgramAfter } from '../programs/WorkoutEndCard';
+import { useProgramAfter } from '../programs/useProgramAfter';
 
 // A workout finished on the Apple Watch ends here, and the iPhone shows the card an End on the iPhone shows:
 // "It shouldn't matter where that finish or done tap came from" (Nate, 2026-12-29). No exceptions and no words

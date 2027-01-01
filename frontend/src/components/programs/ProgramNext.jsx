@@ -43,7 +43,7 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
             <div className="program-row-sub">{count(plan.done, 'workout')} done</div>
           </div>
           <div className="program-over-actions">
-            <Button size="sm" onClick={startOver}>Do it again</Button>
+            <Button size="sm" onClick={() => startOver()}>Do it again</Button>
             <OfflineDisabledWrap message="Closing a program needs a connection.">
               <Button size="sm" variant="quiet" onClick={() => stop()}>Close</Button>
             </OfflineDisabledWrap>

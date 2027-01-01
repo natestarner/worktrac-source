@@ -213,7 +213,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
     </OfflineDisabledWrap>
   );
   const starts = canWrite && (doing ? (
-    plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
+    plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.startOver()}>Do it again</Button>
   ) : (
     <StartProgram program={program} personId={activePersonId} onStarted={showWeeks} />
   ));
@@ -309,7 +309,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onDays={() => setOpen('days')}
           onRepeat={() => actions.repeat(plan.current)}
           onGoTo={() => setOpen('week')}
-          onStartOver={actions.startOver}
+          onStartOver={() => actions.startOver()}
           onAddSomeone={canAdd ? () => setOpen('add') : null}
           onStop={() => actions.stop(`${program.name} stopped. Your place is kept.`)}
           onShare={program.canShare === true ? () => setOpen('share') : null}

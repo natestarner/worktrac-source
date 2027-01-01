@@ -1,15 +1,15 @@
 import { formatRestTime } from './datetime';
 import { hasDistance } from './distance';
 import { convertWeight, displayWeight, isAssisted, ranksOnValue, weightLb } from './formulas';
+import { exerciseImageSrc } from './exerciseImage';
 import { formatDecimal } from './formatSet';
 import { ENTRY, DONE, planOf } from './programPlan';
 
-// What a program has done for somebody: what finishing it came to, for the card that ends its last workout, and what
+// What a program has done for somebody: what finishing it came to, for the page after its last workout, and what
 // went up since its first week, on its page and on Trends. Read off the History this device
 // holds, so it says the same with no signal. Whatever History can't vouch for is left out, never guessed.
 
 const HOUR_MS = 60 * 60 * 1000;
-const WEEK_MS = 7 * 24 * HOUR_MS;
 const SAME_WORKOUT_MS = 12 * HOUR_MS;
 const MAX_LIFTS = 3;
 
@@ -160,15 +160,32 @@ export function sinceTheStart(plan, routines, unit) {
 }
 
 // `routines`: routineTrends.js#routinesDone, or null while History isn't here. `seconds` only when every workout
-// has one: a sum with some missing would read as the whole.
-export function programResult(plan, routines, now = Date.now()) {
+// has one: a sum with some missing would read as the whole. `weeks` are the program's own, as its page counts them.
+export function programResult(plan, routines) {
   const done = timesOf(plan, routines ?? new Map());
   const times = done.map((d) => d.time).filter(Boolean);
   const measured = times.length === done.length && times.every((t) => t.seconds > 0);
   return {
     workouts: plan.done,
-    weeks: Math.max(1, Math.ceil((now - Math.min(now, ...done.map((d) => d.at))) / WEEK_MS)),
+    weeks: Math.max(1, weeksDone(plan).length),
     seconds: measured ? times.reduce((sum, t) => sum + t.seconds, 0) : null,
     lifts: liftsOf(times),
   };
+}
+
+const weeksDone = (plan) => plan.weeks.filter((w) => w.done > 0);
+
+// The weeks somebody did, in at most MAX_PILES boxes for the moment they finish (programFinishMotion.js): a box a week,
+// or a few weeks to a box in a long program. `stepsOf(slot)`: its routine's exercises, for the drawings on it.
+const MAX_PILES = 4;
+const DRAWINGS = 3;
+
+export function weekPiles(plan, stepsOf) {
+  const weeks = weeksDone(plan);
+  const boxes = Math.min(MAX_PILES, weeks.length);
+  return Array.from({ length: boxes }, (_, i) => {
+    const held = weeks.slice(Math.round((i * weeks.length) / boxes), Math.round(((i + 1) * weeks.length) / boxes));
+    const pictures = [...new Set(held.flatMap((w) => w.slots).filter((s) => s.state === DONE).flatMap(stepsOf).map(exerciseImageSrc).filter(Boolean))];
+    return { from: held[0].number, to: held[held.length - 1].number, pictures: pictures.slice(0, DRAWINGS) };
+  });
 }

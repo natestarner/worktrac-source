@@ -26,8 +26,11 @@ export function useProgramActions(personId, program) {
   };
   // From the week they go to on, what was done no longer counts. So that is asked first, wherever it is tapped (Nate,
   // 2027-01-01), and only where there is something to lose.
-  const goBackTo = ({ lap, week, number }, { title, message, confirmLabel }) => {
-    const go = () => goToWeek(queryClient, { ...ids, lap, week });
+  const goBackTo = ({ lap, week, number }, { title, message, confirmLabel, then }) => {
+    const go = () => {
+      goToWeek(queryClient, { ...ids, lap, week });
+      then?.();
+    };
     if (planOf(program).weeks.some((w) => w.number >= number && w.done > 0)) openConfirm(`${message} Your workouts stay in History.`, go, { title, confirmLabel, destructive: false });
     else go();
   };
@@ -41,7 +44,7 @@ export function useProgramActions(personId, program) {
       goBackTo({ lap, week, number }, { title: `Go to week ${number}?`, message: `You start again from week ${number}.`, confirmLabel: `Go to week ${number}` }),
     repeat: ({ lap, week, number }) =>
       goBackTo({ lap, week, number }, { title: `Repeat week ${number}?`, message: `Week ${number} starts again from workout 1.`, confirmLabel: `Repeat week ${number}` }),
-    startOver: () => goBackTo({ lap: 1, week: 1, number: 1 }, { title: `Start ${program.name} over?`, message: 'You go back to week 1.', confirmLabel: 'Start over' }),
+    startOver: (then) => goBackTo({ lap: 1, week: 1, number: 1 }, { title: `Start ${program.name} over?`, message: 'You go back to week 1.', confirmLabel: 'Start over', then }),
     // Each answers true once saved, so a sheet stays open on a refusal.
     start: run(
       async (request, message) => {

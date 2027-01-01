@@ -16587,6 +16587,16 @@ button.history-group-label--program {
   background: var(--brand-card-highlight);
 }
 
+.brand-card__program-week {
+  margin: var(--space-2) 0 0;
+  color: var(--brand-card-muted);
+  font-size: var(--text-sm);
+}
+.brand-card__program-week strong {
+  color: var(--brand-card-highlight);
+  font-weight: var(--weight-semibold);
+}
+
 /* ─── The AI connector: app tiles, the consent page, Settings' app rows ───────────────────────────
    docs/architecture/ai-connector.md. The marks themselves are AiAppLogo.jsx. */
 
@@ -22015,38 +22025,6 @@ button.program-row {
 .routine-list .exercise-result {
   padding: 0 var(--space-4);
 }
-.program-finished-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.program-finished-kicker {
-  color: var(--brand-card-highlight);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.program-finished-name {
-  margin-top: var(--space-1);
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-
-.program-finished-facts {
-  margin: var(--space-3) 0 0;
-  color: var(--brand-card-muted);
-  font-size: var(--text-base);
-}
-
-.program-finished-facts strong {
-  color: var(--brand-card-highlight);
-  font-weight: var(--weight-semibold);
-}
-
 .program-finished-label {
   margin-top: var(--space-4);
   color: var(--brand-card-muted);
@@ -22060,6 +22038,7 @@ button.program-row {
 }
 
 .program-finished-lifts li {
+  position: relative;
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
@@ -22071,6 +22050,161 @@ button.program-row {
   flex-shrink: 0;
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+.program-finished-to {
+  display: inline-block;
+}
+
+/* The page after the last workout of a program (programs/ProgramFinish.jsx): a timed routine's finish, over the app. */
+.program-finish {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--color-bg);
+  outline: none;
+}
+
+.player.program-finish-page {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 512px;
+  /* The whole screen is the page's own, so nothing that moves is cut off below the status bar. */
+  min-height: 100dvh;
+  padding: calc(var(--safe-top) + var(--space-2)) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  /* What comes in from outside never makes the page longer. */
+  overflow: clip;
+}
+
+/* Nothing shows under the button as the card comes up behind it. */
+.program-finish-page .finish-actions {
+  box-shadow: 0 var(--space-8) 0 var(--color-bg);
+}
+
+.program-finish-page .finish-title {
+  overflow-wrap: anywhere;
+}
+
+.program-finish-next {
+  width: 100%;
+  min-height: 60px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.program-finish-next .settings-row-sub {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+}
+
+/* What the moment itself brings along (programs/programFinishMotion.js). */
+.program-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.program-fx-held {
+  position: absolute;
+  inset: 0;
+}
+
+.program-fx-week {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: 0 6px 18px rgba(28, 27, 25, 0.1);
+  will-change: transform;
+}
+
+.program-fx-words {
+  flex: 1;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.program-fx-week img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: #f1ece0;
+  object-fit: contain;
+}
+
+.program-fx-tick {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: var(--color-surface);
+}
+
+/* As wide as a phone, in the middle of anything wider. */
+.program-fx-bar {
+  position: absolute;
+  inset-inline: max(0px, 50% - 200px);
+  height: 150px;
+  will-change: transform;
+}
+
+.program-fx-rod {
+  position: absolute;
+  inset-inline: 14px;
+  top: 71px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(#b9b3a8, #7d776c);
+}
+
+.program-fx-stop {
+  position: absolute;
+  top: 63px;
+  width: 10px;
+  height: 24px;
+  border-radius: 3px;
+  background: #8d877b;
+}
+
+.program-fx-plate {
+  position: absolute;
+  width: 20px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), inset -5px 0 8px rgba(0, 0, 0, 0.14);
+  will-change: transform;
+}
+
+.program-fx-say {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  font-size: 30px;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.program-fx-line {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--brand-card-highlight);
+  transform-origin: 0 50%;
 }
 
 /* A Plus feature's own control, resting (components/shared/PlusLock.jsx). As tall as the field or button it stands

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY, planOf } from './programPlan';
-import { movedTo, planAfter, programResult, sinceTheStart } from './programResult';
+import { movedTo, planAfter, programResult, sinceTheStart, weekPiles } from './programResult';
 import { routinesDone } from './routineTrends';
 
 const HOUR = 3_600_000;
@@ -19,7 +19,7 @@ const workout = (days, sets, { routineId = 1, routineName = 'Legs', seconds = 18
 const done = (days, lap, extra = {}) => ({ key: `k${days}`, kind: ENTRY.DONE, lap, workoutId: 11, routineName: 'Legs', happenedAt: at(days, 1), ...extra });
 const program = (entries) => ({ timesAround: 3, workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }], mine: { entries } });
 const run = (over = {}) => ({ key: 'last', routineName: 'Legs', program: { programId: 1, lap: 3, week: 1, workoutId: 11 }, ...over });
-const result = (entries, history) => programResult(planAfter(program(entries), run(), new Date(at(14, 1))), routinesDone(history), Date.parse(at(14, 1)));
+const result = (entries, history) => programResult(planAfter(program(entries), run(), new Date(at(14, 1))), routinesDone(history));
 
 describe('where a workout brings its program', () => {
   it('counts it, recorded yet or not', () => {
@@ -35,10 +35,29 @@ describe('where a workout brings its program', () => {
   });
 });
 
+describe('the weeks, piled up', () => {
+  const weeks = (n, states = {}) => ({ weeks: Array.from({ length: n }, (_, i) => ({ number: i + 1, done: states[i + 1] ?? 1, slots: [{ state: 'done', i }] })) });
+  const steps = (slot) => [{ name: 'Squat', imageKey: `squat-${slot.i}` }, { name: 'Mine' }, { name: 'Squat', imageKey: `squat-${slot.i}` }];
+  const said = (plan) => weekPiles(plan, steps).map((p) => [p.from, p.to]);
+
+  it('is a box a week, and a few weeks to a box in a long program', () => {
+    expect(said(weeks(1))).toEqual([[1, 1]]);
+    expect(said(weeks(4))).toEqual([[1, 1], [2, 2], [3, 3], [4, 4]]);
+    expect(said(weeks(12))).toEqual([[1, 3], [4, 6], [7, 9], [10, 12]]);
+    expect(said(weeks(6)).flat().filter((_, i) => i % 2)).toHaveLength(4);
+    expect(said(weeks(6)).at(-1)[1]).toBe(6);
+  });
+
+  it('leaves out a week nobody did, and draws each exercise once', () => {
+    expect(said(weeks(3, { 2: 0 }))).toEqual([[1, 1], [3, 3]]);
+    expect(weekPiles(weeks(1), steps)[0].pictures).toEqual([expect.stringContaining('squat-0.webp')]);
+  });
+});
+
 describe('what it came to', () => {
   const entries = [done(0, 1), done(7, 2)];
 
-  it('is the workouts, the weeks they took, their time, and what got heavier, the biggest step first', () => {
+  it('is the workouts, the program’s weeks done, their time, and what got heavier, the biggest step first', () => {
     const history = [
       workout(14, { Squat: [set(35), set(30)], Row: [set(30)], Press: [set(20)] }),
       workout(7, { Squat: [set(50)], Row: [set(25)], Press: [set(25)] }),
@@ -46,7 +65,7 @@ describe('what it came to', () => {
     ];
     expect(result(entries, history)).toEqual({
       workouts: 3,
-      weeks: 2,
+      weeks: 3,
       seconds: 5400,
       lifts: [
         { exerciseId: 2, name: 'Row', from: 20, to: 30, unit: 'lb' },

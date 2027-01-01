@@ -111,6 +111,8 @@ export default function RoutinesTab() {
   const [picks, setPicks] = useState(readRoutinesViews);
   const picked = picks[activePersonId] ?? null;
   const [view, setView] = useState(null);
+  // Sent to Explore while this tab is already the one on screen (programs/ProgramFinish.jsx).
+  useEffect(() => setPicks((held) => ({ ...held, ...readRoutinesViews() })), [location.key]);
   function pickView(next) {
     setPicks(keepRoutinesView(activePersonId, next));
     // Where the other view was scrolled to is not this one's place.

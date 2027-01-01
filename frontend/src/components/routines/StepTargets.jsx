@@ -113,7 +113,7 @@ export function optionalTargets(exercise, grouped) {
   const fields = fieldsOf(exercise);
   const asks = [!grouped && 'sets', fields.weight && !(fields.reps && loadTypeOf(exercise) === LOAD_BODYWEIGHT) && 'weight', fields.reps && 'reps'].filter(Boolean);
   if (asks.length === 0) return null;
-  const words = asks.length > 2 ? `${asks.slice(0, -1).join(', ')} and ${asks.at(-1)}` : asks.join(' and ');
+  const words = asks.length > 2 ? `${asks.slice(0, -1).join(', ')} and ${asks[asks.length - 1]}` : asks.join(' and ');
   return `${words[0].toUpperCase()}${words.slice(1)} (optional)`;
 }
 
