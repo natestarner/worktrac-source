@@ -5,6 +5,7 @@ import { forEachConnectivityMode } from './support/parity';
 import { addPerson, switchToPerson } from './support/people';
 import { call, endToTheLog, finishRoutine, householdWithProgram, programOnLog, SeededProgram, signedIn } from './support/programs';
 import { openTrends } from './support/trends';
+import { tapDone } from './support/exercises';
 
 // Doing a program (docs/architecture/programs.md): what's next, what counts, and how it ends are worked out on the
 // device, so all of it is the same with no signal, and the server ends up with the same facts.
@@ -142,7 +143,7 @@ forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, 
     await page.getByRole('button', { name: 'More: Zorp Strong' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Go to another week' }).click();
     await page.getByRole('dialog').getByRole('button', { name: /^Week 1/ }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Go to week 1' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Go there' }).click();
   },
 
   assert: async (page) => {
@@ -264,7 +265,7 @@ forEachConnectivityMode<Together>('a workout done together counts for who missed
       await finishRoutine(page);
       await page.getByRole('dialog', { name: /^End .*workout\?$/ }).getByRole('button', { name: 'End workout' }).click();
       const done = page.getByRole('dialog', { name: /done|Program finished/ });
-      await done.getByRole('button', { name: 'Done', exact: true }).click();
+      await tapDone(done);
       await expect(done).toHaveCount(0);
     }
   },

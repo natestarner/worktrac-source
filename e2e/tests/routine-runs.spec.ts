@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
+import { addExercisesToRoutine, addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, startNewRoutine, tapDone, tapLogSet, workoutBar } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 import { routineCount, routineExercises } from './support/trends';
 
@@ -58,7 +58,7 @@ test('a finished routine is counted, named in History and on its own page', asyn
   // any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
-  await done.getByRole('button', { name: 'Done', exact: true }).click();
+  await tapDone(done);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 
@@ -152,7 +152,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   // A one-person household is still asked who else trains, as after any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
-  await done.getByRole('button', { name: 'Done', exact: true }).click();
+  await tapDone(done);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 });
@@ -185,7 +185,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
 
   // A one-person household: the household question on "Workout done", as after any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
-  await done.getByRole('button', { name: 'Done', exact: true }).click();
+  await tapDone(done);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 });

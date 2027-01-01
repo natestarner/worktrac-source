@@ -1,6 +1,6 @@
 import { APIRequestContext, Locator, Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, endWorkout, logSetAt, pickExercise, tapLogSet, searchTrigger, workoutBar } from './support/exercises';
+import { dismissPrCelebration, endWorkout, logSetAt, pickExercise, searchTrigger, tapDone, tapLogSet, workoutBar } from './support/exercises';
 import { delayNetwork, holdNetwork } from './support/faults';
 import { expectHistoryMatchesServer } from './support/historyConvergence';
 import { pinOfflineViaSettings, unpinOfflineViaSettings, waitForOutboxDrain } from './support/offline';
@@ -170,7 +170,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     // What to beat next time, and nothing asked.
     await expect(sheet.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
     await expect(page.getByText('Who else trains with you?', { exact: true })).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await tapDone(sheet);
     await expect(sheet).toHaveCount(0);
   });
 
@@ -186,7 +186,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     await expect(page.getByText('Set 1')).toBeVisible();
     await page.getByRole('button', { name: 'End workout' }).click();
     await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await tapDone(sheet);
     await expect(sheet).toBeHidden();
 
     await page.reload();
@@ -200,7 +200,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     // What to beat next time, and nothing asked.
     await expect(sheet.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
     await expect(page.getByText('Who else trains with you?', { exact: true })).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await tapDone(sheet);
     await expect(sheet).toHaveCount(0);
   });
 });

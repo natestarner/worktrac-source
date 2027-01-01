@@ -379,6 +379,15 @@ export async function endWorkout(page: Page) {
   }
 }
 
+// Done on "Workout done". Like a record's card it takes no tap in its first half second (useSettled).
+export async function tapDone(card: Locator) {
+  await expect(card).toBeVisible();
+  await expect(async () => {
+    if (await card.isVisible()) await card.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(card).toBeHidden({ timeout: 400 });
+  }).toPass();
+}
+
 // The bar at the bottom while a workout runs WITHOUT a routine: the exercise logged last and "2 sets · since
 // 8:54 AM", or "Workout in progress" before the first set. A routine's bar has the same region name and does
 // not match, so "the workout's bar is gone" stays true while a routine runs.

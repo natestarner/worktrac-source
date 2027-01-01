@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, pickExercise, tapLogSet, workoutBar } from './support/exercises';
+import { dismissPrCelebration, pickExercise, tapDone, tapLogSet, workoutBar } from './support/exercises';
 import { API_ONLY, delayNetwork } from './support/faults';
 
 // Ending one workout and starting the next straight away (2026-11-25). The End is still on its way
@@ -48,7 +48,7 @@ test('the session bar stays up when the next workout starts while the last one i
   await expect(page.getByText('Set 1')).toBeVisible();
   await page.getByRole('button', { name: 'End workout' }).click();
   await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-  await done.getByRole('button', { name: 'Done', exact: true }).click();
+  await tapDone(done);
   await expect(done).toBeHidden();
 
   // Straight into the next workout, with the End still in flight.
