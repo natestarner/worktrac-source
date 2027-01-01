@@ -622,14 +622,22 @@ describe('RoutineBuilder: family routines', () => {
 
   // Targets are for timed routines (Nate, Dec 6): on a plain one, locked or not, the fields never
   // show, and a locked one has nothing to save.
-  it('adds sets, reps and a weight to a self-paced routine from one quiet row, and clears them', async () => {
+  // Nate, 2027-01-01 ("This is good"): the boxes are there to be found, and it is obvious that nobody has to fill them in.
+  it('says on a self-paced row that sets, weight and reps are optional, and has their boxes open', async () => {
     renderAt('/app/routines/9/edit');
     const open = () => fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
-    expect(screen.getByText('Targets are optional. Without them, Log fills in the weight and reps from last time.')).toBeInTheDocument();
+    expect(screen.getByText('Sets, weight and reps are optional. Without them, Log fills in the weight and reps from last time.')).toBeInTheDocument();
+    expect(screen.getAllByText('Sets, weight and reps (optional)').length).toBeGreaterThan(0);
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Add your targets: Dumbbell Curl (2 of 2)' }));
     const group = () => screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
-    expect(group()).toHaveFocus();
+    expect(within(group()).getByText('Your targets (optional)')).toBeInTheDocument();
+    expect(within(group()).getByRole('group', { name: 'Sets' })).toHaveTextContent('0');
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
+    // Before the alternatives, which fewer people want.
+    expect(group().compareDocumentPosition(screen.getByRole('button', { name: /alternative/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Only looking changes nothing.
+    expect(__routineStore.draft().rows[1]).toMatchObject({ targetWeight: null, targetReps: null });
+    expect(__routineStore.draft().rows[1].targetSetCount ?? null).toBeNull();
     const box = (what) => within(group()).getByLabelText(`Target ${what}: Dumbbell Curl (2 of 2)`);
     fireEvent.change(box('weight'), { target: { value: '45' } });
     fireEvent.change(box('reps'), { target: { value: '12' } });
@@ -647,13 +655,17 @@ describe('RoutineBuilder: family routines', () => {
     expect(updateRoutine.mock.calls[0][2].exercises[1]).toMatchObject({ ...set(45), targetSetCount: 2, targetSets: [set(45), set(55)] });
   });
 
-  it('clears a target back to the quiet row', () => {
+  it('clears a target back to empty boxes', () => {
     renderAt('/app/routines/9/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Add your targets/ }));
+    const group = screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
+    fireEvent.change(within(group).getByLabelText(/^Target reps/), { target: { value: '12' } });
+    // The first number typed is for three sets until they say how many.
+    expect(within(group).getByRole('group', { name: 'Sets' })).toHaveTextContent('3');
     fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
-    expect(screen.getByRole('button', { name: /^Add your targets/ })).toHaveFocus();
-    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+    expect(group).toHaveFocus();
+    expect(within(group).getByLabelText(/^Target reps/)).toHaveValue('');
+    expect(within(group).getByText('Your targets (optional)')).toBeInTheDocument();
   });
 
   it('clears a target on a timed routine too', () => {
@@ -669,7 +681,7 @@ describe('RoutineBuilder: family routines', () => {
   it('says nothing about filling in from last time on a timed routine', () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
-    expect(screen.queryByText(/Targets are optional/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/optional/)).not.toBeInTheDocument();
   });
 
   it('somebody else’s self-paced routine takes your own targets, with nothing of theirs in them', async () => {
@@ -678,10 +690,10 @@ describe('RoutineBuilder: family routines', () => {
     renderAt('/app/routines/12/edit');
     expect(screen.getByText('Nate manages this routine.', { exact: false })).toHaveTextContent('Open a step to set your targets.');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Add your targets/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More sets' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
-    expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 3 });
+    expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 1 });
   });
 
   it('clears your targets in a self-paced routine back to the plan’s, saving none of them as yours', () => {
@@ -1621,7 +1633,7 @@ describe('RoutineBuilder: circuits', () => {
     open(gym);
     superset('Barbell Bench Press', 'Barbell Back Squat');
     press('Details: Barbell Bench Press (2 of 3)');
-    press('Add your targets: Barbell Bench Press (2 of 3)');
+    expect(screen.getAllByText('Weight and reps (optional)').length).toBeGreaterThan(0);
     const targets = within(screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (2 of 3)' }));
     expect(targets.queryByText('Sets')).not.toBeInTheDocument();
     expect(targets.getByText('Every round')).toBeInTheDocument();

@@ -764,9 +764,9 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Targets</h3>
         <p>
-          Targets are optional. Without them, the Log page fills in the weight and reps from last time.
-          To add some, open an exercise in the builder and tap <T>Add</T> beside <T>Your targets</T>.
-          Choose how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
+          Sets, weight and reps are optional in a routine. Without them, the Log page fills in the weight and reps from
+          last time. To aim for something, open an exercise in the builder and fill in{' '}
+          <T>Your targets</T>: how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
           <T>Rep range</T> to aim for 6 to 8 instead of one number, or{' '}
           <T>Different weight and reps each set</T> to give each set its own line. <T>Clear targets</T>{' '}
           takes them off again.

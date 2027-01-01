@@ -49,6 +49,7 @@ import {
   roundsAt,
   roundsOf,
   routineTotalLines,
+  sectionOf,
   stepSummary,
   stepTargetText,
   withStepDefaults,
@@ -74,7 +75,7 @@ import MoreOptions from './MoreOptions';
 import SettingButton, { AddRow } from './SettingButton';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
-import { SetTargets, TimedTargets } from './StepTargets';
+import { SetTargets, TimedTargets, optionalTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 import { refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
 import { addWorkouts, carryReplaced, changeRoutine, draftRoutines, isWaitingFor } from '../programs/programDraft';
@@ -979,7 +980,7 @@ function BuilderPage({
                 {/* Nate, 2026-12-25: a "tasteful little note" that a self-paced routine with no targets
                     still fills in. Not on a timed one, whose player shows only the targets it has. */}
                 <p className="routine-targets-note">
-                  Targets are optional. Without them, Log fills in the weight and reps from last time.
+                  Sets, weight and reps are optional. Without them, Log fills in the weight and reps from last time.
                 </p>
                 <SelfPacedBoxes
                   groups={shown}
@@ -1186,7 +1187,8 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
   const aimed = aimedRow(row);
   // "3 sets · 1:00 · rest 0:30 between", for one on its own.
   const [setCount, between] = own ? ownSets(rounds, roundRestOf(own.circuit)) : [];
-  const summary = [setCount, timed ? stepSummary(aimed, doing, rounds) : stepTargetText(aimed, doing, rounds), between, row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const target = timed ? stepSummary(aimed, doing, rounds) : (stepTargetText(aimed, doing, rounds) ?? (sectionOf(row) === MAIN ? optionalTargets(doing, rounds > 1) : null));
+  const summary = [setCount, target, between, row.note?.trim() ?? ''].filter(Boolean).join(' · ');
   const after = onPickAfter ? restText(restAfterCircuit(own.circuit)) : timed && !lastInSection && row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : null;
   const rest = after && `Rest ${after.replace('Until', 'until')}`;
 
@@ -1300,6 +1302,31 @@ function StepEditor({
   const doingExercise = doing === row.exerciseId ? exercise : exerciseOf(doing);
   const targetsFor = doing === row.exerciseId ? targetsLabel : `${targetsLabel} for ${doingExercise?.name ?? 'this exercise'}`;
   const [stillDoing, setStillDoing] = useState(null);
+  // Where it is when the sheet opens, so adding the first doesn't move what is being looked at. With none chosen the
+  // targets come first on a self-paced routine: more people want those (Nate, 2027-01-01).
+  const [alternativesFirst] = useState(() => timed || row.alternatives?.length > 0);
+  const alternatives = (
+    <StepAlternatives
+      row={row}
+      position={position}
+      locked={locked}
+      exerciseOf={exerciseOf}
+      catalog={catalog}
+      stillDoing={stillDoing}
+      onChoose={onChooseExercise}
+      onAdd={(key, id) => {
+        setStillDoing(null);
+        onAddAlternative(key, id);
+      }}
+      onRemove={(key, id, other) => {
+        const names = othersDoing(row.stepId, id).map((p) => p.name);
+        const kept = names.length > 0 ? `${names.join(' and ')} still ${names.length === 1 ? 'does' : 'do'} ${other}.` : null;
+        setStillDoing(kept ?? (doing === id ? `You still do ${other}.` : null));
+        onRemoveAlternative(key, id);
+      }}
+      onNote={onAlternativeNote}
+    />
+  );
   const muscles = exerciseMuscles(exercise);
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
   return (
@@ -1333,26 +1360,7 @@ function StepEditor({
         />
       )}
       {places && <StepPlace name={name} position={position} {...places} onPlace={(to) => onPlace(row.key, to)} />}
-      <StepAlternatives
-        row={row}
-        position={position}
-        locked={locked}
-        exerciseOf={exerciseOf}
-        catalog={catalog}
-        stillDoing={stillDoing}
-        onChoose={onChooseExercise}
-        onAdd={(key, id) => {
-          setStillDoing(null);
-          onAddAlternative(key, id);
-        }}
-        onRemove={(key, id, other) => {
-          const names = othersDoing(row.stepId, id).map((p) => p.name);
-          const kept = names.length > 0 ? `${names.join(' and ')} still ${names.length === 1 ? 'does' : 'do'} ${other}.` : null;
-          setStillDoing(kept ?? (doing === id ? `You still do ${other}.` : null));
-          onRemoveAlternative(key, id);
-        }}
-        onNote={onAlternativeNote}
-      />
+      {alternativesFirst && alternatives}
       {timed ? (
         <TimedTargets
           key={doing}
@@ -1389,6 +1397,7 @@ function StepEditor({
           onClearTarget={onClearTarget}
         />
       )}
+      {!alternativesFirst && alternatives}
       {!timed && <StepTime row={row} exercise={exercise} position={position} locked={locked} onPickTime={onPickTime} />}
       {!locked && <StepNote row={row} position={position} onSettings={onSettings} />}
       {exercise && (

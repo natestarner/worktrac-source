@@ -33,7 +33,6 @@ forEachConnectivityMode<void>('hitting every set of a target offers a little mor
     await addExercisesToRoutine(page, [ROW]);
     await builder.getByRole('button', { name: new RegExp(`^Details: ${ROW}`) }).click();
     const sheet = page.getByRole('dialog', { name: ROW });
-    await sheet.getByRole('button', { name: /^Add your targets/ }).click();
     await sheet.getByLabel(/^Target weight:/).fill('100');
     await sheet.getByLabel(/^Target reps:/).fill('8');
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();

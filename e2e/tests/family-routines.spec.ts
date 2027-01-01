@@ -87,10 +87,10 @@ test.describe('Family routines', () => {
     const family = page.getByRole('switch', { name: 'Family' });
     await expect(family).not.toBeChecked();
     await family.check();
-    // Self-paced: targets are one quiet row until asked for.
+    // Self-paced: its boxes are there, and plainly optional.
+    await expect(page.getByText('Sets, weight and reps (optional)')).toBeVisible();
     await page.getByRole('button', { name: `Details: ${BENCH} (1 of 1)` }).click();
-    await expect(page.getByRole('button', { name: /^Add your targets/ })).toBeVisible();
-    await expect(page.getByRole('group', { name: /targets/ })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: /targets/ })).toContainText('(optional)');
     await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: 'Save routine' }).click();
 

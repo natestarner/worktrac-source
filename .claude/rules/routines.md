@@ -47,8 +47,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   `UPDATE_ROUTINE_DRAFT` as a function of the CURRENT draft. An unreadable draft is no draft.
 - One draft per person; one with changes is never replaced without asking.
 - **Rows are occurrences with their own keys**, never exercise ids; keys are never reused.
-- **Targets ride along on every save**, or a rename wipes them. On a self-paced routine they are one
-  quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
+- **Targets ride along on every save**, or a rename wipes them. On a self-paced routine their boxes
+  are open from the start and say "(optional)", on the row too (Nate, 2027-01-01); opening them changes nothing. On a timed one they
+  are one quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
 - **A range of reps** (V221, `target_reps_max`, "6 to 8") is the reps plus a top, null for one number. A save without
   the field keeps it while the reps stay the same (`TargetValues#over`). `StepTargets.jsx` is the one set of boxes.
 - A step's note and hold time show on Log in a self-paced routine too, not only in the player.

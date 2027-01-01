@@ -617,8 +617,9 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Targets are the active person's OWN, and ride along on every save** (phase 2a,
   `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
   save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
-  on a rename. In an opened step of a self-paced routine they are one "Your targets: Add" row until asked
-  for -- see "Family routines" below.
+  on a rename. In an opened step of a self-paced routine their boxes are open, empty and marked "(optional)"
+  (Nate, 2027-01-01: behind an Add row people didn't find them, and it has to be obvious that nobody must fill them in); the first
+  number typed means three sets -- see "Family routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
