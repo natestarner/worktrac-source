@@ -242,3 +242,11 @@ describe('Who has it', () => {
     expect(screen.queryByRole('region', { name: 'Who has it' })).not.toBeInTheDocument();
   });
 });
+
+// Nate, 2027-01-01: the routine and what a program made of it are one number, whichever of the two is opened.
+it.each([[3, 'Push Day'], [30, 'Push Day, heavy']])('counts the times done in a program too, opened as routine %i', (id, name) => {
+  const copy = { ...PUSH, id: 30, name: 'Push Day, heavy', programId: 9, listedRoutineId: 3 };
+  renderPage({ id, routines: [PUSH, LEGS, copy], runs: { ...RUNS, 1: [routineRun(30, 'Push Day, heavy')] } });
+  expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+  expect(times().getByText('3')).toBeInTheDocument();
+});

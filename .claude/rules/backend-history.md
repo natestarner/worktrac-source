@@ -33,7 +33,8 @@ A device trusts a month for as long as its fingerprint matches.
   changing**: a new DTO field, a backfill, ordering, rounding.
 - **⚠️ A new column or table History reads goes into BOTH computations** (`HistoryFingerprints` and
   `HistoryMonths`). `routine_runs` is the one exception: only what never changes
-  is read (name, routine, start, group key, program and week), never its end. Its index carries them all (V236).
+  is read (name, routine, start, group key, program and week), never its end. Its index carries them all (V236). Its routine
+  moves in one place, `RoutineRunRepository.handBack`, which gives those workouts a new `row_version` first.
 - **Changed months are built in ONE statement**, their fingerprint from exactly those rows. Don't split
   it.
 - Kept months are re-checked after the load; a mismatch is a 503, not a backend retry.

@@ -57,6 +57,13 @@ started on its own (the Routines tab, Siri, the Watch), it is their own program'
 and nothing otherwise (`programEntries.js#nextWorkoutAs`). Never a later one in its place: the same routine can sit in
 several weeks, and somebody may do it on purpose outside the program. "Not done after all" takes it back.
 
+**Done together, it also counts for somebody who is behind** (Nate, 2027-01-01, "Both" on the card). Sam started the program,
+missed Push Day and did Pull Day with Nate: Sam's page said "0 of 4 done". Now Pull Day is done and Push Day stays next
+(`programPlan.js#workoutTogether`): their first one of that routine not done yet, never later than the one the other
+started, and never in a week they jumped over. **Somebody who never started the program has nothing in it, then or after
+starting later**: "you could do a routine months ago, start a program and it have a bunch of things already completed
+which isn't right".
+
 **The Watch** is sent the next workout first among the routines, on the Routines list or not (`WatchSync.jsx`), with
 "Next in" and the program's name under it (`nextIn`; decided by Nate, 2026-12-28). A routine
 done there with the iPhone locked arrives once, already ended, so its slot is worked out then, the oldest run first.
@@ -198,7 +205,18 @@ or everywhere?") was turned down: it would still leave two kinds of program.
   `ProgramRequest`), in one transaction. New steps have ids below 0 until then, so a week can already have targets for them.
   Cancel in the program builder takes it all back.
 - **One history.** Sets belong to the exercise and the person, so weights, records and charts don't know the difference. Trends
-  can list both routines, when both were done.
+  names the routine once.
+- **A listed routine counts the times it was done in a program too**, however the copy was changed (Nate, 2027-01-01: "you do it
+  as a routine twice ... You do that routine through the program ... you've done it 3 times, not just two"). The run keeps the
+  copy's id, which the program's own screens match by. `RoutineRunService.tallies` (the card, the Watch, the order of the list,
+  "3rd time" at the end), the report and, on the device, `routineTrends.js#withProgramCopies` add them up through
+  `source_routine_id`, which no edit changes. So nothing had to be stored or filled in for what was already done.
+  - The copy shows the routine's numbers as well. Who was in last time stays its own, so the first start in a program
+    offers everybody doing it.
+  - **Before a copy is deleted** (its program, or its last week) **its runs go to the listed routine**
+    (`RoutineRunRepository.handBack`), or 3 would become 2. That changes what History says about those workouts, so they get a
+    new `row_version` in the same transaction.
+  - Not for a copy that came with a program from a link, Explore or a trainer: its source is somebody else's routine.
 - **The one on the list is still the program's next workout when it is started** (`RoutineDto.listedRoutineId`), because to
   whoever taps it that is the same workout. Siri and the Watch have the program's in its place, never both.
 - **The list to pick from names each routine once** (`routineChoices.js`), so any program, one from Explore too, can have

@@ -456,7 +456,7 @@ describe('useRoutineStart', () => {
   });
 
   // Two people can be at different places of one program.
-  it('counts for each person as their own next workout, and for nobody as a later one', () => {
+  it('counts for each person as their own next workout, or the one they missed when it is done together', () => {
     const at = (entries) => [{
       id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 4 }, { id: 22, week: 2, routineId: 6 }, { id: 23, week: 3, routineId: 4 }],
       mine: { startedAt: '2026-12-20T10:00:00Z', entries: entries.map((workoutId) => ({ key: `k${workoutId}`, kind: 'DONE', lap: 1, week: 1, workoutId, happenedAt: `2026-12-21T10:00:${workoutId}Z` })) },
@@ -472,8 +472,16 @@ describe('useRoutineStart', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
     expect(counts()).toEqual([[7, slot(1, 21)], [8, slot(3, 23)], [9, undefined]]);
 
-    // Tapped early, on the program's page: that one, for whoever tapped it.
+    // Tapped early, on the program's page: that one, for whoever tapped it and for who is behind (Nate, 2027-01-01).
     act(() => start({ ...FAMILY, lastTogether: [7, 8, 9] }, { slot: slot(3, 23), people: [7, 8, 9] }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
+    expect(counts()).toEqual([[7, slot(3, 23)], [8, slot(3, 23)], [9, slot(3, 23)]]);
+
+    // Opened with nothing tapped, it is still the program's for 7, so for 8, who missed the one before, as well.
+    queryClient.setQueryData(queryKeys.programs(7), at([21, 22]));
+    queryClient.setQueryData(queryKeys.programs(8), at([21]));
+    queryClient.setQueryData(queryKeys.programs(9), [{ ...at([])[0], mine: null }]); // never started it: nothing
+    act(() => start({ ...FAMILY, lastTogether: [7, 8, 9] }));
     fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
     expect(counts()).toEqual([[7, slot(3, 23)], [8, slot(3, 23)], [9, undefined]]);
   });

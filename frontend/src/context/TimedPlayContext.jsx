@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
-import { nextWorkoutAs } from '../lib/programEntries';
+import { nextWorkoutAs, startedFrom } from '../lib/programEntries';
 import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
 import { isSessionEnded } from '../lib/endedSessions';
 import { useAuth } from './AuthContext';
@@ -616,7 +616,7 @@ export function TimedPlayProvider({ children }) {
       const started = snapshot.startedAt != null ? snapshot.startedAt - offset : now;
       const startedAt = new Date(started).toISOString();
       const timeZone = deviceTimeZone();
-      const program = picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId);
+      const program = picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId, startedFrom(snapshot.people));
       const live = queryClient.getQueryData(queryKeys.liveSession(personId));
       const freshWorkout = picked ? !!picked.freshWorkout : !(live && !isSessionEnded(personId, live.id));
       startRoutine(snapshot.routineId, {

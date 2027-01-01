@@ -43,11 +43,13 @@ public class ProgramRoutines {
     private final ProgramTargets programTargets;
     private final ExerciseImageRepository imageRepository;
     private final Covers covers;
+    private final RoutineRunRepository runRepository;
 
     public ProgramRoutines(RoutineRepository routineRepository, RoutineService routineService,
                            FamilyRoutines familyRoutines, RoutineShareService shareService,
                            RoutineUpdateService updateService, RoutineLinks links, ProgramTargets programTargets,
-                           ExerciseImageRepository imageRepository, Covers covers) {
+                           ExerciseImageRepository imageRepository, Covers covers,
+                           RoutineRunRepository runRepository) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.familyRoutines = familyRoutines;
@@ -57,6 +59,7 @@ public class ProgramRoutines {
         this.programTargets = programTargets;
         this.imageRepository = imageRepository;
         this.covers = covers;
+        this.runRepository = runRepository;
     }
 
     /**
@@ -155,10 +158,21 @@ public class ProgramRoutines {
     }
 
     /** The program's own routines that it no longer uses. */
-    public void deleteUnused(Long programId, Set<Routine> used) {
+    public void deleteUnused(AccountAccess access, Long programId, Set<Routine> used) {
         Set<Long> kept = used.stream().map(Routine::getId).collect(Collectors.toSet());
-        routineRepository.deleteAll(routineRepository.findByProgramId(programId).stream()
-                .filter(routine -> !kept.contains(routine.getId())).toList());
+        List<Routine> gone = routineRepository.findByProgramId(programId).stream()
+                .filter(routine -> !kept.contains(routine.getId())).toList();
+        handBackRuns(access, gone);
+        routineRepository.deleteAll(gone);
+    }
+
+    // What was done in a copy stays counted on the routine it was made from.
+    private void handBackRuns(AccountAccess access, List<Routine> gone) {
+        List<Long> copies = gone.stream().filter(Routine::isProgramsCopy).map(Routine::getId).toList();
+        if (!copies.isEmpty()) {
+            runRepository.moveHistoryOf(access.accountId(), copies);
+            runRepository.handBack(access.accountId(), copies);
+        }
     }
 
     public List<Routine> livingIn(Long programId) {
@@ -268,7 +282,8 @@ public class ProgramRoutines {
     }
 
     /** Every routine that lives inside the program, before the program itself goes. */
-    public void deleteAllOf(Long programId) {
+    public void deleteAllOf(AccountAccess access, Long programId) {
+        handBackRuns(access, routineRepository.findByProgramId(programId));
         routineRepository.deleteAllOfProgram(programId);
     }
 }

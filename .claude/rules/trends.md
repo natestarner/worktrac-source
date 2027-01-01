@@ -119,7 +119,7 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 
 ## Routines over time (`utils/routineTrends.js`, `TrendsRoutinePage.jsx`)
 
-- **A routine is its ID**, read off History's `runs`, never a name. Each run is one TIME, with only the sets done in it.
+- **A routine is its ID**, read off History's `runs`, never a name; a program's copy counts as the listed one (`withProgramCopies`). Each run is one TIME, with only the sets done in it.
 - **No total weight, no "finished 5 of 6", nothing about being faster**: each would mislead. Lengths are shown,
   never compared.
 - A hold the routine's clock ended (`clockTimed`) is never "up". A routine with none up says nothing, never "0 of 6".

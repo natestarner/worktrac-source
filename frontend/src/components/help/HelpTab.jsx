@@ -3013,7 +3013,8 @@ function ProgramsHelp() {
       <p>
         A program keeps its own copy of every routine in it. Tap a routine there and then <T>Edit</T> to change it in every week
         of that program; the one on your <T>Routines</T> tab stays as it is. Changing that one, or deleting it, leaves the program
-        alone. What you log is one history either way.
+        alone. What you log is one history either way: each time you do it in the program counts on the one on your{' '}
+        <T>Routines</T> tab too, and still does once the program is deleted.
       </p>
       <p>
         Tap a week&rsquo;s name to call it something, such as &ldquo;Easy week&rdquo;, give it a short note, or move, duplicate or remove
@@ -3042,7 +3043,8 @@ function ProgramsHelp() {
       <p>
         You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
         A routine that is your next workout counts wherever you start it, from your <T>Routines</T> tab or by asking Siri. At any other time
-        it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
+        it&rsquo;s an ordinary workout. Doing one together counts for everyone who has started the program. Somebody who missed the one
+        before it still has that one next.
       </p>
       <p>
         <strong>How it&rsquo;s going:</strong> tap a workout you&rsquo;ve finished to see the sets you did that day. Once you&rsquo;ve done an exercise twice in the program, the program&rsquo;s page lists it under{' '}

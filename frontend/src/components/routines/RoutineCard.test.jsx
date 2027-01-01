@@ -7,6 +7,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useStatsFromHistory', () => ({ useStatsFromHistory: vi.fn(() => ({ status: 'loading' })) }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn(() => ({ everyRoutine: [] })) }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 
 // The routines list hand-off (loop 1, Dec 20, 2026): one card for the Routines list and the Log page.
