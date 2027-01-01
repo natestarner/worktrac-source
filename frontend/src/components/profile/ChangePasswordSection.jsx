@@ -163,6 +163,7 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
             setWrongCurrent(null);
           }}
           error={wrongCurrent ?? undefined}
+          errorRole="alert"
         />
 
         <label htmlFor="new-password" style={{ ...fieldLabelStyle, marginTop: 'var(--space-4)' }}>

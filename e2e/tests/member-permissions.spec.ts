@@ -81,10 +81,11 @@ test.describe('Member logins', () => {
     // Log rather than staying on History -- go back deliberately rather than assuming.
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Viewing Nate' })).toBeVisible();
-    // Nate has logged nothing, so History is its empty state, which offers "Log a past workout" only
-    // to someone who may write this person (Duet loop 5, N31; with history it is the ··· menu's,
-    // greyed). The notice above is the reason in words.
-    await expect(page.getByRole('button', { name: 'Log a workout', exact: true })).toBeVisible();
+    // Nate has logged nothing, so History is its empty state, which offers both ways to log only
+    // to someone who may write this person (Duet loop 5, N31, and 2.7's end user test; with history the past one
+    // is the ··· menu's, greyed). The notice above is the reason in words.
+    await expect(page.getByText('No workouts logged yet for Nate.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log a workout', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Log a past workout', exact: true })).toHaveCount(0);
   });
 

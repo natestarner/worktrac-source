@@ -85,7 +85,7 @@ describe('ChangePasswordSection', () => {
     openModal();
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
-    expect(await screen.findByText("That isn't your current password.")).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent("That isn't your current password.");
     expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription("That isn't your current password.");
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many failed attempts.');

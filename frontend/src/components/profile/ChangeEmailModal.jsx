@@ -176,6 +176,7 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
           setRefused({});
         }}
         error={refused.email}
+        errorRole="alert"
       />
 
       {!noPassword && (
@@ -194,6 +195,7 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
               setRefused({});
             }}
             error={refused.password}
+            errorRole="alert"
           />
         </>
       )}
@@ -310,6 +312,7 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
           setError(null);
         }}
         error={codeError ?? undefined}
+        errorRole="alert"
         invalid={Boolean(codeError)}
       />
 

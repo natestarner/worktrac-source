@@ -23,7 +23,7 @@ const TOGGLE_ROOM = 'calc(40px + var(--space-2))';
  *
  * Each field has its own eye and starts hidden.
  */
-export default function PasswordInput({ id, invalid = false, error, className = 'input', style, ...rest }) {
+export default function PasswordInput({ id, invalid = false, error, errorRole, className = 'input', style, ...rest }) {
   const [shown, setShown] = useState(false);
   const errorId = error && id ? `${id}-error` : undefined;
   // A caller's margins belong on the wrapper: on the field they would make the wrapper taller than
@@ -58,7 +58,7 @@ export default function PasswordInput({ id, invalid = false, error, className = 
         />
       </div>
       {error && (
-        <div id={errorId} className="field-error">
+        <div id={errorId} role={errorRole} className="field-error">
           {error}
         </div>
       )}

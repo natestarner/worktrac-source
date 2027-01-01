@@ -8,8 +8,9 @@
 // assert the computed value.
 //
 // `invalid` draws the error border; pass `error` to render the message beneath and wire
-// up aria-invalid / aria-describedby so it isn't colour-only.
-export default function Input({ id, invalid = false, error, className = '', style, ...rest }) {
+// up aria-invalid / aria-describedby so it isn't colour-only. `errorRole="alert"` for one the server
+// answers with: the focus is on the button by then, so without it a screen reader says nothing.
+export default function Input({ id, invalid = false, error, errorRole, className = '', style, ...rest }) {
   const errorId = error && id ? `${id}-error` : undefined;
   return (
     <>
@@ -22,7 +23,7 @@ export default function Input({ id, invalid = false, error, className = '', styl
         {...rest}
       />
       {error && (
-        <div id={errorId} className="field-error">
+        <div id={errorId} role={errorRole} className="field-error">
           {error}
         </div>
       )}

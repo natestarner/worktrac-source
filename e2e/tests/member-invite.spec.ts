@@ -456,7 +456,11 @@ test.describe('Enabling a member login', () => {
     await dialog.getByLabel('Confirm new password').fill('a-brand-new-one');
     await dialog.getByRole('button', { name: 'Change password' }).click();
 
+    // Said at once, and at the box it is about.
     await expect(page.getByRole('alert')).toContainText("That isn't your current password.");
+    const current = dialog.getByLabel('Current password');
+    await expect(current).toHaveAttribute('aria-invalid', 'true');
+    await expect(current).toHaveAccessibleDescription("That isn't your current password.");
     // Still on the same screen, in the same dialog -- not bounced to /login.
     await expect(page).toHaveURL(/\/app\//);
     await expect(dialog).toBeVisible();
