@@ -6,7 +6,7 @@ import { useExercises } from './useExercises';
 import { useRoutines } from './useRoutines';
 import { exercisesInPeriod } from '../utils/exerciseProgress';
 import { muscleSets as countMuscleSets } from '../utils/muscleSets';
-import { routinesDone, routinesInPeriod } from '../utils/routineTrends';
+import { routinesDone, routinesInPeriod, withProgramCopies } from '../utils/routineTrends';
 import { trendsOverview } from '../utils/statsFromHistory';
 import { trendsPeriod } from '../utils/trendsPeriod';
 import { worthALook } from '../utils/worthALook';
@@ -48,7 +48,7 @@ export function useTrendsOverview(personId, weeks) {
       exercises: exercisesInPeriod(digests, { ...range, styles }),
     };
   }, [ready, digests, weeks, hiddenSessions, windowStart, styles, zone, day]);
-  const done = useMemo(() => (ready ? routinesDone(history, { live, routines: mine }) : null), [ready, history, live, mine]);
+  const done = useMemo(() => (ready ? withProgramCopies(routinesDone(history, { live, routines: mine }), mine) : null), [ready, history, live, mine]);
   const { period } = inRange;
   const routines = useMemo(
     () => (done && period ? routinesInPeriod(done, period, { weeks, zone, now: Date.now() }) : null),

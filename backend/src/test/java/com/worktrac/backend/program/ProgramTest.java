@@ -573,6 +573,62 @@ class ProgramTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a routine on the list counts the times it was done in a program, which keeps them when it is deleted")
+    void countsOnTheListedRoutine() throws Exception {
+        doRoutine(nate, natePersonId, key(), legs, null, null);
+        doRoutine(nate, natePersonId, key(), legs, null, null);
+        JsonNode made = make("Plan");
+        long copy = made.get("workouts").get(0).get("routineId").asLong();
+        // Changed in the program only.
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, copy), steps("Legs, heavy")));
+        start(nate, natePersonId, made, Map.of());
+        assertThat(routineById(natePersonId, copy).get("timesDone").asInt()).isEqualTo(2);
+
+        String key = key();
+        doRoutine(nate, natePersonId, key, copy, made.get("workouts").get(0).get("id").asLong(), 1);
+
+        for (long id : List.of(legs, copy)) {
+            assertThat(routineById(natePersonId, id).get("timesDone").asInt()).isEqualTo(3);
+            assertThat(routineById(natePersonId, id).get("lastRunKey").asText()).isEqualTo(key);
+        }
+        assertThat(routineById(natePersonId, push).get("timesDone").asInt()).isZero();
+        JsonNode report = ok(send(HttpMethod.GET, nate, routine(natePersonId, legs) + "/report", null));
+        assertThat(report.get("timesDone").asInt()).isEqualTo(3);
+
+        end(key);
+        List<Map<String, Object>> months = historyMonths(natePersonId);
+        send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
+        assertThat(routineById(natePersonId, legs).get("timesDone").asInt()).isEqualTo(3);
+        // A device that holds the month hears that the workout's routine is another.
+        assertThat(historyMonths(natePersonId)).isNotEqualTo(months);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_runs WHERE person_id = ? AND routine_id = ?", Integer.class,
+                natePersonId, legs)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("so do the times done in a routine taken out of the program, and nobody else's are touched")
+    void countsWhenTakenOut() throws Exception {
+        JsonNode made = make("Plan");
+        long copy = made.get("workouts").get(0).get("routineId").asLong();
+        long kept = made.get("workouts").get(1).get("routineId").asLong();
+        for (long id : List.of(copy, kept)) {
+            String key = key();
+            doRoutine(nate, natePersonId, key, id, null, null);
+            end(key);
+        }
+        long franLegs = routine(fran, franPersonId, "Legs");
+        doRoutine(fran, franPersonId, key(), franLegs, null, null);
+
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made),
+                program("Plan", 1, row(1, kept, made.get("workouts").get(1).get("id").asLong()))));
+
+        assertThat(routineById(natePersonId, legs).get("timesDone").asInt()).isEqualTo(1);
+        assertThat(routineById(natePersonId, push).get("timesDone").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_runs WHERE routine_id = ?", Integer.class, kept)).isEqualTo(1);
+        assertThat(routines(fran, franPersonId).get(0).get("timesDone").asInt()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("an app that sends no week gets the workout's own, and a routine done on its own names no program")
     void inHistoryWithoutAWeek() throws Exception {
         JsonNode made = make("Plan");
@@ -694,6 +750,15 @@ class ProgramTest extends AbstractIntegrationTest {
             }
         }
         return programs;
+    }
+
+    private void end(String key) throws Exception {
+        send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routine-runs/" + key + "/end", Map.of())
+                .andExpect(status().isNoContent());
+    }
+
+    private List<Map<String, Object>> historyMonths(long personId) {
+        return jdbc.queryForList("SELECT id, CAST(row_version AS BIGINT) AS v FROM workout_sessions WHERE person_id = ? ORDER BY id", personId);
     }
 
     /** As a program was saved before 2026-12-30: naming the routines on the Routines list, with none of its own. */

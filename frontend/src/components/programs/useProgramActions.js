@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createProgram, deleteProgram, listPrograms, saveTrainingDays, startProgram, stopProgram, updateProgram } from '../../api/programs';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
-import { holdProgram, refreshProgramLists } from '../../hooks/usePrograms';
+import { holdProgram, refreshProgramLists, refreshWhatWasDone } from '../../hooks/usePrograms';
 import { useUI } from '../../context/UIContext';
 import { goToWeek, markSlot } from '../../lib/programEntries';
 import { ENTRY, planOf } from '../../utils/programPlan';
@@ -96,6 +96,7 @@ export function useProgramActions(personId, program) {
       async () => {
         if (beingDone('delete the program')) return false;
         await deleteProgram(personId, program.id);
+        refreshWhatWasDone(queryClient);
         showToast('Program deleted');
         return true;
       },

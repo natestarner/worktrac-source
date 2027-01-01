@@ -144,9 +144,11 @@ export function stoppedEarly(routine, time) {
   return setsAt(last) < plays || done < steps.length / 2;
 }
 
+const doneToday = (times, now = new Date()) => times.filter((t) => new Date(t.startedAt).toDateString() === now.toDateString());
+
 // Whether every time these were done today stopped early. False when none is here to judge by.
 export function onlyStartedToday(routine, times, now = new Date()) {
-  const today = times.filter((t) => new Date(t.startedAt).toDateString() === now.toDateString());
+  const today = doneToday(times, now);
   return today.length > 0 && today.every((t) => stoppedEarly(routine, t));
 }
 
@@ -184,6 +186,37 @@ export function routinesDone(history, { live = null, routines = [] } = {}) {
     }
   }
   return done;
+}
+
+// The routine's own id, or for a program's copy of a listed routine that one's, while it is on the list.
+export function countedAs(routineId, routines) {
+  const listed = routines.find((r) => r.id === routineId)?.listedRoutineId;
+  return listed != null && routines.some((r) => r.id === listed) ? listed : routineId;
+}
+
+// A listed routine and the copies programs made of it as one, however a copy was changed (Nate, 2027-01-01: twice on its
+// own and once in a program is 3 times), as the server counts them (RoutineRunService.tallies). `done` is routinesDone's.
+// Trends only: a program's own screens match by the copy.
+export function withProgramCopies(done, routines) {
+  const all = new Map();
+  for (const entry of done.values()) {
+    const id = countedAs(entry.routineId, routines);
+    all.set(id, [...(all.get(id) ?? []), entry]);
+  }
+  return new Map([...all].map(([id, entries]) => {
+    if (entries.length === 1 && entries[0].routineId === id) return [id, entries[0]];
+    const routine = routines.find((r) => r.id === id);
+    const times = entries.flatMap((e) => e.times).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+    return [id, { routineId: id, routine, name: routine.name, times, digests: [digestSessions(times)] }];
+  }));
+}
+
+// Whether everything they did of a routine today, in a program too, stopped early, each judged by the version done.
+export function onlyStartedAnyToday(routine, routines, history, live) {
+  const versions = [routine, ...routines.filter((r) => r.listedRoutineId === routine.id)];
+  const done = routinesDone(history, { live, routines: versions });
+  const today = versions.filter((v) => doneToday(done.get(v.id)?.times ?? []).length > 0);
+  return today.length > 0 && today.every((v) => onlyStartedToday(v, done.get(v.id).times));
 }
 
 export const setCount = (time) => time.entries.reduce((sum, e) => sum + e.sets.filter(isWorkingSet).length, 0);

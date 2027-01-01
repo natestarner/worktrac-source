@@ -3,6 +3,7 @@ package com.worktrac.backend.routine;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.workoutset.WorkoutSet;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,15 +37,16 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             """, nativeQuery = true)
     Optional<ProgramOfRun> findProgramOf(@Param("workoutId") Long workoutId, @Param("personId") Long personId);
 
-    // One person's runs of one routine that have at least one set -- a routine started and ended with
-    // nothing logged was not done. Oldest first.
+    // One person's runs of a routine (by id, its programs' copies among them) that have at least one set -- a routine
+    // started and ended with nothing logged was not done. Oldest first.
     @Query("""
             SELECT r FROM RoutineRun r
-            WHERE r.personId = :personId AND r.routineId = :routineId
+            WHERE r.personId = :personId AND r.routineId IN :routineIds
               AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.routineRunId = r.id AND s.person.id = :personId)
             ORDER BY r.startedAt ASC, r.id ASC
             """)
-    List<RoutineRun> findDoneRuns(@Param("personId") Long personId, @Param("routineId") Long routineId);
+    List<RoutineRun> findDoneRuns(@Param("personId") Long personId,
+                                  @Param("routineIds") java.util.Collection<Long> routineIds);
 
     // Every run of these routines that has a set, by anyone in the account but this person, oldest
     // first: [person id, name, run]. For the report's "Who has done it". The caller keeps the people this
@@ -94,19 +96,20 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             """)
     boolean hasSets(@Param("personId") Long personId, @Param("runId") Long runId);
 
-    // The person's sets in their runs of one routine, for the routine's report. Person-scoped twice
+    // The person's sets in their runs of these routines, for the routine's report. Person-scoped twice
     // over: the runs are theirs and so is every set.
     @Query("""
             SELECT s FROM WorkoutSet s JOIN FETCH s.exercise
             WHERE s.person.id = :personId
               AND s.routineRunId IN (SELECT r.id FROM RoutineRun r
-                                     WHERE r.personId = :personId AND r.routineId = :routineId)
+                                     WHERE r.personId = :personId AND r.routineId IN :routineIds)
             ORDER BY s.createdAt ASC, s.id ASC
             """)
-    List<WorkoutSet> findSetsInRuns(@Param("personId") Long personId, @Param("routineId") Long routineId);
+    List<WorkoutSet> findSetsInRuns(@Param("personId") Long personId,
+                                    @Param("routineIds") java.util.Collection<Long> routineIds);
 
     // Per routine: [routine_id, times done, the latest run's start (UTC), its key, a person who took part
-    // in it]. Runs count only with a set. ONE statement for the person's whole Routines list, never one
+    // in it, the listed routine it is a program's own copy of (Routine.isProgramsCopy) or null]. Runs count only with a set. ONE statement for the person's whole Routines list, never one
     // per routine (the list is opened constantly); the latest run is picked by ROW_NUMBER so its key
     // comes from the same row as its start. Rows rather than a projection: a native DATETIME2 does not
     // map to Instant, and the database's clock is UTC (application.yml), which RoutineRunService
@@ -130,8 +133,9 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
                                   WITH (FORCESEEK (IX_workout_sets_routine_run_id (routine_run_id)))
                               WHERE s.routine_run_id = r.id AND s.person_id = :personId)
             )
-            SELECT d.routine_id, d.times_done, d.started_at, d.client_key, o.person_id
+            SELECT d.routine_id, d.times_done, d.started_at, d.client_key, o.person_id, c.source_routine_id
             FROM done d
+            LEFT JOIN routines c ON c.id = d.routine_id AND c.program_id IS NOT NULL AND c.source_version IS NULL
             LEFT JOIN routine_runs o
               ON d.group_key IS NOT NULL AND o.group_key = d.group_key
              AND EXISTS (SELECT 1 FROM workout_sets s
@@ -141,6 +145,37 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             WHERE d.rn = 1
             """, nativeQuery = true)
     List<Object[]> tallyByRoutine(@Param("personId") Long personId, @Param("accountId") Long accountId);
+
+    // A program's copies about to be deleted hand what was done in them to the listed routine each was made from, whose
+    // number it is (Nate, 2027-01-01): else "Done 3 times" goes back to 2 with the program. By people first, which is
+    // how the runs are indexed. ⚠️ Right after moveHistoryOf: a run's routine is in History, and nothing else tells a
+    // device its copy of that month is old.
+    @Modifying
+    @Query(value = """
+            UPDATE r SET routine_id = c.source_routine_id
+            FROM people p
+            JOIN routine_runs r ON r.person_id = p.id
+            JOIN routines c ON c.id = r.routine_id
+            WHERE p.account_id = :accountId AND c.id IN (:routineIds)
+              AND c.program_id IS NOT NULL AND c.source_routine_id IS NOT NULL AND c.source_version IS NULL
+            """, nativeQuery = true)
+    void handBack(@Param("accountId") Long accountId, @Param("routineIds") java.util.Collection<Long> routineIds);
+
+    // A new row_version for every workout `handBack` is about to change in History (HistoryFingerprints).
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE w SET routine_name = w.routine_name
+            FROM workout_sessions w
+            WHERE w.id IN (
+                SELECT s.session_id
+                FROM people p
+                JOIN routine_runs r ON r.person_id = p.id
+                JOIN routines c ON c.id = r.routine_id
+                JOIN workout_sets s ON s.routine_run_id = r.id
+                WHERE p.account_id = :accountId AND c.id IN (:routineIds)
+                  AND c.program_id IS NOT NULL AND c.source_routine_id IS NOT NULL AND c.source_version IS NULL)
+            """, nativeQuery = true)
+    void moveHistoryOf(@Param("accountId") Long accountId, @Param("routineIds") java.util.Collection<Long> routineIds);
 
     // Who did this person's runs of a routine with them (phase 2b): [the person's own run id, a name, that
     // person's id], one row for every run in the account that shares a group key and has a set, by name.
@@ -155,11 +190,12 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
             FROM RoutineRun m
             JOIN RoutineRun o ON o.groupKey = m.groupKey
             JOIN Person p ON p.id = o.personId
-            WHERE m.personId = :personId AND m.routineId = :routineId
+            WHERE m.personId = :personId AND m.routineId IN :routineIds
               AND p.account.id = :accountId
               AND EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.routineRunId = o.id AND s.person.id = o.personId)
             ORDER BY p.name ASC, p.id ASC
             """)
-    List<Object[]> findTogetherWith(@Param("personId") Long personId, @Param("routineId") Long routineId,
+    List<Object[]> findTogetherWith(@Param("personId") Long personId,
+                                    @Param("routineIds") java.util.Collection<Long> routineIds,
                                     @Param("accountId") Long accountId);
 }

@@ -273,7 +273,7 @@ public class ProgramService {
         if (program.isFamily()) {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
-        programRoutines.deleteUnused(program.getId(), routinesOf(program));
+        programRoutines.deleteUnused(access, program.getId(), routinesOf(program));
         passOver(program, workoutsBefore);
     }
 
@@ -316,7 +316,7 @@ public class ProgramService {
         requireMayChange(access, program, "Only whoever manages this family program can delete it.");
         requireNobodyDoing(access, program, "delete the program");
         programRepository.deleteWorkouts(program.getId());
-        programRoutines.deleteAllOf(program.getId());
+        programRoutines.deleteAllOf(access, program.getId());
         programRepository.deleteProgram(program.getId());
     }
 

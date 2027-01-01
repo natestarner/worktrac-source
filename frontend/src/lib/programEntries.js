@@ -1,5 +1,5 @@
 import { queryKeys } from '../api/queryKeys';
-import { DONE, ENTRY, activeProgram, planOf, withQueuedEntries } from '../utils/programPlan';
+import { DONE, ENTRY, activeProgram, planOf, withQueuedEntries, workoutTogether } from '../utils/programPlan';
 import { newId } from '../utils/id';
 import { byEnqueueOrder } from './outboxSequence';
 import { PROGRAM_ENTRY_MUTATION_KEY, dispatchDurableWrite } from './queryClient';
@@ -70,14 +70,20 @@ const routinesOf = (client, personId) => client.getQueryData(queryKeys.routines(
 
 // The slot a routine counts as for one person, however it was started: their OWN program's next workout, when this
 // routine is it, or the one on their list that the program's copy was made from, else null. Never a later one, and
-// never somebody else's place.
-export function nextWorkoutAs(client, personId, routineId) {
+// never somebody else's place. `together`: the program workout (runSlot) somebody else started and they do with them. In
+// the same program it counts for them too when they are behind (programPlan.js#workoutTogether).
+export function nextWorkoutAs(client, personId, routineId, together = null) {
   const { program, plan } = doingNow(client, personId) ?? {};
   const next = plan?.next;
   if (!next) return null;
   const copy = routinesOf(client, personId).find((r) => r.id === next.workout.routineId);
-  return [next.workout.routineId, copy?.listedRoutineId].some((id) => id != null && String(id) === String(routineId)) ? runSlot(program.id, next) : null;
+  const isNext = [next.workout.routineId, copy?.listedRoutineId].some((id) => id != null && String(id) === String(routineId));
+  const slot = isNext ? next : together?.programId === program.id ? workoutTogether(plan, together, routineId) : null;
+  return slot && runSlot(program.id, slot);
 }
+
+// The program workout a run under way was started as, for somebody joining it: the first of its people who has one.
+export const startedFrom = (people) => people?.find((p) => p.program)?.program ?? null;
 
 // What a listed routine starts when their program's next workout is a copy of it: that copy, at its place, as Siri and
 // the Watch start it (Nate, 2027-01-01). `from` is useRoutineStart's. Null for any other routine.
@@ -88,7 +94,7 @@ export function programsVersionOf(client, personId, listedId) {
   return { routine: copy, from: { slot: runSlot(program.id, plan.next), people: program.people } };
 }
 
-// Whether they have already done the workout somebody else is starting: for them it counts only when it is their next.
+// Whether they have already done the workout somebody else is starting.
 export function hasDone(client, personId, slot) {
   const { program, plan } = doingNow(client, personId) ?? {};
   return program?.id === slot.programId

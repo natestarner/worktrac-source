@@ -2,7 +2,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
-import { nextWorkoutAs } from '../../lib/programEntries';
+import { nextWorkoutAs, startedFrom } from '../../lib/programEntries';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
@@ -24,7 +24,7 @@ export function useJoinRun() {
     // Whether a workout is already under way for them, as useRoutineStart asks it.
     const session = queryClient.getQueryData(queryKeys.liveSession(personId));
     const freshWorkout = existing?.freshWorkout ?? !(session && !isSessionEnded(personId, session.id));
-    const program = existing ? existing.program : nextWorkoutAs(queryClient, personId, run.routineId);
+    const program = existing ? existing.program : nextWorkoutAs(queryClient, personId, run.routineId, startedFrom(run.people));
     let steps = null;
     // Theirs begins now, not when the others started.
     const startedAt = existing?.startedAt ?? new Date().toISOString();

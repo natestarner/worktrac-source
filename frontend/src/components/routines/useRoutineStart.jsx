@@ -118,9 +118,10 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
   }
 
   // The program workout it counts as for one person: the one tapped, for whoever tapped it, and anybody else's own
-  // next one.
+  // next one, or the one they missed.
   function programFor(routine, personId, from) {
-    const program = from && String(personId) === String(activePersonId) ? from.slot : nextWorkoutAs(queryClient, personId, routine.id);
+    const started = from?.slot ?? nextWorkoutAs(queryClient, activePersonId, routine.id);
+    const program = String(personId) === String(activePersonId) ? started : nextWorkoutAs(queryClient, personId, routine.id, started);
     return program ? { program } : {};
   }
 

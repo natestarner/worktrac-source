@@ -28,7 +28,8 @@ say "assign a routine", until Nate decides how giving a program is sold.
 - **A finished workout's entry carries its RUN's key**, so the end watcher and the timed review can both say it and it
   counts once. Only a run with something done in it counts.
 - **A routine counts as each person's OWN next workout, or as nothing** (`programEntries.js#nextWorkoutAs`), however it was
-  started; only the workout tapped on a program's page or card is taken as tapped, for the one who tapped it.
+  started. Done with somebody who started it from the program, it counts for who is behind too, and the missed one stays next
+  (`workoutTogether`). Never for somebody who hasn't started the program, then or later (Nate, 2027-01-01). Only the workout tapped on a program's page or card is taken as tapped, for the one who tapped it.
   A program's own routine opened with nothing tapped (Log's card, Trends, a person switch) is shown as that next workout.
 - `record` on the server refuses only what could never be right. A program deleted since is quietly nothing: a queued
   write must not block the queue.
@@ -61,6 +62,9 @@ say "assign a routine", until Nate decides how giving a program is sold.
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
 - **A save sends the whole program, so whatever saves one reads it first** (the builder's save, every try of it, and
   Swap's "every time"). Somebody else's change is asked about, never replaced silently.
+- **A listed routine's own numbers count its program copies' runs** (Nate, 2027-01-01: 2 + 1 is 3), on the server (`tallies`) and the
+  device (`withProgramCopies`) alike; a program's own screens match by the copy's id. Delete a copy only through
+  `ProgramRoutines`, which hands its runs to the listed one first.
 - **The builder knows weeks, never "times"** (Nate, 2026-12-30): `asWeeks` writes them out and it saves `timesAround` 1.
   A week is the superset's box, and "+ Add routines" at its foot is the only way to add.
 - A done workout is named by its entry (`slotName`): the program may hold another routine there by now.

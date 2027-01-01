@@ -129,6 +129,18 @@ export function planOf(program) {
   return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt };
 }
 
+// What doing a workout with somebody counts as for a person it isn't next for (Nate, 2027-01-01: who started the
+// program and missed a workout still gets today's, and the missed one stays next): their first one of that routine not
+// done yet, never later than the one the other started, nor in a week they jumped over. The same one counts though
+// they had skipped it. Null when there is none. `started` is lib/programEntries.js#runSlot, from the same program.
+export function workoutTogether(plan, started, routineId) {
+  const slots = plan.weeks.flatMap((week) => week.slots.map((slot) => ({ slot, left: week.left > 0 })));
+  const at = slots.findIndex(({ slot }) => slot.lap === started.lap && slot.workout.id === started.workoutId);
+  const theirs = slots.slice(0, at + 1).filter(({ slot }) => String(slot.workout.routineId) === String(routineId));
+  const same = theirs.find(({ slot }) => slot === slots[at].slot)?.slot;
+  return theirs.find(({ slot, left }) => left && !slot.state)?.slot ?? (same?.state === SKIPPED ? same : null);
+}
+
 // The program this person is doing. Two at once can only come from two devices starting one each: the latest.
 export function activeProgram(programs) {
   return (programs ?? [])

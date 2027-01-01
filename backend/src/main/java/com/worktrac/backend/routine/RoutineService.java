@@ -127,7 +127,7 @@ public class RoutineService {
         return routines.stream()
                 .map(routine -> toDto(routine, view,
                         routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
-                        tallies.get(routine.getId()),
+                        routine.isProgramsCopy() ? RoutineRunService.ofCopy(tallies, routine) : tallies.get(routine.getId()),
                         routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId()),
                         routine.getSourceRoutineId() == null ? null : sources.get(routine.getSourceRoutineId())))
                 .toList();

@@ -249,6 +249,10 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     @Query(value = "DELETE FROM routines WHERE program_id = :programId", nativeQuery = true)
     void deleteAllOfProgram(@Param("programId") Long programId);
 
+    /** The copies programs made of these listed routines ({@link Routine#isProgramsCopy}). */
+    @Query("SELECT r FROM Routine r WHERE r.sourceRoutineId IN :ids AND r.programId IS NOT NULL AND r.sourceVersion IS NULL")
+    List<Routine> findProgramCopiesOf(@Param("ids") Collection<Long> ids);
+
     /** Several routines by id with their steps and exercises, for Explore's cards in one statement. */
     @Query("SELECT DISTINCT r FROM Routine r LEFT JOIN FETCH r.exercises s LEFT JOIN FETCH s.exercise "
             + "JOIN FETCH r.person WHERE r.id IN :ids")

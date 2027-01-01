@@ -36,6 +36,7 @@ public class RoutineRun {
     @Column(name = "client_key", nullable = false, length = 64, updatable = false)
     private String clientKey;
 
+    // Changed in one place only, when a program's copy is deleted (RoutineRunRepository.handBack).
     @Column(name = "routine_id", updatable = false)
     private Long routineId;
 

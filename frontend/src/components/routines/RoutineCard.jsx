@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useRoutines } from '../../hooks/useRoutines';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { lastDoneLine, routineFacts, routineWho } from '../../utils/routineCard';
-import { onlyStartedToday, routinesDone } from '../../utils/routineTrends';
+import { onlyStartedAnyToday } from '../../utils/routineTrends';
 import { routineTags, sameTag } from '../../utils/workoutType';
 import Card from '../shared/Card';
 import IconButton from '../shared/IconButton';
@@ -111,10 +112,10 @@ function Line({ line }) {
 // reads History; one it isn't here for says "Done today", which is all the list knows.
 function TodayLine({ routine, personId }) {
   const { history, live, status } = useStatsFromHistory(personId);
-  const startedOnly = useMemo(() => {
-    if (status !== 'ready') return false;
-    const times = routinesDone(history, { live, routines: [routine] }).get(routine.id)?.times ?? [];
-    return onlyStartedToday(routine, times);
-  }, [status, history, live, routine]);
+  const { everyRoutine } = useRoutines(personId);
+  const startedOnly = useMemo(
+    () => status === 'ready' && onlyStartedAnyToday(routine, everyRoutine, history, live),
+    [status, history, live, routine, everyRoutine],
+  );
   return <Line line={lastDoneLine(routine, undefined, startedOnly)} />;
 }

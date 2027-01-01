@@ -21,6 +21,10 @@ export function refreshProgramLists(queryClient) {
   ]);
 }
 
+// A program deleted, or saved without one of its routines, leaves what was done there counted on the routine on the
+// list, in every copy of History (RoutineRunRepository.handBack).
+export const refreshWhatWasDone = (queryClient) => queryClient.invalidateQueries({ queryKey: queryKeys.historyForEveryone() });
+
 // A program the server just saved, on this person's list at once: the page it opens must not wait for a refetch,
 // which on a bad connection may not come.
 export async function holdProgram(queryClient, personId, program) {
@@ -30,6 +34,7 @@ export async function holdProgram(queryClient, personId, program) {
     held.some((p) => p.id === program.id) ? held.map((p) => (p.id === program.id ? program : p)) : [program, ...held],
   );
   refreshProgramLists(queryClient);
+  refreshWhatWasDone(queryClient);
 }
 
 // One person's programs, newest first, with whatever they did that is still waiting to sync. `active` is the one
