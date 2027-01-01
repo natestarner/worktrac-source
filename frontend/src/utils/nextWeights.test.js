@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { easyEnough, liftedElsewhere, nextTarget, offerReason, offerTaken, offerText, rememberedWeights, setRemembers, takeOffer, targetAtLine } from './nextWeights';
+
+// The words leave the year off only within this year, so today is pinned.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00') }));
+afterEach(() => vi.useRealTimers());
 
 const step = (over = {}) => ({ id: 31, exerciseId: 1, exerciseName: 'Goblet Squat', targetWeight: null, targetReps: null, targetUnit: null, targetSets: null, ownTarget: true, ...over });
 const routine = (over) => ({ id: 5, exercises: [step(over)] });

@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastWorkout, workoutAsRoutine, workoutWhen } from './lastWorkout';
 
 const NOW = new Date(2026, 11, 28, 9, 0);
+
+// The words leave the year off only within this year, so today is pinned.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => vi.useRealTimers());
 const at = (day, hour = 18) => new Date(2026, 11, day, hour).toISOString();
 const bench = { exerciseId: 1, exerciseName: 'Bench Press', sets: [{ weight: 100, reps: 8 }, { weight: 100, reps: 8 }, { weight: 45, reps: 10, warmup: true }] };
 const press = { exerciseId: 2, exerciseName: 'Overhead Press', sets: [{ weight: 65, reps: 8 }] };

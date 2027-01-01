@@ -74,7 +74,7 @@ import StepAlternatives from './StepAlternatives';
 import { SetTargets, TimedTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 import { refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
-import { addWorkouts, carryReplaced, changeRoutine, isWaitingFor } from '../programs/programDraft';
+import { addWorkouts, carryReplaced, changeRoutine, editedRoutine, isWaitingFor } from '../programs/programDraft';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
 import {
@@ -298,16 +298,15 @@ export default function RoutineBuilder() {
     window.scrollTo(0, 0);
   }
 
-  // Sent once already: the routine may hold that save, its answer lost, and isn't somebody else's change then.
-  const sentRef = useRef(false);
-
+  // What is saved now is read before every save, a second try too (ProgramBuilder.jsx).
   const save = run(
-    async (request, { anyway = sentRef.current } = {}) => {
+    async (request, { anyway = false } = {}) => {
       const isNew = draft.routineId == null;
       if (!isNew && !anyway) {
         const now = (await fetchRoutines(queryClient, activePersonId)).find((r) => r.id === draft.routineId);
         if (now && changedSinceOpened(draft, now)) {
-          openConfirm('This routine changed since you opened it.', () => save(request, { anyway: true }), {
+          refetchRoutines(); // its page shows theirs after Cancel
+          openConfirm('This routine changed since you opened it. Saving yours replaces those changes.', () => save(request, { anyway: true }), {
             title: 'Save yours anyway?',
             confirmLabel: 'Save mine',
             destructive: false,
@@ -315,13 +314,13 @@ export default function RoutineBuilder() {
           return;
         }
       }
-      sentRef.current = true;
       const saved = isNew ? await createRoutine(activePersonId, request) : await updateRoutine(activePersonId, draft.routineId, request);
       if (isNew) {
         // Made for a week of a program: it joins that week.
         const { weekKey } = location.state?.fromProgram ?? {};
         if (weekKey != null) updateProgramDraft((d) => addWorkouts(d, weekKey, [saved]));
       } else {
+        if (isWaitingFor(programDraft, draft.routineId)) updateProgramDraft((d) => editedRoutine(d, draft.routineId));
         const replaced = replacedSteps(draft, saved, exerciseOf);
         // The program it was opened from may still hold each week's numbers under the old exercise.
         if (replaced.length > 0) updateProgramDraft((d) => carryReplaced(d, draft.routineId, replaced));
