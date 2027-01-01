@@ -79,8 +79,12 @@ describe('BodyWeightPage', () => {
     await waitFor(() => expect(figure()).toBe('183.0 lb'));
     press('Add weight');
     type('1776');
-    expect(screen.getByText('Up to 1,500')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Body weight (lb)' })).toHaveValue('1500');
+    expect(screen.getByRole('alert')).toHaveTextContent('That can’t be a body weight. Check the number.');
+    expect(screen.getByRole('textbox', { name: 'Body weight (lb)' })).toHaveValue('1776');
+    expect(screen.getByRole('button', { name: 'Check the weight' })).toBeDisabled();
+    type('177.6');
+    press('Save');
+    await waitFor(() => expect(putBodyWeight).toHaveBeenCalledWith(1, today, { weight: 177.6, unit: 'lb' }));
   });
 
   it('starts in the box when there is no weight to step from, and leaves the keyboard away when there is', async () => {

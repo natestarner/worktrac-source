@@ -66,7 +66,7 @@ public class AuthService {
     // as on a known one. Without it, login answered in about a millisecond for an address with no
     // account and about a hundred for one with -- a timing oracle that, combined with the complete
     // absence of a rate limit, let anyone enumerate the whole user base at speed.
-    private static final String DUMMY_HASH =
+    static final String DUMMY_HASH =
             "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     private final AccountRepository accountRepository;

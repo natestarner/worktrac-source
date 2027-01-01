@@ -213,12 +213,14 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 // person on screen among them it is for adding somebody. Each with why, in words (StartFor.jsx). `reminder` goes back only if the days were opened.
 // `each`: what one of them is called ("client"), where they can't see each other and each gets their own copy (Nate,
 // 2027-01-01); null where it is the one program for everybody.
-export function StartProgramSheet({ program, people, activePersonId, doing, inThis, reminder = null, each = null, onStart, onClose }) {
+export function StartProgramSheet({ program, people, activePersonId, selfPersonId = null, doing, inThis, reminder = null, each = null, onStart, onClose }) {
   const adding = inThis?.has(activePersonId) === true;
-  // From the page of somebody it can't be started for: an assistant on the trainer's.
+  // From the page of somebody it can't be started for: an assistant on the trainer's. Never ticked by
+  // itself: the assistant, when they are the only one left.
   const forOthers = !people.some((p) => p.id === activePersonId);
   const free = people.filter((p) => !inThis?.has(p.id));
-  const [picked, setPicked] = useState(() => new Set(!adding && !forOthers ? [activePersonId] : free.length === 1 ? [free[0].id] : []));
+  const onlyOne = free.length === 1 && !(forOthers && free[0].id === selfPersonId) ? free[0] : null;
+  const [picked, setPicked] = useState(() => new Set(!adding && !forOthers ? [activePersonId] : onlyOne ? [onlyOne.id] : []));
   const [week, setWeek] = useState(null);
   const [days, setDays] = useState(adding || forOthers ? null : (program.mine?.trainingDays ?? null)); // started again, it is on the days it was
   const [remindAt, setRemindAt] = useState(undefined);

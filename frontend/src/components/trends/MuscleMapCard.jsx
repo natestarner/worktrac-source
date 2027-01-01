@@ -1,6 +1,7 @@
 import BodyMap from '../exercise/BodyMap';
 import ChartHelp from '../shared/ChartHelp';
 import Card from '../shared/Card';
+import Facts from '../shared/Facts';
 import SectionLabel from '../shared/SectionLabel';
 import { IconChevronRight } from '../shared/icons';
 import { MUSCLE_MAP_HELP } from './chartHelp';
@@ -40,7 +41,7 @@ export default function MuscleMapCard({ muscleSets, period, onOpenMuscle, gender
     <Card size="dense" data-testid="muscle-map">
       <div className="trends-card-head" style={{ marginBottom: 12 }}>
         <h2 className="trends-card-title">
-          Muscles worked &middot; <span className="unbroken">{period}</span>
+          <Facts parts={['Muscles worked', period]} />
         </h2>
         <ChartHelp help={MUSCLE_MAP_HELP} />
       </div>

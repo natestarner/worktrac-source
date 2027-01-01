@@ -24,7 +24,7 @@ const sets = (over = {}) => ({
 describe('MuscleMapCard', () => {
   it('lists each worked muscle with its sets, most-worked first, under the range it covers', () => {
     render(<MuscleMapCard muscleSets={sets()} period="last 12 weeks" muscleMap={ON} />);
-    expect(screen.getByText(/Muscles worked/)).toHaveTextContent('Muscles worked · last 12 weeks');
+    expect(screen.getByRole('heading', { name: /Muscles worked/ })).toHaveTextContent('Muscles worked · last 12 weeks');
     const rows = within(screen.getByRole('list', { name: 'Sets per muscle' })).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual(['Chest6 sets', 'Triceps3.5 sets', 'Shoulders0.5 sets']);
   });

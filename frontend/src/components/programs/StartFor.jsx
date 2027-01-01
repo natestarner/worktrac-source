@@ -24,7 +24,7 @@ function whyNotNow({ name }, { finished, copy, own }) {
 export default function StartFor({ program, onStart, ...sheet }) {
   const { activePersonId } = useAppState();
   const { account, people: everyone } = useAuth();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, selfPersonId } = useAccountAccess();
   const people = (everyone ?? []).filter((p) => canWritePerson(p.id));
   const apart = account?.membersSeeEveryone === false;
   const lists = useQueries({
@@ -45,6 +45,7 @@ export default function StartFor({ program, onStart, ...sheet }) {
       program={program}
       people={people}
       activePersonId={activePersonId}
+      selfPersonId={selfPersonId}
       each={apart ? accountVocab(account?.vocab).member : null}
       doing={doing}
       inThis={inThis}

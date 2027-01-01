@@ -14,9 +14,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -24,9 +26,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockingDetails;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -69,6 +73,9 @@ class PasswordResetPerEmailLimitTest extends AbstractIntegrationTest {
 
     @MockitoBean
     private EmailService emailService;
+
+    @MockitoSpyBean
+    private PasswordEncoder passwordEncoder;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -136,6 +143,36 @@ class PasswordResetPerEmailLimitTest extends AbstractIntegrationTest {
             clock.advance(Duration.ofDays(1));
         }
         assertThat(answers.get(0)).isEqualTo(answers.get(1)).contains("401").contains("429");
+    }
+
+    // ⚠️ And takes as long: each of the three answers does the one slow thing there is once, account or not.
+    @Test
+    void anUnknownAddressTakesAsLongAsARegisteredOne() throws Exception {
+        for (String email : List.of(registered("slow"), unique("slow-unknown"))) {
+            assertThat(hashesDuring(() -> request(email, "10.8.0.1"))).as("asking, " + email).isEqualTo(1);
+            assertThat(hashesDuring(() -> tryCode(email))).as("a wrong code, " + email).isEqualTo(1);
+            assertThat(hashesDuring(() -> call("/api/auth/resend-reset-code", email, "10.8.0.1"))).as("a resend too soon, " + email).isEqualTo(1);
+            clock.advance(Duration.ofMinutes(16));
+            assertThat(hashesDuring(() -> tryCode(email))).as("a code run out, " + email).isEqualTo(1);
+            assertThat(hashesDuring(() -> call("/api/auth/resend-reset-code", email, "10.8.0.1"))).as("a resend, " + email).isEqualTo(1);
+        }
+    }
+
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    private int hashesDuring(Step step) throws Exception {
+        long before = hashes();
+        step.run();
+        return (int) (hashes() - before);
+    }
+
+    // By name: Spring's encoder calls itself on the way.
+    private long hashes() {
+        return mockingDetails(passwordEncoder).getInvocations().stream()
+                .filter(call -> Set.of("encode", "matches").contains(call.getMethod().getName()))
+                .count();
     }
 
     private ResultActions tryCode(String email) throws Exception {

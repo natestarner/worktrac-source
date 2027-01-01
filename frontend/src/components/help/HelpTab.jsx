@@ -117,11 +117,14 @@ export default function HelpTab() {
   }, [query]);
   useEffect(() => () => markWords(null, null), []);
 
-  function clearSearch() {
-    setQuery('');
-    // The box was held at the top of the screen only while there was a search.
-    requestAnimationFrame(() => searchRef.current?.scrollIntoView?.({ block: 'center' }));
-  }
+  // The box is held at the top of the screen only while there is a search. Once the page stands without one, however the
+  // search ended (the ×, or the last letter erased), it is brought back, or the next word is typed out of sight.
+  const searching = matches !== null;
+  const wasSearching = useRef(false);
+  useEffect(() => {
+    if (wasSearching.current && !searching) searchRef.current?.scrollIntoView?.({ block: 'center' });
+    wasSearching.current = searching;
+  }, [searching]);
 
   // An in-page link (the contents, a "see Plans" jump) changes only the hash: open that section,
   // then let the browser's own jump land on it.
@@ -229,7 +232,7 @@ export default function HelpTab() {
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onClear={clearSearch}
+          onClear={() => setQuery('')}
           placeholder="Search the handbook"
           aria-label="Search the handbook"
         />

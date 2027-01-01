@@ -1,6 +1,7 @@
 import { useArrival } from '../../hooks/useArrival';
 import Card from '../shared/Card';
 import ChartHelp from '../shared/ChartHelp';
+import Facts from '../shared/Facts';
 import { IconChevronRight, IconFlame } from '../shared/icons';
 import ActivityBars, { barName } from './ActivityBars';
 import MetricTiles from './MetricTiles';
@@ -93,16 +94,18 @@ export default function ActivityCard({
         onClick={() => onOpenDates({ from: bar.from, to: bar.to })}
       >
         <span className="chart-reading-text">
-          <b>{isNow ? `This ${noun}` : barName(bar, monthly)}</b> {metricReading(spec, metricValue(spec, bar), unit)}
-          {isNow && metricValue(spec, previous) > 0 && (
-            <span className="chart-reading-more">
-              {' '}
-              &middot;{' '}
-              <span className="unbroken">
-                last {noun} {metricBrief(spec, metricValue(spec, previous), unit)}
-              </span>
-            </span>
-          )}
+          <Facts
+            parts={[
+              <span key="now">
+                <b>{isNow ? `This ${noun}` : barName(bar, monthly)}</b> {metricReading(spec, metricValue(spec, bar), unit)}
+              </span>,
+              isNow && metricValue(spec, previous) > 0 && (
+                <span key="before" className="chart-reading-more">
+                  last {noun} {metricBrief(spec, metricValue(spec, previous), unit)}
+                </span>
+              ),
+            ]}
+          />
         </span>
         {bar.workoutCount > 0 && <IconChevronRight size={16} />}
       </button>

@@ -3,6 +3,7 @@ package com.worktrac.backend.user;
 import com.worktrac.backend.common.TooManyRequestsException;
 import com.worktrac.backend.common.UnauthorizedException;
 import com.worktrac.backend.config.EmailProperties;
+import com.worktrac.backend.ratelimit.LoginRateLimiter;
 import com.worktrac.backend.ratelimit.PasswordResetRateLimiter;
 import com.worktrac.backend.ratelimit.RegistrationRateLimiter;
 import com.worktrac.backend.membership.AccountAccessService;
@@ -41,6 +42,7 @@ public class PasswordResetService {
     private final EmailProperties emailProperties;
     private final RegistrationRateLimiter rateLimiter;
     private final PasswordResetRateLimiter resetRateLimiter;
+    private final LoginRateLimiter loginRateLimiter;
     private final AccountAccessService accountAccessService;
     private final Optional<TestCodeCache> testCodeCache;
     private final Clock clock;
@@ -53,6 +55,7 @@ public class PasswordResetService {
                                  EmailProperties emailProperties,
                                  RegistrationRateLimiter rateLimiter,
                                  PasswordResetRateLimiter resetRateLimiter,
+                                 LoginRateLimiter loginRateLimiter,
                                  AccountAccessService accountAccessService,
                                  Optional<TestCodeCache> testCodeCache,
                                  Clock clock) {
@@ -63,6 +66,7 @@ public class PasswordResetService {
         this.emailProperties = emailProperties;
         this.rateLimiter = rateLimiter;
         this.resetRateLimiter = resetRateLimiter;
+        this.loginRateLimiter = loginRateLimiter;
         this.accountAccessService = accountAccessService;
         this.testCodeCache = testCodeCache;
         this.clock = clock;
@@ -78,11 +82,14 @@ public class PasswordResetService {
         String email = request.email().trim().toLowerCase();
         checkSendAllowed(email, ipAddress);
 
+        // Hashed before looking, here and in the other two: an answer twenty times as fast for an address without
+        // an account says so as plainly as words (AuthService.DUMMY_HASH is the same for signing in).
+        String code = generateCode();
+        String codeHash = passwordEncoder.encode(code);
         if (!userRepository.existsByEmail(email)) {
             return;
         }
 
-        String code = generateCode();
         Instant now = clock.instant();
         // flush() forces the delete to actually execute before the insert below -- Hibernate's
         // default flush ordering runs insertions before deletions within one transaction, which
@@ -90,7 +97,7 @@ public class PasswordResetService {
         // the same email (same reasoning as RegistrationService.register()).
         passwordResetCodeRepository.deleteByEmail(email);
         passwordResetCodeRepository.flush();
-        PasswordResetCode resetCode = new PasswordResetCode(email, passwordEncoder.encode(code), expiresAt(now), now);
+        PasswordResetCode resetCode = new PasswordResetCode(email, codeHash, expiresAt(now), now);
         passwordResetCodeRepository.save(resetCode);
 
         sendCode(email, code);
@@ -101,22 +108,28 @@ public class PasswordResetService {
     // default rollback-on-RuntimeException behavior would otherwise silently discard that
     // increment, so the 5-attempt lockout would never trigger.
     @Transactional(noRollbackFor = UnauthorizedException.class)
-    public void confirmReset(ResetPasswordRequest request) {
+    public void confirmReset(ResetPasswordRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
+        // Every try costs a BCrypt comparison, whoever it names, so it draws on signing in's allowance for that work.
+        // Not the per-email one: that would take away the sign-in that follows a reset.
+        if (!loginRateLimiter.tryConsumePerIp(ipAddress) || !loginRateLimiter.tryConsumeGlobal()) {
+            throw new TooManyRequestsException("Too many tries. Please try again later.");
+        }
         // One answer for every refusal below (wrong, run out, tried too often, never asked for): a code only
         // exists for an email that has an account, so "expired" or "too many tries" would say that it has one.
         // Locked, so parallel guesses take turns and the 5-attempt ceiling is exact -- see
         // findByEmailForUpdate.
         PasswordResetCode resetCode = passwordResetCodeRepository.findByEmailForUpdate(email)
-                .orElseThrow(PasswordResetService::codeRefused);
+                .orElse(null);
+        boolean right = passwordEncoder.matches(request.code(), resetCode == null ? AuthService.DUMMY_HASH : resetCode.getCodeHash());
 
-        if (resetCode.getExpiresAt().isBefore(clock.instant())) {
+        if (resetCode == null || resetCode.getExpiresAt().isBefore(clock.instant())) {
             throw codeRefused();
         }
         if (resetCode.getAttemptCount() >= MAX_ATTEMPTS) {
             throw codeRefused();
         }
-        if (!passwordEncoder.matches(request.code(), resetCode.getCodeHash())) {
+        if (!right) {
             resetCode.incrementAttemptCount();
             passwordResetCodeRepository.save(resetCode);
             throw codeRefused();
@@ -156,6 +169,8 @@ public class PasswordResetService {
     public void resendResetCode(ResendResetCodeRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
         checkSendAllowed(email, ipAddress);
+        String code = generateCode();
+        String codeHash = passwordEncoder.encode(code);
         Optional<PasswordResetCode> maybeResetCode = passwordResetCodeRepository.findByEmail(email);
         if (maybeResetCode.isEmpty()) {
             return;
@@ -171,8 +186,7 @@ public class PasswordResetService {
             return;
         }
 
-        String code = generateCode();
-        resetCode.setCodeHash(passwordEncoder.encode(code));
+        resetCode.setCodeHash(codeHash);
         resetCode.setExpiresAt(expiresAt(now));
         resetCode.resetAttemptCount();
         resetCode.setLastSentAt(now);

@@ -190,7 +190,7 @@ describe('ChangeEmailModal', () => {
     getPendingEmailChange.mockResolvedValue(PENDING);
     renderModal();
 
-    const resend = await screen.findByRole('button', { name: /Send a new code in \d+s/ });
+    const resend = await screen.findByRole('button', { name: /Send a new code in \d:\d\d/ });
     expect(resend).toBeDisabled();
     expect(resendEmailChangeCode).not.toHaveBeenCalled();
   });

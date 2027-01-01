@@ -310,6 +310,20 @@ it.each([
   }
 });
 
+it('brings the search box back once a search is erased, letter by letter as well as by its ×', () => {
+  const went = vi.fn();
+  Element.prototype.scrollIntoView = function scrolled() { went(this.className); };
+  try {
+    renderHelp();
+    const box = screen.getByPlaceholderText('Search the handbook');
+    fireEvent.change(box, { target: { value: 'plates' } });
+    fireEvent.change(box, { target: { value: '' } });
+    expect(went).toHaveBeenCalledExactlyOnceWith('help-search');
+  } finally {
+    delete Element.prototype.scrollIntoView;
+  }
+});
+
 it('finds a section by its words in any order', () => {
   renderHelp();
   fireEvent.change(screen.getByPlaceholderText('Search the handbook'), { target: { value: 'bar slim' } });

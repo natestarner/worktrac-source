@@ -27,7 +27,10 @@ only the local profile raises them. `PasswordResetPerEmailLimitTest` pins all of
 that has an account, so "expired", "too many tries" or "wait a minute" each told a stranger that it has one. Every code
 that isn't taken gets one answer (wrong, run out, locked, never asked for), a resend too soon or for an unknown email
 is a silent 200 that has spent the address's allowance like any other, and the page counts its 60 seconds down by
-itself for every email. A sign-up's resend does answer 404 and 429: there the person has just typed a new account.
+itself for every email. **Each of the three also takes as long**: the code is hashed, or compared with
+`AuthService.DUMMY_HASH`, before the account is looked for (157 ms against 7 before). A try at a code therefore costs
+BCrypt work for any address, so it draws on signing in's per-IP and global allowance, never its per-email one: that
+would refuse the sign-in that follows a reset. A sign-up's resend does answer 404 and 429: there the person has just typed a new account.
 
 ## A sign-up code confirms one form
 

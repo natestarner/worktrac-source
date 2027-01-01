@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -138,10 +138,17 @@ export default function ImportDataModal({ onClose }) {
     setLastTab('/app/history');
   }
 
+  // What was found in the file comes to the top of the sheet: on a small phone all of it was behind the buttons held at
+  // the foot, "Not used" included.
+  const foundRef = useRef(null);
+  useEffect(() => {
+    if (preview || result) foundRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [preview, result]);
+
   if (result) {
     return (
       <Modal width={420} onClose={onClose} title="Import complete">
-        <div style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-4)' }}>
+        <div ref={foundRef} className="import-found" style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-4)' }}>
           Added <strong>{count(result.setCount)}</strong> {result.setCount === 1 ? 'set' : 'sets'} across{' '}
           <strong>{count(result.sessionCount)}</strong> {result.sessionCount === 1 ? 'workout' : 'workouts'} to {targetName}
           &rsquo;s history.
@@ -154,12 +161,12 @@ export default function ImportDataModal({ onClose }) {
           <Button variant="primary" style={{ flex: '2 1 160px', minWidth: 0, whiteSpace: 'normal' }} onClick={handleViewHistory}>
             View {targetName}&rsquo;s history
           </Button>
+          {result.batchId != null && (
+            <div style={{ flexBasis: '100%', fontSize: 12, color: 'var(--color-muted)', textAlign: 'center' }}>
+              Changed your mind? Undo this import from the Data section in App Settings.
+            </div>
+          )}
         </div>
-        {result.batchId != null && (
-          <div style={{ fontSize: 12, color: 'var(--color-muted)', marginTop: 'var(--space-4)', textAlign: 'center' }}>
-            Changed your mind? Undo this import from the Data section in App Settings.
-          </div>
-        )}
       </Modal>
     );
   }
@@ -205,7 +212,7 @@ export default function ImportDataModal({ onClose }) {
       )}
 
       {/* Announced rather than silently appearing -- the result is the whole point of the step. */}
-      <div aria-live="polite">
+      <div aria-live="polite" ref={foundRef} className="import-found">
         {preview && (
           <>
             <div style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-3)' }}>

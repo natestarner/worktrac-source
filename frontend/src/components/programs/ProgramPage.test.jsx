@@ -215,6 +215,20 @@ describe('an assistant on the trainer’s program', () => {
     expect(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Ana' })).toBeChecked();
   });
 
+  it('never ticks the assistant by themselves, when every client is doing it', async () => {
+    mockAccess = assistant;
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, JORDAN, ANA] });
+    open([program({ mine: null })]);
+    listPrograms.mockImplementation(async (id) => (id === 9 ? [program({ id: 50, copyOfId: 3 })] : []));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start for clients' }));
+    await screen.findByText(/^Doing this now/);
+    // Again, with everybody's list on the device as it opens.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(forClients());
+    expect(screen.getByText(/^Doing this now/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Jordan' })).not.toBeChecked();
+  });
+
   it('is not there without a client, where everyone sees everyone, or for who may change it', async () => {
     const cases = [
       [assistant, PRACTICE, [SAM, JORDAN]],

@@ -12,6 +12,7 @@ import OfflineNotice from '../shared/OfflineNotice';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useSignInMethods } from '../../hooks/useSignInMethods';
 import { queryKeys } from '../../api/queryKeys';
+import { formatRestTime } from '../../utils/datetime';
 import {
   cancelEmailChange,
   getPendingEmailChange,
@@ -326,7 +327,7 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
 
       <div style={linksRowStyle}>
         <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={!online || secondsLeft > 0}>
-          {secondsLeft > 0 ? `Send a new code in ${secondsLeft}s` : 'Send a new code'}
+          {secondsLeft > 0 ? `Send a new code in ${formatRestTime(secondsLeft)}` : 'Send a new code'}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onDifferentEmail}>
           Use a different email

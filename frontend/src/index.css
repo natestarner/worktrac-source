@@ -5075,7 +5075,7 @@ body:has(.routine-builder-topbar) .toast {
     text-align: left;
   }
 
-  .roster-row-count span {
+  .roster-row-open .roster-row-count span {
     display: inline;
   }
 }
@@ -10868,6 +10868,13 @@ button.person-row {
   padding: var(--space-3) 0 var(--space-2);
 }
 
+.weigh-in-refused {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
 /* The Family page (components/family/): Trends' cards and figures, History's rows-in-a-card, one column on a
    phone. Soft throughout: the only orange is this month's bar. Rules: .claude/rules/family-page.md. */
 .family {
@@ -12432,6 +12439,11 @@ p.household-plates-note + .household-plates {
   margin-top: var(--space-3);
   color: var(--color-muted);
   font-size: var(--text-sm);
+}
+
+/* Clear of the sheet's title, which stays while the rest scrolls under it. */
+.import-found {
+  scroll-margin-top: 72px;
 }
 
 .import-progress > :last-child {
