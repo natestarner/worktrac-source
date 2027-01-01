@@ -22,6 +22,8 @@ protects.** Tokens, login shapes and invites: `auth-sessions.md`.
 An email with no account gets the same 200, body and **rate-limit use** as a real one:
 `checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart. Codes per
 address are limited too (`PasswordResetRateLimiter`), counted for unknown addresses as well.
+A refused code has ONE answer whatever the reason, and a resend too soon is a silent 200: a code exists only where
+there is an account, so any difference tells.
 
 ## A sign-up code confirms one form
 

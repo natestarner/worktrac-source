@@ -58,7 +58,7 @@
     |---|---|---|
     | **1. Never stops** — 5xx, 502/503/504, cold start, DB down, pool exhausted, an aborted 15s request, a bare rejected fetch, 408, 429 | Backs off and retries forever, at any attempt count | This *is* the bad backend, and it can never end retries |
     | **2. The retry LOOP ends, the write does not** — a definitive 4xx outside `{408, 429}`, or a dead dependency (`error.terminal`) | Stays in the cache, stays persisted, stays listed, and `flushOutbox` re-executes it on every reconnect / tab-focus / login / boot | **No.** A 4xx needs the server to have *answered*; `terminal` is a purely local check that never consults the network |
-    | **3. Leaves the queue** — success; a 404 on edit/delete; or an explicit human action (deleting the set whose create it targeted, Discard, Clear all, logout) | Gone | **No.** Never because it failed |
+    | **3. Leaves the queue** — success; a 404 on edit/delete; or an explicit human action (deleting the set whose create it targeted, Discard, Clear all, logout; never a workout's End, see `staysQueued`) | Gone | **No.** Never because it failed |
 
     Tier 2 exists *because* of tier 1's absolutism, not in spite of it. A `'pending'` mutation holds
     the single serial scope, so a write retrying forever on something that can never be satisfied

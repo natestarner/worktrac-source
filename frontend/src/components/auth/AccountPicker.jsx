@@ -69,23 +69,21 @@ export default function AccountPicker({
                 border: '1px solid var(--color-border)',
                 textAlign: 'left',
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 'var(--space-3)',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 2,
               }}
             >
-              {/* .btn sets white-space: nowrap for ordinary short labels, which this composite
-                  one isn't -- a long household name plus the role label together can exceed the
-                  row's width. Flex items default to min-width: auto, so without overriding both,
-                  the name refuses to shrink or wrap and pushes the role label past the button
-                  (and on a narrow phone, past the card) instead of wrapping. */}
-              <span style={{ fontWeight: 'var(--weight-semibold)', whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 0, flex: '1 1 auto' }}>
+              {/* The name has the row's whole width and the role goes under it: beside each other on a phone,
+                  "Ann's Household" broke in two, and in three at 320 px. .btn sets white-space: nowrap for
+                  short labels, which a household's name needn't be. */}
+              <span style={{ fontWeight: 'var(--weight-semibold)', whiteSpace: 'normal', overflowWrap: 'anywhere', maxWidth: '100%' }}>
                 {account.accountName}
               </span>
               {/* Their own role, not a badge about the household -- it is the fastest way to tell
                   "the one I run" from "the one I was invited to" when both are named after a
                   family. */}
-              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', textTransform: 'lowercase', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-normal)', color: 'var(--color-muted)', textTransform: 'lowercase' }}>
                 {account.accountRole === 'OWNER' ? 'you own this' : 'you’re a member'}
               </span>
             </button>

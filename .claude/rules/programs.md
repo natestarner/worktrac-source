@@ -60,6 +60,7 @@ say "assign a routine", until Nate decides how giving a program is sold.
   time against the best since, never the latest, from the program's own workouts.
 - **Finishing a program has its own page, AFTER the save** (`ProgramFinish.jsx`; Nate, 2027-01-01), whichever way the last
   workout ended. It leaves out what History can't vouch for (`programResult.js`).
+  The week a run keeps is the number it had THEN: removing or moving a week changes the numbers, so it only breaks a tie.
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
 - **A save sends the whole program, so whatever saves one reads it first** (the builder's save, every try of it, and

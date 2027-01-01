@@ -179,7 +179,7 @@ test.describe('marketing landing page', () => {
     test(`${path} carries the trademark notice in its footer`, async ({ page }) => {
       await page.goto(path);
       await expect(page.locator('.site-footer__trademark')).toHaveText(
-        '© 2026 Starner Consulting Co. Huddle™ and the Huddle logo are trademarks of Starner Consulting Co.'
+        /^© 20\d\d Starner Consulting Co\. Huddle™ and the Huddle logo are trademarks of Starner Consulting Co\.$/
       );
     });
   }

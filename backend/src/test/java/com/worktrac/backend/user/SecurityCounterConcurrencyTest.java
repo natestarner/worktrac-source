@@ -134,8 +134,9 @@ class SecurityCounterConcurrencyTest extends AbstractIntegrationTest {
 
         assertThat(post("/api/auth/reset-password",
                 Map.of("email", email, "code", code, "password", "new-password-1"), null))
+                // The RIGHT code, refused: and as a wrong one is, so nobody learns that the email has an account.
                 .as("%d parallel wrong reset codes must lock the reset (ceiling 5)", PARALLEL_GUESSES)
-                .isEqualTo(423);
+                .isEqualTo(401);
     }
 
     // Not a race: the wrong-current-password count was saved and then rolled back by the 403 that

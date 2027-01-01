@@ -95,6 +95,8 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 - Skipped = not done and before the furthest point reached. Otherwise "Next exercise" only goes forward; with
   nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
+- **A summary card's date is always on a line of its own** (`CardLabel`), and a card without one keeps that line's room
+  (`CardDateRoom`): beside the name it wrapped on small phones and moved Log set as the numbers loaded.
 - **On a self-paced routine the target is the summary card's FIRST page** (`TargetPage`) and what each set
   starts from (`log-entry.md`); there is no Target line. Only at the step's own exercise.
 - **A suggested weight is an offer on that page, never a prefill** (`utils/suggestedTarget.js`; Nate, 2026-12-26): the set

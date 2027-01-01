@@ -23,6 +23,12 @@ for every submitted address, known or not, for the reason above, and after the p
 caller that check refuses cannot use up somebody else's allowance. Lower keeps production's values;
 only the local profile raises them. `PasswordResetPerEmailLimitTest` pins all of it.
 
+**The code and the resend say nothing either** (2.7's end user test, number 27). A code only ever exists for an email
+that has an account, so "expired", "too many tries" or "wait a minute" each told a stranger that it has one. Every code
+that isn't taken gets one answer (wrong, run out, locked, never asked for), a resend too soon or for an unknown email
+is a silent 200 that has spent the address's allowance like any other, and the page counts its 60 seconds down by
+itself for every email. A sign-up's resend does answer 404 and 429: there the person has just typed a new account.
+
 ## A sign-up code confirms one form
 
 `pending_registrations` holds one row per email, and sending the form again replaces it: the way back from
