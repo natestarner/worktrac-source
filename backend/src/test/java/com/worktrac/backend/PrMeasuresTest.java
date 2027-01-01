@@ -280,6 +280,19 @@ class PrMeasuresTest extends AbstractIntegrationTest {
         assertEquals(100.0, rowFor(barbellId).get("best").get("weight").asDouble(), 0.01);
     }
 
+    // "Heaviest load held": the longer of two equal loads, as the exercise's own page dates it.
+    @Test
+    void twoEqualLoadsHeldAreDatedByTheLongerHold() throws Exception {
+        long plankId = createExercise("Measured Tied Plank " + UUID.randomUUID(), "duration");
+        logHold(createPastSession(daysAgo(12)), plankId, 10, 60);
+        String longer = daysAgo(8);
+        logHold(createPastSession(longer), plankId, 10, 190);
+
+        JsonNode heaviest = rowFor(plankId).get("measures").get("heaviest");
+
+        assertEquals(Instant.parse(longer), Instant.parse(heaviest.get("sessionStartedAt").asText()));
+    }
+
     // Relative to now, not a date literal. A brand-new account is on Free, whose 90-day window is a
     // read filter on getPrList -- a fixed 2026-05-01 fixture would pass today and silently start
     // returning an empty board once the real clock moved past the window.
