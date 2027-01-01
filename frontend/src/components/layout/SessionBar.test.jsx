@@ -1033,6 +1033,23 @@ describe('the playing bar', () => {
     expect(mockTimedPlay.togglePause).toHaveBeenCalled();
   });
 
+  // Nate, 2027-01-01: on anybody else's page the bar says whose routine it is, or its Done reads as your own.
+  it("says whose it is on another person's page", () => {
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Ben' }, { id: 9, name: 'Ana' }], account: { id: 1 } });
+    const people = [{ personId: 8, runKey: 'k', from: 0, to: null }, { personId: 9, runKey: 'l', from: 0, to: null }];
+    mockTimedPlay = playing({ people });
+    const { unmount } = render(<SessionBar />);
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    expect(within(bar).getByText('Ben and Ana · Next: Plank')).toBeInTheDocument();
+    expect(within(bar).getByText('B')).toHaveClass('person-circle');
+    unmount();
+
+    mockTimedPlay = playing({ people: [...people, { personId: 7, runKey: 'm', from: 0, to: null }] });
+    render(<SessionBar />);
+    expect(screen.getByText('Next: Plank')).toBeInTheDocument();
+    expect(screen.queryByText('B')).toBeNull();
+  });
+
   // No handle and no tray any more (Duet loop 4): the step, the next one and the time are on the
   // bar, and everything else is in the player.
   it('shows even with no live workout, with no tray to open', () => {

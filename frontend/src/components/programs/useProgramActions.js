@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { deleteProgram, saveTrainingDays, startProgram, stopProgram, updateProgram } from '../../api/programs';
+import { createProgram, deleteProgram, saveTrainingDays, startProgram, stopProgram, updateProgram } from '../../api/programs';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { holdProgram, refreshProgramLists } from '../../hooks/usePrograms';
 import { useUI } from '../../context/UIContext';
 import { goToWeek, markSlot } from '../../lib/programEntries';
 import { ENTRY, planOf } from '../../utils/programPlan';
 import { useDoingIt } from '../routines/useDoingIt';
-import { swapRequest } from './programDraft';
+import { duplicateRequest, swapRequest } from './programDraft';
 
 // What somebody can do in a program, from its page or the Log card. Marking, skipping, undoing and going to a week
 // are queued, the same in every condition (lib/programEntries.js). Starting one, stopping one, choosing
@@ -70,6 +70,16 @@ export function useProgramActions(personId, program) {
         return true;
       },
       { offlineMessage: 'Changing a program needs a connection.', errorMessage: "Couldn't change that program. Try again." },
+    ),
+    // Answers with the new one.
+    duplicate: run(
+      async (programs) => {
+        const made = await createProgram(personId, duplicateRequest(program, programs));
+        await holdProgram(queryClient, personId, made);
+        showToast(`${made.name} is on your list`);
+        return made;
+      },
+      { offlineMessage: 'Duplicating a program needs a connection.', errorMessage: "Couldn't duplicate that program. Try again." },
     ),
     remove: run(
       async () => {

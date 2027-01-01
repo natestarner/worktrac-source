@@ -31,7 +31,9 @@ public record ProgramRequest(
         List<@NotNull @Valid Week> weeks,
         // Routines changed while the program was being built, before it had its own copies of them, and second copies.
         @Size(max = Program.WORKOUTS_MAX, message = "cannot hold more than 364 routines")
-        List<@NotNull @Valid Edited> routines) {
+        List<@NotNull @Valid Edited> routines,
+        // Making one just like another (Duplicate): that program's id. Its own routines can be named, and are copied.
+        Long copyOf) {
 
     /**
      * @param routineId the routine on the Routines list, as the workouts name it. That one stays as it is: these

@@ -79,7 +79,7 @@ export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery,
 
 // Everything about the whole program, in one place. `plan` only while they are doing it; onEdit and onDelete only
 // for whoever may change it, onShare for whoever it is to share.
-export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onAddSomeone, onShare, onCover, onEdit, onDelete, onClose }) {
+export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onAddSomeone, onShare, onCover, onEdit, onDuplicate, onDelete, onClose }) {
   const pick = (action) => () => {
     onClose();
     action();
@@ -111,6 +111,11 @@ export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, 
         {onEdit && (
           <OfflineDisabledWrap message="Editing a program needs a connection.">
             <MenuRow icon={IconPencil} label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />
+          </OfflineDisabledWrap>
+        )}
+        {onDuplicate && (
+          <OfflineDisabledWrap message="Duplicating a program needs a connection.">
+            <MenuRow icon={IconCopy} label="Duplicate" hint="A second one to change, with nothing done yet." onClick={pick(onDuplicate)} />
           </OfflineDisabledWrap>
         )}
         {onCover && canChooseCover() && (

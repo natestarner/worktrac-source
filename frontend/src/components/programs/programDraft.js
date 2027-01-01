@@ -25,9 +25,11 @@
 // A program can also have a second copy of a listed routine, just like it, beside a version changed here. Until the save
 // its rows name it by an id of its own, below 0, and `again` says which listed routine each of those is of.
 
+import { copyName } from '../../utils/copyName';
 import { planBeneath } from '../../utils/planTargets';
 import { DONE, planOf } from '../../utils/programPlan';
 import { carriedTarget } from '../../utils/stepAlternatives';
+import { routineChoices } from './routineChoices';
 
 export const MAX_PROGRAM_WORKOUTS = 364; // seven a week (Program.WORKOUTS_MAX)
 export const MAX_PROGRAM_WEEKS = 52;
@@ -286,6 +288,21 @@ export function addWorkouts(draft, weekKey, routines) {
   });
   const added = fits.map((r, i) => ({ key: next.nextKey + i, id: null, routineId: ids[i], name: r.name }));
   return { ...inWeek(next, weekKey, (rows) => [...rows, ...added]), nextKey: next.nextKey + added.length };
+}
+
+/** A routine from the Routines tab, as its row in the add screen would put it in this week: the one on that tab. */
+export function addRoutine(draft, weekKey, routine, { routines, everyRoutine }) {
+  const uses = draft.weeks.flatMap((w, i) => w.rows.map((r) => ({ routineId: r.routineId, week: i + 1 })));
+  const routineById = new Map([...everyRoutine, ...draftRoutines(draft, routines)].map((r) => [r.id, r]));
+  const row = routineChoices({ uses, routineById, routines }).yours.find((r) => r.id === routine.id);
+  return addWorkouts(draft, weekKey, [row?.versions.find((v) => !v.here) ?? routine]);
+}
+
+/** One just like this program, for the same person, as a new one: its weeks and their numbers, and nothing done in it. */
+export function duplicateRequest(program, programs) {
+  const draft = draftFromProgram(program);
+  const weeks = draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => ({ ...r, id: null })) }));
+  return { ...programRequest({ ...draft, weeks }), name: copyName(program.name, programs.map((p) => p.name)), copyOf: program.id };
 }
 
 /** Longer adds empty weeks at the end; shorter takes the last ones away, with what is in them. */

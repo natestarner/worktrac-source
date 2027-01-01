@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { copyRoutine as copyRoutineTo } from '../../api/routines';
 import { stopSharingRoutine } from '../../api/shared';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useRoutines } from '../../hooks/useRoutines';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import CoverSheet from '../covers/CoverSheet';
+import AddToProgramSheet from '../programs/AddToProgramSheet';
 import CopyRoutineModal from './CopyRoutineModal';
 import { RoutineExploreCard } from './ExploreCard';
 import RoutineMenuSheet from './RoutineMenuSheet';
@@ -23,7 +26,8 @@ import { useDeleteRoutine } from './useDeleteRoutine';
 export function useRoutineMenu({ openBuilder, exerciseById, from, onDeleted }) {
   const navigate = useNavigate();
   const { activePersonId } = useAppState();
-  const { account } = useAuth();
+  const { account, people } = useAuth();
+  const { canWritePerson } = useAccountAccess();
   const { showToast } = useUI();
   const { refetch } = useRoutines(activePersonId);
   const { run } = useGatedMutation();
@@ -31,6 +35,7 @@ export function useRoutineMenu({ openBuilder, exerciseById, from, onDeleted }) {
   const [menuRoutine, setMenuRoutine] = useState(null); // the routine whose ⋯ is open
   const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
   const [copyRoutine, setCopyRoutine] = useState(null); // the routine being copied
+  const [addRoutine, setAddRoutine] = useState(null); // the routine being added to a program
   const [coverFor, setCoverFor] = useState(null); // the routine whose cover photo is being chosen
 
   // The menu is about one person's routine: another person's screen never keeps it open.
@@ -53,6 +58,21 @@ export function useRoutineMenu({ openBuilder, exerciseById, from, onDeleted }) {
     },
   );
 
+  // A second one in this list, named by the server: "Push Day (copy)".
+  const handleDuplicate = run(
+    async (routine) => {
+      await copyRoutineTo(activePersonId, routine.id, [activePersonId]);
+      refetch();
+      showToast(`${routine.name} duplicated. The copy is at the top of your list.`);
+    },
+    { offlineMessage: 'Duplicating a routine needs a connection.', errorMessage: "Couldn't duplicate that routine.", showServerMessage: true },
+  );
+
+  const canWrite = canWritePerson(activePersonId);
+  // A program's own routine stays the program's; Copy to… is how it gets onto a Routines tab.
+  const canDuplicate = canWrite && menuRoutine?.programId == null;
+  const copiesToOthers = (people ?? []).some((p) => p.id !== activePersonId && canWritePerson(p.id));
+
   const sheets = (
     <>
       {menuRoutine && (
@@ -61,7 +81,9 @@ export function useRoutineMenu({ openBuilder, exerciseById, from, onDeleted }) {
           personId={activePersonId}
           familyAccess={hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES)}
           onClose={() => setMenuRoutine(null)}
-          onCopy={setCopyRoutine}
+          onCopy={copiesToOthers || !canDuplicate ? setCopyRoutine : null}
+          onDuplicate={canDuplicate ? handleDuplicate : null}
+          onAddToProgram={canDuplicate && hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) ? setAddRoutine : null}
           onEdit={(r) => openBuilder(r.id)}
           onReport={(r) => navigate(routineReportPath(r.id))}
           onDelete={confirmDelete}
@@ -94,6 +116,7 @@ export function useRoutineMenu({ openBuilder, exerciseById, from, onDeleted }) {
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
+      {addRoutine && <AddToProgramSheet routine={addRoutine} personId={activePersonId} onClose={() => setAddRoutine(null)} />}
       {deleteSheet}
     </>
   );

@@ -411,6 +411,15 @@ describe('useRoutineStart', () => {
       expect(timedPlay.openPlayer).toHaveBeenCalled();
     });
 
+    it('names whose routine it is when it is not the one on screen', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      const run = { routineName: 'Legs', people: [{ personId: 8 }] };
+      timedPlay = { ...timedPlay, run, isPlaying: true };
+      mount();
+      act(() => start(TIMED));
+      expect(openConfirm.mock.calls[0][2].title).toBe('Max’s Legs is still playing');
+    });
+
     it('holds another timed routine while a review waits, but not a routine that is not timed', () => {
       useAuth.mockReturnValue(WITH_TIMED);
       timedPlay = { ...timedPlay, run: { routineName: 'Legs' }, inReview: true };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { appendExercises, draftForProgram, heldEdit, isDraftDirty, setDraftName } from '../routines/routineDraft';
 import {
   MAX_PROGRAM_WORKOUTS,
+  addRoutine,
   addWorkouts,
   asWeeks,
   carryReplaced,
@@ -12,6 +13,7 @@ import {
   draftFromProgram,
   draftRoutines,
   dropRow,
+  duplicateRequest,
   filledWeeks,
   hasOwnTargets,
   isProgramDraftDirty,
@@ -383,5 +385,37 @@ describe('a routine changed before the program is saved', () => {
   it('isn’t sent once the routine is out of the program', () => {
     const draft = swapRow(swapRow(changed(), keyOf(held(), 0, 0), { id: 2, name: 'Push' }), keyOf(held(), 1, 0), { id: 2, name: 'Push' });
     expect(programRequest(draft).routines).toBeUndefined();
+  });
+});
+
+describe('a duplicate', () => {
+  it('is a new program with the same weeks and their numbers, and nothing tied to what was done', () => {
+    const targets = [{ stepId: 5, targetReps: 7 }];
+    const program = {
+      id: 9, name: 'Strong', note: 'Go', timesAround: 1, weeks: [{ week: 2, name: 'Easy', note: null }],
+      workouts: [{ id: 1, week: 1, routineId: 4, name: 'Push', targets }, { id: 2, week: 2, routineId: 4, name: 'Push', targets: [] }],
+    };
+    expect(duplicateRequest(program, [program, { name: 'strong (copy)' }])).toEqual({
+      name: 'Strong (copy 2)', note: 'Go', timesAround: 1, copyOf: 9, weeks: [{ week: 2, name: 'Easy', note: null }],
+      workouts: [{ week: 1, routineId: 4, targets }, { week: 2, routineId: 4, targets: [] }],
+    });
+  });
+});
+
+describe('a routine added from the Routines tab', () => {
+  const listed = { id: 1, name: 'Push', exercises: [{ id: 10, exerciseId: 7, exerciseName: 'Row' }] };
+  const draft = draftFromProgram({ id: 9, name: 'Strong', timesAround: 1, workouts: [{ id: 1, week: 1, routineId: 4, name: 'Push' }] });
+  const add = (own) => addRoutine(draft, draft.weeks[0].key, listed, { routines: [listed], everyRoutine: [listed, own] });
+
+  it('is the copy the program has, while that is the same', () => {
+    const next = add({ ...listed, id: 4, programId: 9, listedRoutineId: 1 });
+    expect(next.weeks[0].rows.map((r) => r.routineId)).toEqual([4, 4]);
+  });
+
+  it('is a second copy beside one changed in the program', () => {
+    const next = add({ ...listed, id: 4, programId: 9, listedRoutineId: 1, exercises: [] });
+    const [, added] = next.weeks[0].rows;
+    expect(added.routineId).toBeLessThan(0);
+    expect(next.again[added.routineId]).toBe(1);
   });
 });

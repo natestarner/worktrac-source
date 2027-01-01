@@ -53,6 +53,7 @@ import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useOpenWeek } from './useOpenWeek';
 import { useMovedWorkouts } from '../../hooks/useProgramProgress';
+import { programPath } from './programRoutes';
 import { useProgramActions } from './useProgramActions';
 
 // A program's own page: where this person is in it, this week's workouts, and every week one tap away.
@@ -184,6 +185,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
     actions.refresh();
   }
 
+  async function duplicate() {
+    const made = await actions.duplicate(programs);
+    if (!made) return;
+    keepRoutinesView(activePersonId, 'programs');
+    navigate(programPath(made.id), { state: { from: 'programs' } });
+  }
+
   // As it is that week, with the week's own targets.
   function see(slot) {
     keepPlace();
@@ -218,7 +226,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       <BackLink
         onClick={goBack}
         aside={
-          ((doing && canWrite) || canChange) && (
+          canWrite && (
             <div className="routine-page-tools">
               {program.canShare === true && (
                 <OfflineDisabledWrap message="Sharing a program needs a connection.">
@@ -307,6 +315,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onShare={program.canShare === true ? () => setOpen('share') : null}
           onCover={program.canAddCover === true ? () => setOpen('cover') : null}
           onEdit={canChange ? () => openProgramBuilder(program.id) : null}
+          onDuplicate={duplicate}
           onDelete={
             canChange
               ? () => openConfirm(deleteText(program, accountVocab(account?.vocab)), remove, { title: `Delete "${program.name}"?` })

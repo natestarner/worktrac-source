@@ -9,20 +9,24 @@ import { programBuilderPath } from './programRoutes';
 // person, so opening it for another program while changes wait asks before they are lost.
 export function useOpenProgramBuilder(programs) {
   const navigate = useNavigate();
-  const { programDraft, clearProgramDraft } = useAppState();
+  const { programDraft, setProgramDraft, clearProgramDraft } = useAppState();
   const { openConfirm, showToast } = useUI();
   const doingIt = useDoingIt();
   const unsaved = isProgramDraftDirty(programDraft) ? programDraft : null;
   const unsavedName = unsaved ? unsaved.name.trim() || programs.find((p) => p.id === unsaved.programId)?.name || null : null;
 
-  function openProgramBuilder(programId) {
+  // `draft`: gives the draft it opens with, for something put in it on the way (AddToProgramSheet.jsx).
+  function openProgramBuilder(programId, draft = null) {
     const workouts = programs.find((p) => p.id === programId)?.workouts ?? [];
     const doing = doingIt(workouts.map((w) => w.routineId), 'change the program');
     if (doing) {
       showToast(doing);
       return;
     }
-    const go = () => navigate(programBuilderPath(programId));
+    const go = () => {
+      if (draft) setProgramDraft(draft());
+      navigate(programBuilderPath(programId));
+    };
     if (!unsaved || (programId != null && unsaved.programId === programId)) go();
     else discardUnsavedProgram(go);
   }

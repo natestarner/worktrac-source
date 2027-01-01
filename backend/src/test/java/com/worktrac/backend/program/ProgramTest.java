@@ -595,6 +595,41 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(runs(sam, samPersonId)).containsExactly(Map.of());
     }
 
+    @Test
+    @DisplayName("a duplicate has its own copy of every routine, this person's weeks of their own, and nothing done")
+    void duplicates() throws Exception {
+        JsonNode made = make("Strong at Home");
+        JsonNode first = made.get("workouts").get(0);
+        long own = first.get("routineId").asLong();
+        long step = routineById(natePersonId, own).get("exercises").get(0).get("id").asLong();
+        Map<String, Object> withTargets = new HashMap<>(row(1, own, first.get("id").asLong()));
+        withTargets.put("targets", List.of(Map.of("stepId", step, "targetReps", 7)));
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made),
+                program("Strong at Home", 1, withTargets, row(2, made.get("workouts").get(1).get("routineId").asLong()))));
+        start(nate, natePersonId, made, Map.of());
+
+        withTargets.remove("id");
+        Map<String, Object> body = new HashMap<>(program("Strong at Home (copy)", 1, withTargets, row(2, own)));
+        // Another program's routines can't be named by themselves.
+        send(HttpMethod.POST, nate, programs(natePersonId), body).andExpect(status().isNotFound());
+        body.put("copyOf", made.get("id").asLong());
+        JsonNode copy = ok(send(HttpMethod.POST, nate, programs(natePersonId), body));
+
+        assertThat(copy.get("mine").isNull()).isTrue();
+        long copied = copy.get("workouts").get(0).get("routineId").asLong();
+        assertThat(copied).isNotEqualTo(own).isEqualTo(copy.get("workouts").get(1).get("routineId").asLong());
+        JsonNode routine = routineById(natePersonId, copied);
+        assertThat(routine.get("listedRoutineId").asLong()).isEqualTo(legs);
+        JsonNode target = copy.get("workouts").get(0).get("targets").get(0);
+        assertThat(target.get("stepId").asLong()).isEqualTo(routine.get("exercises").get(0).get("id").asLong()).isNotEqualTo(step);
+        assertThat(target.get("targetReps").asInt()).isEqualTo(7);
+
+        // Nobody who can't see it can copy it.
+        send(HttpMethod.POST, fran, programs(franPersonId), body).andExpect(status().isNotFound());
+        send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
+        assertThat(texts(open(nate, natePersonId, copy).get("workouts"), "name")).containsExactly("Legs", "Legs");
+    }
+
     // ── While somebody is doing it ──────────────────────────────────────────────────────────
 
     @Test

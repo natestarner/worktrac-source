@@ -13,12 +13,14 @@ import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { canShareWithFamily } from '../../utils/familyRoutines';
+import { possessive } from '../../utils/routineUpdate';
 import { routineAsDone, stepAsDone, writtenStep } from '../../utils/stepAlternatives';
 import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
 import { asksWhoIsDoingIt } from './asksWho';
 import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
+import { useSomebodyElsesRun } from '../timed/playPeople';
 import { buildPlaySteps, routinesDoing } from '../timed/playSteps';
 
 // The ONE start for every routine (the plan's "One start"): the Routines tab's Start routine and the
@@ -69,6 +71,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const { account, people } = useAuth();
   const { openConfirm, clearRestTimer } = useUI();
   const timedPlay = useTimedPlay();
+  const somebodyElses = useSomebodyElsesRun(timedPlay.run);
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
   // The routine "Who's doing this?" is asking about: { routine, from }, or { routine, save } for one not saved yet.
@@ -182,7 +185,8 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       timedPlay.openPlayer();
       return;
     }
-    const name = timedPlay.run?.routineName || 'A routine';
+    const theirs = somebodyElses ? `${possessive(somebodyElses.names)} ` : '';
+    const name = `${theirs}${timedPlay.run?.routineName || (theirs ? 'routine' : 'A routine')}`;
     if (timedPlay.isPlaying) {
       openConfirm('End it in the player before starting another routine.', timedPlay.openPlayer, {
         title: `${name} is still playing`,

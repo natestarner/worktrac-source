@@ -870,7 +870,8 @@ export default function HelpTab() {
           &ldquo;About 24 min &middot; Timed&rdquo;), and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
-          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The <T>&#8943;</T> on the card, and at the top of the page, holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The <T>&#8943;</T> on the card, and at the top of the page, holds <T>Copy to&hellip;</T>{' '}
+          for other people, <T>Duplicate</T> for a second one to change, <T>Add to a program</T>,{' '}
           <T>Edit</T>, <T>View progress</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.

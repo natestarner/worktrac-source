@@ -331,7 +331,7 @@ public class ProgramService {
             });
         }
         Set<Long> named = request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet());
-        Map<Long, Routine> usable = programRoutines.requireUsable(access, person, program.getId(),
+        Map<Long, Routine> usable = programRoutines.requireUsable(access, person, program.getId(), request.copyOf(),
                 named.stream().map(id -> again.getOrDefault(id, id)).collect(Collectors.toSet()));
         Map<Long, Routine> asked = named.stream().collect(Collectors.toMap(id -> id, id -> usable.get(again.getOrDefault(id, id))));
         Map<Long, Routine> copied = new HashMap<>();

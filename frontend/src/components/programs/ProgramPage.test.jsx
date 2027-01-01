@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
+import { createProgram, listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -15,7 +15,7 @@ import ProgramPage from './ProgramPage';
 
 vi.mock('../../api/programs', () => ({
   listPrograms: vi.fn(), recordProgramEntry: vi.fn(), startProgram: vi.fn(), stopProgram: vi.fn(), saveTrainingDays: vi.fn(),
-  updateProgram: vi.fn(), deleteProgram: vi.fn(),
+  createProgram: vi.fn(), updateProgram: vi.fn(), deleteProgram: vi.fn(),
 }));
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -177,6 +177,19 @@ it('adds somebody to the program from its menu, and says they started', async ()
   fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
   await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8] })));
   await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Strong at Home started for Sam'));
+});
+
+it('duplicates it from its menu, and opens the new one', async () => {
+  const made = program({ id: 8, name: 'Strong at Home (copy)', mine: null });
+  open([program()]);
+  createProgram.mockImplementation(async () => {
+    listPrograms.mockResolvedValue([made, program()]);
+    return made;
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Duplicate/ }));
+  await waitFor(() => expect(createProgram).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Strong at Home (copy)', copyOf: 3 })));
+  expect(await screen.findByRole('heading', { name: 'Strong at Home (copy)' })).toBeInTheDocument();
 });
 
 it('numbers a workout until it is done', async () => {

@@ -511,7 +511,8 @@ public class RoutineService {
         Routine copy = new Routine(owner, source.getName(), access.userId());
         copy.setRoutineType(source.getRoutineType());
         copy.livesIn(programId);
-        copy.markCopyOf(source.getId());
+        // The one on the Routines list, also when this is a copy of another program's.
+        copy.markCopyOf(source.isProgramsCopy() ? source.getSourceRoutineId() : source.getId());
         if (source.getAssignedByUserId() != null) {
             copy.markAssignedBy(source.getAssignedByUserId(), source.getAssignedAt());
         }

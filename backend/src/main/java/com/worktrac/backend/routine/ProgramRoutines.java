@@ -64,10 +64,10 @@ public class ProgramRoutines {
      *
      * @param programId null for a program being made, which has none of its own yet
      */
-    public Map<Long, Routine> requireUsable(AccountAccess access, Person person, Long programId, Set<Long> ids) {
+    public Map<Long, Routine> requireUsable(AccountAccess access, Person person, Long programId, Long copyOf, Set<Long> ids) {
         Map<Long, Routine> found = routineRepository.findAllVisibleTo(ids, person.getId(), access.accountId(),
                         access.membersSeeEveryone()).stream()
-                .filter(r -> r.getProgramId() == null || r.getProgramId().equals(programId))
+                .filter(r -> r.getProgramId() == null || r.getProgramId().equals(programId) || r.getProgramId().equals(copyOf))
                 .collect(Collectors.toMap(Routine::getId, routine -> routine));
         if (!found.keySet().containsAll(ids)) {
             throw new NotFoundException("We couldn't find that routine.");
@@ -95,7 +95,7 @@ public class ProgramRoutines {
 
     /**
      * Each routine a save names, as the program's own: one that lives in the program is itself, and one from a
-     * Routines list is copied, with everybody's targets and choices. The program is there already; its workouts may
+     * Routines list, or from the program this is a duplicate of, is copied, with everybody's targets and choices. The program is there already; its workouts may
      * still name a listed one (a program from before this), and what everybody aims for in those moves with them.
      *
      * @param asked  the routines by the id the save gave each, on somebody's Routines list or living in this program.
@@ -115,7 +115,7 @@ public class ProgramRoutines {
         for (Map.Entry<Long, Routine> named : asked.entrySet()) {
             Long id = named.getKey();
             Routine listed = named.getValue();
-            if (listed.getProgramId() != null) {
+            if (programId.equals(listed.getProgramId())) {
                 routines.put(id, listed);
                 continue;
             }
