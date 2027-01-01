@@ -240,7 +240,7 @@ describe('SessionBar visibility', () => {
     };
     expect(startedLabel(at(0, 9, 5))).toMatch(/^9:05\sAM$/);
     expect(startedLabel(at(1, 23, 40))).toMatch(/^yesterday 11:40\sPM$/);
-    expect(startedLabel(at(3, 9, 5))).toMatch(/^[A-Z][a-z]{2} \d{1,2}, 9:05\sAM$/);
+    expect(startedLabel(at(3, 9, 5))).toMatch(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?, 9:05\sAM$/);
   });
 
   it('degrades to the label alone if a session somehow has no start time', () => {

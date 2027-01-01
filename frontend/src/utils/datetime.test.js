@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   dateAxisFormatter,
   formatDateLabel,
@@ -68,6 +68,8 @@ describe('formatTimeRange', () => {
 
 describe('dateAxisFormatter', () => {
   const now = new Date(2026, 11, 18);
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now }));
+  afterEach(() => vi.useRealTimers());
 
   it('leaves the year off while everything plotted is this year', () => {
     const format = dateAxisFormatter(['2026-03-04', '2026-11-30'], now);
