@@ -62,15 +62,16 @@ mkdirSync(FRAMES, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
 const EXERCISE = 'Barbell Back Squat';
-// 440 x 956 CSS px at about 1.64x, under a 44px status-bar band painted into every frame (below).
-const VIDEO = { width: 720, height: 1564, band: 44, fps: 30 };
+// A 440 x 956 phone at about 1.64x: 894 CSS px of app under the phone frame's own 62 of status bar, painted into every
+// frame (below), so the names clear the Dynamic Island as on the page's other phones.
+const VIDEO = { width: 720, height: 1463, band: 101, fps: 30 };
 
 // ---------------------------------------------------------------- 1. record
 if (!ENCODE_ONLY) {
 // API=... is for a local stack, whose config.json gives a relative apiUrl (/api).
 const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: process.env.TIMEZONE });
+const ctx = await browser.newContext({ viewport: { width: 440, height: 894 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: process.env.TIMEZONE });
 const page = await ctx.newPage();
 await page.addInitScript(() => {
   window.__ring = (x, y) => {
