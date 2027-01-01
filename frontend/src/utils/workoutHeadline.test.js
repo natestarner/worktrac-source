@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyDigests } from './statsFromHistory';
 import { workoutHeadline, workoutRecords } from './workoutHeadline';
 
@@ -6,6 +6,10 @@ import { workoutHeadline, workoutRecords } from './workoutHeadline';
 // and asks for the headline of its newest workout (id 99, "today", Wednesday 14 Oct 2026). The
 // fold is proven against the server elsewhere; these pin only which true thing gets said.
 const NOW = Date.parse('2026-10-14T18:00:00Z');
+
+// The words leave the year off only within this year, so today is pinned.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => vi.useRealTimers());
 const OPTS = { workoutId: 99, ready: true, zone: 'UTC', now: NOW };
 
 let nextId = 1;

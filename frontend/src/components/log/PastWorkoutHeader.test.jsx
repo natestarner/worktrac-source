@@ -1,11 +1,15 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import PastWorkoutHeader from './PastWorkoutHeader';
 import { deleteSession } from '../../api/sessions';
 import { queryKeys } from '../../api/queryKeys';
 import { hasUnsyncedWrites } from '../../lib/queryClient';
+
+// The words leave the year off only within this year, so today is pinned.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00') }));
+afterEach(() => vi.useRealTimers());
 
 const showToast = vi.fn();
 const openConfirm = vi.fn();
