@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { createProgram, updateProgram } from '../../api/programs';
+import { createProgram, listPrograms, updateProgram } from '../../api/programs';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -14,6 +14,8 @@ import { holdProgram, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { namesText } from '../../utils/groupRun';
+import { ENTRY } from '../../utils/programPlan';
 import { count, pictureStep, weeksFromTo } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -35,6 +37,7 @@ import {
   MAX_PROGRAM_WORKOUTS,
   addWorkouts,
   asWeeks,
+  changedSinceOpened,
   changedRoutines,
   copyIntoRest,
   copyWeekInto,
@@ -47,6 +50,7 @@ import {
   isUsableProgramDraft,
   isWaitingFor,
   moveToWeek,
+  movesWeeks,
   placeOfRow,
   programRequest,
   putBackLength,
@@ -81,6 +85,7 @@ export default function ProgramBuilder() {
   const { programs, loading } = usePrograms(activePersonId);
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openBuilder } = useOpenBuilder(everyRoutine);
+  const { people } = useAuth();
   const { openConfirm, showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
@@ -119,8 +124,21 @@ export default function ProgramBuilder() {
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
   const [opened, setOpened] = useState(null); // weeks shown in full, by key; null is the first alone
 
+  const sentRef = useRef(false); // RoutineBuilder.jsx's: a save whose answer was lost isn't somebody else's change
   const save = run(
-    async (request) => {
+    async (request, { anyway = sentRef.current } = {}) => {
+      if (programId != null && !anyway) {
+        const now = (await listPrograms(activePersonId)).find((p) => p.id === programId);
+        if (now && changedSinceOpened(draft, now)) {
+          openConfirm('This program changed since you opened it.', () => save(request, { anyway: true }), {
+            title: 'Save yours anyway?',
+            confirmLabel: 'Save mine',
+            destructive: false,
+          });
+          return;
+        }
+      }
+      sentRef.current = true;
       const saved = programId == null ? await createProgram(activePersonId, request) : await updateProgram(activePersonId, programId, request);
       leavingRef.current = true;
       clearProgramDraft();
@@ -128,11 +146,26 @@ export default function ProgramBuilder() {
       showToast('Program saved');
       if (!onScreenRef.current) return;
       keepRoutinesView(activePersonId, 'programs'); // so Back from it finds it in its list
-      if (programId == null) navigate(programPath(saved.id), { replace: true, state: { from: 'routines' } });
+      if (programId == null) navigate(programPath(saved.id), { replace: true, state: { from: 'programs' } });
       else goBack();
     },
     { offlineMessage: 'Saving a program needs a connection.', errorMessage: "Couldn't save that program.", showServerMessage: true },
   );
+
+  // Somebody can be in it at a week they jumped to, which is kept as its number: with other numbers they can find
+  // themselves elsewhere. Said, not prevented and not worked around (Nate, 2026-12-31).
+  function saveOnceTold(request) {
+    const jumped = program?.mine?.entries.some((e) => e.kind === ENTRY.GO_TO);
+    const others = (people ?? []).filter((p) => p.id !== activePersonId && program?.people?.includes(p.id)).map((p) => p.name);
+    if ((!jumped && others.length === 0) || !movesWeeks(program, request)) return save(request);
+    const who = namesText([...(program.mine ? ['You'] : []), ...others]);
+    openConfirm(`${who} ${who === others[0] ? 'is' : 'are'} partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.`, () => void save(request), {
+      title: 'Save with the weeks moved?',
+      confirmLabel: 'Save',
+      destructive: false,
+    });
+    return undefined;
+  }
 
   if (!route) return null;
   if (!draft) {
@@ -250,14 +283,14 @@ export default function ProgramBuilder() {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
           // Changes to one of its routines that were left with Cancel aren't in the program.
           if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
-            openConfirm('They aren’t in the program until you tap Done on them.', () => save(request), {
+            openConfirm('They aren’t in the program until you tap Done on them.', () => void saveOnceTold(request), { // not waited for: it can ask a question of its own
               title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
               confirmLabel: 'Save program',
               destructive: false,
             });
             return undefined;
           }
-          return save(request);
+          return saveOnceTold(request);
         }
         setErrors({
           name: request.name ? undefined : 'Give this program a name.',

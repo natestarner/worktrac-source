@@ -10,9 +10,11 @@ import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { usePrograms } from '../../hooks/usePrograms';
 import { setReminder } from '../../lib/programReminders';
+import { keepRoutinesView } from '../../lib/routinesView';
 import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import { DONE, nextDay, planOf } from '../../utils/programPlan';
 import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
@@ -26,8 +28,10 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconEllipsis, IconShare } from '../shared/icons';
+import JoinRow from '../routines/JoinRow';
 import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
+import { useJoinableGroups } from '../routines/useJoinableGroups';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import { useSettledIn } from '../routines/addedMotion';
@@ -43,7 +47,7 @@ import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { freshlyDone } from './tickMotion';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
-import StartFor from './StartFor';
+import StartProgram from './StartProgram';
 import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useOpenWeek } from './useOpenWeek';
@@ -52,16 +56,22 @@ import { useProgramActions } from './useProgramActions';
 // A program's own page: where this person is in it, this week's workouts, and every week one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
-const BACK_TO = { log: '← Log', routine: '← Routine', trends: '← Trends', history: '← History' };
+const BACK_TO = { log: '← Log', routines: '← Routines', routine: '← Routine', trends: '← Trends', history: '← History', shared: '← Back' };
 const BACK_PATH = { log: '/app/log', trends: '/app/trends', history: '/app/history' };
 
 export default function ProgramPage() {
   const { programId } = useParams();
   const { state } = useLocation();
   const navigate = useNavigate();
-  const backTo = BACK_TO[state?.from] ?? '← Routines';
-  const goBack = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
   const { activePersonId } = useAppState();
+  // Its own list, unless it was opened from somewhere else. The app opened again on this page has nothing to go back
+  // to, and the Routines tab would open on its routines: so it is told which list was meant.
+  const backTo = BACK_TO[state?.from] ?? '← Programs';
+  const back = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
+  const goBack = () => {
+    if (!BACK_TO[state?.from]) keepRoutinesView(activePersonId, 'programs');
+    back();
+  };
   const { programs, loading, unavailable, isFetching, updatedAt } = usePrograms(activePersonId);
   const program = programs.find((p) => String(p.id) === programId) ?? null;
 
@@ -112,7 +122,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
   const { login, reminders } = useProgramReminders();
-  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | 'share' | a slot | { swap: slot }
+  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'share' | a slot | { swap: slot }
 
   const canWrite = canWritePerson(activePersonId);
   const doing = program.mine != null && program.mine.endedAt == null;
@@ -135,6 +145,12 @@ function Program({ program, programs, backTo, goBack, notices }) {
       routines,
       except: slot.workout.routineId,
     });
+  // Its workouts somebody is doing now on their own phone. As on Log, a program of one's own asks nothing.
+  const joinableGroups = useJoinableGroups({
+    enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
+    personId: activePersonId,
+  });
+  const joinable = everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id) && joinableGroups.has(String(r.id)));
   const close = () => setOpen(null);
 
   function start(slot, routine = routineOf(slot)) {
@@ -170,23 +186,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
   );
   const starts = canWrite && (doing ? (
     plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
-  ) : program.mine && !plan.finished ? (
-    <>
-      <OfflineDisabledWrap message="Starting a program needs a connection.">
-        <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.start({ trainingDays: program.mine.trainingDays })}>
-          Carry on
-        </Button>
-      </OfflineDisabledWrap>
-      <OfflineDisabledWrap message="Starting a program needs a connection.">
-        <Button style={{ flex: 1 }} onClick={() => setOpen('start')}>Start again</Button>
-      </OfflineDisabledWrap>
-    </>
   ) : (
-    <OfflineDisabledWrap explain message="Starting a program needs a connection.">
-      <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('start')}>
-        {program.mine ? 'Do it again' : 'Start program'}
-      </Button>
-    </OfflineDisabledWrap>
+    <StartProgram program={program} personId={activePersonId} />
   ));
 
   // What went up is the news once it is finished, and comes after this week until then.
@@ -235,6 +236,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
       )}
       {program.note && <ProgramNote note={program.note} />}
       <ProgramUpdateLine program={program} personId={activePersonId} />
+      {joinable.length > 0 && (
+        <div className="program-joins">
+          {joinable.map((r) => (
+            <JoinRow key={r.id} group={joinableGroups.get(String(r.id))} personId={activePersonId} routineName={r.name} />
+          ))}
+        </div>
+      )}
 
       {plan.finished && progress}
       <div ref={openWeek.weeks} className="program-weeks">
@@ -245,11 +253,12 @@ function Program({ program, programs, backTo, goBack, notices }) {
               slot={slot}
               routine={routineOf(slot)}
               exerciseById={exerciseById}
-              isNext={doing && slot === plan.next}
+              isNext={program.mine ? doing && slot === plan.next : null}
               justDone={slot === justDone}
               text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
               onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
               onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
+              quietStart={joinableGroups.has(String(routineOf(slot)?.id))}
             />
           ))}
         </ProgramWeeks>
@@ -334,15 +343,6 @@ function Program({ program, programs, backTo, goBack, notices }) {
             close();
             openWeek.close();
             if (w.number !== plan.current?.number) actions.goTo(w);
-          }}
-        />
-      )}
-      {open === 'start' && (
-        <StartFor
-          program={program}
-          onClose={close}
-          onStart={async (request) => {
-            if (await actions.start(request)) close();
           }}
         />
       )}

@@ -507,13 +507,14 @@ export function withPersonSteps(run, personId, theirs) {
   return { ...run, steps };
 }
 
-// Someone drops out: gone from the segment on screen. The last person can't be removed -- End ends a
-// run nobody is doing.
+// Someone drops out: gone from the segment on screen, or from the next one when they had checked this one, which they
+// then did (Duet, 2026-12-31, F03: it was never saved). The last person can't be removed -- End ends a run nobody is doing.
 export function removePerson(run, personId, now) {
   const stillIn = currentPeople(run);
   if (stillIn.length <= 1 || !stillIn.some((id) => String(id) === String(personId))) return run;
+  const checked = waitsOnStep(run) && (run.checks ?? []).some((id) => String(id) === String(personId));
   const people = run.people.map((p) =>
-    String(p.personId) === String(personId) ? { ...p, to: Math.max(p.from, run.seg) } : p,
+    String(p.personId) === String(personId) ? { ...p, to: Math.max(p.from, checked ? run.seg + 1 : run.seg) } : p,
   );
   return touched({ ...run, people }, now);
 }
@@ -633,7 +634,8 @@ export function viewOf(run, now) {
     partIndex,
     stepInPart: Math.max(1, stepInPart),
     stepsInPart: part?.steps ?? run.steps.length,
-    checks: segment.kind === STEP && total == null ? (run.checks ?? []) : [],
+    // Someone who ticked and then dropped out is not one of those still in it ("3 of 2 done").
+    checks: segment.kind === STEP && total == null ? (run.checks ?? []).filter((id) => people.some((p) => String(p) === String(id))) : [],
     // Time worked so far: since the start, less any pause.
     workedMs: Math.max(0, (run.endedAt ?? run.pausedAt ?? now) - run.startedAt - (run.pausedMs ?? 0)),
   };
