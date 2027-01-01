@@ -55,7 +55,7 @@ export default function ExerciseNoteModal({ title, subtitle, initialNote, onClos
         </button>
         <Button
           onClick={handleSave}
-          style={{ flex: 1, padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
+          style={{ flex: 1, padding: 14, background: 'var(--color-accent-strong)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
         >
           Save
         </Button>

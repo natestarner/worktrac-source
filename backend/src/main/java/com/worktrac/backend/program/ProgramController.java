@@ -25,9 +25,11 @@ import java.util.List;
 public class ProgramController {
 
     private final ProgramService programService;
+    private final ProgramGiving giving;
     private final CurrentUser currentUser;
 
-    public ProgramController(ProgramService programService, CurrentUser currentUser) {
+    public ProgramController(ProgramService programService, ProgramGiving giving, CurrentUser currentUser) {
+        this.giving = giving;
         this.programService = programService;
         this.currentUser = currentUser;
     }
@@ -62,7 +64,7 @@ public class ProgramController {
     @RequiresPermission(personScoped = true)
     public ProgramDto start(@PathVariable Long personId, @PathVariable Long programId,
                             @Valid @RequestBody StartProgramRequest request) {
-        return programService.start(currentUser.access(), personId, programId, request);
+        return giving.start(currentUser.access(), personId, programId, request);
     }
 
     @PutMapping("/{programId}/training-days")

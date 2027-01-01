@@ -451,7 +451,7 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
         <Button
           onClick={handleSave}
           disabled={saving}
-          style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere', padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
+          style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere', padding: 14, background: 'var(--color-accent-strong)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
         >
           {isEditing ? 'Save' : openTarget ? `Open ${openLabel}` : 'Add'}
         </Button>

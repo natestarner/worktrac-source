@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -187,6 +188,17 @@ public class ProgramShareService {
         }
 
         String label = sharedBy(source, programRoutines.creatorOf(source.getCreatedByUserId()));
+        ProgramRoutines.Copier copier = programRoutines.copier(access, label);
+        Program made = copy(access, source, person, label, (program, routine) -> copier.copyInto(program.getId(), person, routine));
+        covers.takeForProgram(source.getId(), source.getCreatedByUserId(), made.getId(), made.getCreatedByUserId());
+        return new AddSharedProgramResult(programService.single(access, person, made), false);
+    }
+
+    /**
+     * A program of this person's own made from another, with the plan's sets and reps and nobody's weights. {@code label}
+     * is who it is from, and {@code make} one of its routines. The caller has checked the person and the program.
+     */
+    Program copy(AccountAccess access, Program source, Person person, String label, BiFunction<Program, Routine, Routine> make) {
         Program copy = new Program(person, source.getName(), access.userId(), clock.instant());
         copy.setNote(source.getNote());
         copy.setTimesAround(source.getTimesAround());
@@ -197,11 +209,8 @@ public class ProgramShareService {
             workouts.add(new NewWorkout<>(workout.getWeek(), workout.getRoutine(), workout.getId()));
         }
         programRoutines.loadWhole(source.getWorkouts().stream().map(workout -> workout.getRoutine().getId()).toList());
-        ProgramRoutines.Copier copier = programRoutines.copier(access, label);
-        Program made = programService.createWithRoutines(access, copy, workouts,
-                (program, routine) -> copier.copyInto(program.getId(), person, routine));
+        Program made = programService.createWithRoutines(access, copy, workouts, make);
         programTargets.writePlan(made.getId(), ProgramPlans.taken(made, source, programTargets.plansOf(List.of(source.getId()))));
-        covers.takeForProgram(source.getId(), source.getCreatedByUserId(), made.getId(), made.getCreatedByUserId());
-        return new AddSharedProgramResult(programService.single(access, person, made), false);
+        return made;
     }
 }

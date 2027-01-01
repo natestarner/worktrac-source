@@ -160,8 +160,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
   });
   const joinable = everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id) && joinableGroups.has(String(r.id)));
   const close = () => setOpen(null);
-  // Somebody it can still be started for. Where people can't see each other it can't be shared with them (StartFor.jsx).
-  const canAdd = doing && account?.membersSeeEveryone !== false && (people ?? []).some((p) => canWritePerson(p.id) && p.id !== activePersonId && !program.people.includes(p.id));
+  // Somebody it can still be started for.
+  const canAdd = doing && (people ?? []).some((p) => canWritePerson(p.id) && p.id !== activePersonId && !program.people.includes(p.id));
 
   // Start is at the foot of the page, and what comes next is at the top of the weeks. A frame later: they are still
   // being drawn as under way.

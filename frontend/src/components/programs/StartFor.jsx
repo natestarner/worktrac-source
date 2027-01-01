@@ -6,19 +6,19 @@ import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { setReminder } from '../../lib/programReminders';
+import { accountVocab } from '../../utils/accountVocab';
 import { activeProgram, planOf } from '../../utils/programPlan';
 import { StartProgramSheet } from './ProgramSheets';
 
 // The start sheet, for whoever this login can start it for, with what each of them is doing now: their lists are
-// the ones kept for offline. Where people can't see each other a program can't be shared between them, so it is
-// started for the person on screen.
+// the ones kept for offline. Where people can't see each other (a trainer's clients) everyone but whose it is gets a
+// copy of their own, which the server makes (ProgramGiving.java).
 export default function StartFor({ program, onStart, ...sheet }) {
   const { activePersonId } = useAppState();
   const { account, people: everyone } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const people = (everyone ?? []).filter(
-    (p) => canWritePerson(p.id) && (account?.membersSeeEveryone !== false || p.id === activePersonId),
-  );
+  const people = (everyone ?? []).filter((p) => canWritePerson(p.id));
+  const apart = account?.membersSeeEveryone === false;
   const lists = useQueries({
     queries: people.map((p) => ({ queryKey: queryKeys.programs(p.id), queryFn: () => listPrograms(p.id) })),
   });
@@ -26,7 +26,7 @@ export default function StartFor({ program, onStart, ...sheet }) {
   const inThis = new Set();
   people.forEach((p, i) => {
     const active = activeProgram(lists[i].data);
-    if (active?.id === program.id) inThis.add(p.id);
+    if (active && program.id != null && (active.id === program.id || active.copyOfId === program.id)) inThis.add(p.id);
     else if (active && !planOf(active).finished) doing[p.id] = active.name; // a finished one has nothing to stop
   });
   const { login, reminders } = useProgramReminders();
@@ -35,6 +35,7 @@ export default function StartFor({ program, onStart, ...sheet }) {
       program={program}
       people={people}
       activePersonId={activePersonId}
+      each={apart ? accountVocab(account?.vocab).member : null}
       doing={doing}
       inThis={inThis}
       reminder={reminders[activePersonId] ?? null}

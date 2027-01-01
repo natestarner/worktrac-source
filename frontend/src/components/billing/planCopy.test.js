@@ -44,7 +44,7 @@ describe('planCopy', () => {
     }
   });
 
-  // Programs are free for everybody and can't be given to a client yet, so no plan sells one (the plan Nate approved,
+  // Programs are free for everybody, and giving one to a client isn't named as Pro's until Nate says so: no plan sells one (the plan Nate approved,
   // 2026-12-27: Pro's "program" meant one routine).
   it('sells programs with no plan', () => {
     expect(JSON.stringify(PLANS).toLowerCase()).not.toMatch(/\bprograms?\b/);

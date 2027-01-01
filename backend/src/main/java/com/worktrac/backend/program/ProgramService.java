@@ -166,7 +166,8 @@ public class ProgramService {
                     source == null ? null : source.getShareCode(),
                     // Whether the link works is asked only of one that is behind, as for a routine.
                     editable && source != null && program.isBehind(source.getVersion()) && isLive(source),
-                    ProgramDto.weeksOf(program), photos.get(program.getId()), canShare && addsCovers);
+                    ProgramDto.weeksOf(program), photos.get(program.getId()), canShare && addsCovers,
+                    access.membersSeeEveryone() ? null : program.getSourceProgramId());
         }).toList();
     }
 

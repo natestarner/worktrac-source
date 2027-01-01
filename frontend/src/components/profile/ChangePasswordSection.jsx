@@ -336,7 +336,7 @@ const primaryButtonStyle = {
   padding: '12px 16px',
   borderRadius: 'var(--radius-md)',
   border: 'none',
-  background: 'var(--color-accent)',
+  background: 'var(--color-accent-strong)',
   color: '#fff',
   fontSize: 15,
   fontWeight: 700,

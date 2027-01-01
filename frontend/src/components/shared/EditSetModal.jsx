@@ -231,7 +231,7 @@ export default function EditSetModal({
         <Button
           onClick={handleSave}
           disabled={tooShort || needsWeight || needsReps}
-          style={{ flex: 1, padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
+          style={{ flex: 1, padding: 14, background: 'var(--color-accent-strong)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
         >
           {needsWeight ? (isAssistedLoad(loadType) ? 'Enter the help' : 'Enter a weight') : needsReps ? 'Enter reps' : tooFast ? 'Save anyway' : 'Save'}
         </Button>

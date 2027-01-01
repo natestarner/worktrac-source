@@ -1,45 +1,32 @@
 import { useId, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { copyRoutine } from '../../api/routines';
 import { queryKeys } from '../../api/queryKeys';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useCanBeTold } from '../../hooks/useCanBeTold';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import Modal from '../shared/Modal';
 import LongName from '../shared/LongName';
 import PersonCircle from '../shared/PersonCircle';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import Button from '../shared/Button';
-import Switch from '../shared/Switch';
-import { listRoster } from '../../api/roster';
-import { planIncludes } from '../../utils/planFeatures';
+import LetThemKnow from '../shared/LetThemKnow';
 
 export default function CopyRoutineModal({ routine, personId, onClose }) {
-  const { people, account } = useAuth();
+  const { people } = useAuth();
   const { showToast } = useUI();
-  const { canWritePerson, selfPersonId } = useAccountAccess();
+  const { canWritePerson } = useAccountAccess();
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState([]);
   const { run } = useGatedMutation();
 
   const hintId = useId();
 
-  // Pro: tell each client who has their own login that a routine arrived. On unless switched off, since
-  // a program nobody knows about is the usual reason it isn't started. Who has a login comes from the
-  // roster (as does who turned these off), which a trainer's device already holds (offlineCacheWarm). Without it the switch isn't
-  // offered, and nobody is told anything the trainer didn't see.
+  // Tells each client who has their own login that a routine arrived.
   const [letThemKnow, setLetThemKnow] = useState(true);
-  const canRemind = planIncludes(account?.plan, 'CLIENT_REMINDERS');
-  const { data: roster } = useQuery({
-    queryKey: queryKeys.roster(undefined),
-    queryFn: () => listRoster(),
-    enabled: canRemind,
-  });
-  const ownerPersonId = people.find((p) => p.isPrimary)?.id;
-  const isMe = (id) => String(id) === String(selfPersonId ?? ownerPersonId);
-  const canBeTold = canRemind && selectedIds.some((id) => !isMe(id)
-    && roster?.some((entry) => entry.personId === id && entry.hasLogin && !entry.remindersOff));
+  const canBeTold = useCanBeTold(selectedIds);
 
   // The person whose routine this is comes first, then everyone else: a copy into the same list is
   // how a routine gets a variation without being rebuilt (the server lands it on top, marked
@@ -103,17 +90,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
         ))}
       </div>
       {givesTargets && <p className="field-why">Your target weights are copied too. They can change them.</p>}
-      {canBeTold && (
-        <div className="copy-routine-notify">
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 'var(--text-base)', fontWeight: 'var(--weight-semibold)' }}>Let them know</div>
-            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-              A notification, or an email if they don&rsquo;t get those
-            </div>
-          </div>
-          <Switch checked={letThemKnow} onChange={setLetThemKnow} label="Let them know" />
-        </div>
-      )}
+      {canBeTold && <LetThemKnow checked={letThemKnow} onChange={setLetThemKnow} />}
       <div style={{ display: 'flex', gap: 10 }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
@@ -127,7 +104,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
           style={{
             flex: 1,
             padding: 14,
-            background: 'var(--color-accent)',
+            background: 'var(--color-accent-strong)',
             color: '#fff',
             border: 'none',
             borderRadius: 'var(--radius-md)',

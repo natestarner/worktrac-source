@@ -206,7 +206,7 @@ different kind of thing.
 ## Reminders (2026-12-23)
 
 Two messages a trainer can send between sessions, both Pro (`PlanFeature.CLIENT_REMINDERS`): a reminder to
-train, from the bell on the roster, and "you have a new routine", from **Let them know** on Copy to.
+train, from the bell on the roster, and "you have a new routine", from **Let them know** on Copy to and on starting a program for a client.
 `reminder/ClientReminderService` decides, `ClientReminderDelivery` sends through the outbox.
 
 - **A push, else an email, never both.** The routine invitation already worked that way, so its sending moved

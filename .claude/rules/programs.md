@@ -13,8 +13,8 @@ paths:
 # Programs
 
 Story, words and reasons: `docs/architecture/programs.md`. Released in 2.6 for every household, free
-on every plan; `EarlyAccessFeature.PROGRAMS` stays as the kill switch. A trainer can't give one to a client yet, so Pro's words
-say "assign a routine".
+on every plan; `EarlyAccessFeature.PROGRAMS` stays as the kill switch. Pro's words still
+say "assign a routine", until Nate decides how giving a program is sold.
 
 - **`utils/programPlan.js` is the ONE place that decides what is next**, what is done and when it ends. The server
   keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.
@@ -36,6 +36,8 @@ say "assign a routine".
   and a reload keep it. Not `useState`; leave a page that is gone through `leaveFor`.
 - **Nothing in it is changed, updated or deleted while somebody is doing one of its routines** (`RoutinesInUse`, `routines.md`).
 - **Duplicate sends `copyOf`**: that program's own routines may be named in the save and are copied. Nothing anybody did comes along.
+- **Started for somebody who can't see it, they get a copy of their own** (`ProgramGiving`; Nate, 2027-01-01), from whoever
+  gives it and never whose it was: no client is ever in a program with another. Sets and reps go along, weights don't.
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.

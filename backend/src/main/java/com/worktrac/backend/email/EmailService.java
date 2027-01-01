@@ -649,6 +649,13 @@ public class EmailService {
                 appOrigin + "/app/routines");
     }
 
+    /** A program a trainer just started for a client, for the same client. */
+    public String sendProgramAssigned(String toEmail, String trainerName, String programName) {
+        String who = escapeHtml(trainerName);
+        return sendFromTrainer(toEmail, who, "New program from " + who,
+                escapeHtml(programName) + " is ready on your Log tab.", "Open Huddle", appOrigin + "/app/log");
+    }
+
     // Everything passed in is already escaped. The last line says why it arrived: a client on the web
     // gets these by email, and may not think of their trainer as a Huddle account.
     private String sendFromTrainer(String toEmail, String who, String heading, String message, String ctaLabel,

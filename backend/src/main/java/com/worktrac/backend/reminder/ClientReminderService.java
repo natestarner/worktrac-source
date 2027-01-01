@@ -74,7 +74,7 @@ public class ClientReminderService {
                     client.getName() + " already got a reminder in the last day. Try again tomorrow.");
         }
         delivery.enqueue(new ClientReminderEvent(login.getUser().getId(), login.getUser().getEmail(),
-                client.getId(), trainerName(access), null));
+                client.getId(), trainerName(access), null, null));
     }
 
     /**
@@ -85,6 +85,15 @@ public class ClientReminderService {
      * turned these off, or have been told about another routine a minute ago.
      */
     public void routineAssigned(AccountAccess access, Person client, String routineName) {
+        assigned(access, client, routineName, null);
+    }
+
+    /** The same for a program started for {@code client}. */
+    public void programAssigned(AccountAccess access, Person client, String programName) {
+        assigned(access, client, null, programName);
+    }
+
+    private void assigned(AccountAccess access, Person client, String routineName, String programName) {
         Optional<AccountMembership> login = loginToTell(access, client);
         if (login.isEmpty() || login.get().isTrainerMessagesOff()
                 || !subscriptions.has(access.accountId(), PlanFeature.CLIENT_REMINDERS)) {
@@ -95,7 +104,7 @@ public class ClientReminderService {
             return;
         }
         delivery.enqueue(new ClientReminderEvent(login.get().getUser().getId(), login.get().getUser().getEmail(),
-                client.getId(), trainerName(access), routineName));
+                client.getId(), trainerName(access), routineName, programName));
     }
 
     private Optional<AccountMembership> loginToTell(AccountAccess access, Person client) {
@@ -104,7 +113,7 @@ public class ClientReminderService {
     }
 
     /** Whoever is signed in, by their own name: an assistant's reminder is from the assistant. */
-    private String trainerName(AccountAccess access) {
+    public String trainerName(AccountAccess access) {
         return Optional.ofNullable(access.selfPersonId())
                 .flatMap(id -> personRepository.findByIdAndAccount_Id(id, access.accountId()))
                 .map(Person::getName)

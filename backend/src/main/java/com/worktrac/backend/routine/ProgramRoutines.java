@@ -12,6 +12,7 @@ import com.worktrac.backend.person.Person;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -222,6 +223,16 @@ public class ProgramRoutines {
             Routine copy = shareService.copyOf(access, source, person, label, own, true);
             copy.livesIn(programId);
             shareService.save(access, source, copy);
+            return copy;
+        }
+
+        /** The same for somebody it is given to: whoever gives it is who it is from, and whose it is to share. */
+        public Routine give(Long programId, Person person, Routine source, Instant now) {
+            Routine copy = copyInto(programId, person, source);
+            if (!access.isSelf(person.getId())) {
+                copy.markAssignedBy(access.userId(), now);
+            }
+            covers.copyWithin(source.getId(), copy.getId());
             return copy;
         }
 

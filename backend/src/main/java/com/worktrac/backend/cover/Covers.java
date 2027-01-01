@@ -150,6 +150,12 @@ public class Covers {
                 .ifPresent(row -> coverRoutine(copyId, row.getCreatorId(), row.getCoverPhotoId()));
     }
 
+    /** The same for a program given to somebody in the household. */
+    public void copyProgramWithin(Long programId, Long copyId) {
+        programs.findById(programId).filter(row -> row.getCoverPhotoId() != null)
+                .ifPresent(row -> coverProgram(copyId, row.getCreatorId(), row.getCoverPhotoId()));
+    }
+
     UUID photoOfRoutine(Long routineId) {
         return routines.findById(routineId).map(RoutineGalleryEntry::getCoverPhotoId).orElse(null);
     }

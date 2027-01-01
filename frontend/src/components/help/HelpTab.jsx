@@ -3028,6 +3028,11 @@ function ProgramsHelp() {
         can take longer than a week.
       </p>
       <p>
+        On Huddle Pro, where your clients can&rsquo;t see each other, tick the clients it is for: each gets their own copy, from
+        you, with the sets and reps and not your weights. Change one client&rsquo;s and the others stay as they are. Leave{' '}
+        <T>Let them know</T> on and each client with their own login hears that it is ready.
+      </p>
+      <p>
         Your next workout is the first card on the <T>Log</T> tab, and <T>Start</T> works on any day. It counts once
         you&rsquo;ve logged something in it. On the program&rsquo;s page, tap a workout to do it early, <T>Mark as done</T>,{' '}
         <T>Skip it</T>, or <T>Swap for another routine</T>, just this time or every time. <T>&#8943;</T> holds{' '}

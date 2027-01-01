@@ -220,7 +220,8 @@ function SignedInBar({ code, program, report, leaveFor }) {
 // `leaveFor` puts its page in this one's place (useOpenWeek.js).
 function useAddProgram(code, leaveFor) {
   const queryClient = useQueryClient();
-  const { people } = useAuth();
+  const { people, account } = useAuth();
+  const apart = account?.membersSeeEveryone === false;
   const { activePersonId, selectPerson, setLastTab } = useAppState();
   // The copy's page takes this one's place, so its Back goes where this one's would.
   const from = useLocation().state?.from === 'log' ? 'log' : 'routines';
@@ -247,7 +248,13 @@ function useAddProgram(code, leaveFor) {
       const start = async () => {
         if (!request) return copy;
         try {
-          return await startProgram(personId, copy.id, request);
+          const started = await startProgram(personId, copy.id, apart ? { ...request, personIds: [personId] } : request);
+          // Where people can't see each other, everyone adds it for themselves, so each hears of its changes.
+          for (const id of apart ? request.personIds.filter((other) => other !== personId) : []) {
+            const { program: theirs } = await addSharedProgram(code, id);
+            await startProgram(id, theirs.id, { ...request, personIds: [id] });
+          }
+          return started;
         } catch (error) {
           showToast(error?.message || `Added ${copy.name}, but it hasn't started. Try again.`);
           return null;

@@ -24,7 +24,7 @@ export function deleteProgram(personId, programId) {
   return apiClient.delete(`${base(personId)}/${programId}`);
 }
 
-// { personIds?, startAt?: { lap, week }, trainingDays? }. Whatever program each of them was doing stops, keeping
+// { personIds?, startAt?: { lap, week }, trainingDays?, letThemKnow? }. Whatever program each of them was doing stops, keeping
 // its place. With no startAt, a program started before carries on from where it was.
 export function startProgram(personId, programId, start) {
   return apiClient.post(`${base(personId)}/${programId}/start`, start);

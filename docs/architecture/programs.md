@@ -4,7 +4,8 @@ Routines over several weeks. The invariants are in `.claude/rules/programs.md`; 
 
 Everybody has them since 2.6, on every plan, making one included (Nate, 2026-12-27 and 2026-12-30). Before that a household was
 switched on from the admin portal. The gate stays (`EarlyAccessFeature.PROGRAMS`): setting it back stops new ones being made
-or added, and leaves the ones people have. Giving one to a trainer's client isn't built, so Pro's words say "routine".
+or added, and leaves the ones people have. Pro's words still say "routine"
+("Giving one to a client").
 
 ## The shape
 
@@ -269,3 +270,18 @@ takes it, and then:
 
 A program is matched by its workouts (`program_workouts.source_workout_id`), so a creator can move one to another week
 and it is still the one somebody did.
+
+## Giving one to a client
+
+Nate, 2027-01-01 ("19: looks good"). Where people can't see each other, a program can't be one for all of them: its page
+says who else is doing it. So the start sheet lists everyone the trainer may write for, and each of them but whoever can see
+the program already gets a copy of their own (`ProgramGiving`), made the way Add makes one from a link: the routines live in
+it, the sets and reps come along, and weights don't, because the trainer's are the trainer's. No rule about who sees what
+changed for it.
+
+- It is **from whoever gives it**, by their name here, also when it was another client's program that was given on.
+- Its routines are marked as assigned, so a client can't share them by link, as with a routine from Copy to.
+- Given again, it is the copy they have, with their place, unless the trainer has changed the program since: then it is a new
+  copy, and the old one is stopped. `copyOfId` is how the sheet knows that somebody is doing it already.
+- From a shared link or Explore each of them adds it for themselves, so each is told when its creator changes it.
+- "Let them know" follows Copy to's rules (`coaching-reference.md`) and shares its limit of one an hour.

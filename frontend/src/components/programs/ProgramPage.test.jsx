@@ -3,6 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProgram, listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
+import { listRoster } from '../../api/roster';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +19,7 @@ vi.mock('../../api/programs', () => ({
   createProgram: vi.fn(), updateProgram: vi.fn(), deleteProgram: vi.fn(),
 }));
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
+vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 const mockOpenConfirm = vi.fn();
@@ -129,6 +131,32 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   fireEvent.click(sheet().getByRole('button', { name: 'Start program' }));
   await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, { personIds: [7, 8], startAt: { lap: 2, week: 1 }, trainingDays: 1 }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+// Nate, 2027-01-01: a trainer can give clients a program, and they never learn about each other.
+it('gives clients who can’t see each other a copy each, says so, and offers to let them know', async () => {
+  startProgram.mockResolvedValue(program());
+  useAuth.mockReturnValue({
+    account: { id: 1, earlyAccess: ['programs'], plan: 'PRO', membersSeeEveryone: false, vocab: { member: 'client' } },
+    people: [{ id: 7, name: 'Nora', isPrimary: true }, { id: 8, name: 'Sam' }, { id: 9, name: 'Ana' }],
+  });
+  listRoster.mockResolvedValue([{ personId: 8, hasLogin: true }, { personId: 9, hasLogin: false }]);
+  open([program({ mine: null })]);
+  listPrograms.mockImplementation(async (id) => (id === 9 ? [program({ id: 30, copyOfId: 3 })] : [program({ mine: null })]));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+  const sheet = within(screen.getByRole('dialog'));
+  // Ana has hers, which isn't this one.
+  expect(await sheet.findByText('Doing this now')).toBeInTheDocument();
+  expect(sheet.getByRole('checkbox', { name: 'Ana' })).toBeDisabled();
+  expect(sheet.queryByText(/own copy/)).toBeNull();
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'Nora' }));
+  expect(sheet.queryByRole('switch', { name: 'Let them know' })).toBeNull();
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'Sam' }));
+  expect(sheet.getByText('Each client gets their own copy and can’t see the others.')).toBeInTheDocument();
+  expect(sheet.queryByText(/everybody’s Programs list/)).toBeNull();
+  expect(await sheet.findByRole('switch', { name: 'Let them know' })).toBeChecked();
+  fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8], letThemKnow: true })));
 });
 
 it('leaves somebody already in this program where they are', async () => {

@@ -236,7 +236,7 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
           style={{
             flex: 1,
             padding: 14,
-            background: 'var(--color-accent)',
+            background: 'var(--color-accent-strong)',
             color: '#fff',
             border: 'none',
             borderRadius: 'var(--radius-md)',

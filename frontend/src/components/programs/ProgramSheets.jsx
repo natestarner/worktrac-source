@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
 import Button from '../shared/Button';
+import LetThemKnow from '../shared/LetThemKnow';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import PersonCircle from '../shared/PersonCircle';
 import { IconArrowRight, IconCalendar, IconChevronRight, IconCopy, IconImage, IconLink, IconPencil, IconRepeat, IconShare, IconSkipBack, IconStop, IconTrash, IconUsers } from '../shared/icons';
 import { COVER_HINT, canChooseCover } from '../covers/coverMenu';
+import { useCanBeTold } from '../../hooks/useCanBeTold';
 import { hasReminders } from '../../lib/native';
 import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
 import RemindMe from './RemindMe';
@@ -207,7 +209,9 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 // person is doing now, which this one stops (keeping their place). `inThis`: who is
 // in this very program already. They can't be picked, since starting it would put them back at its beginning; with the
 // person on screen among them it is for adding somebody. `reminder` goes back only if the days were opened.
-export function StartProgramSheet({ program, people, activePersonId, doing, inThis, reminder = null, onStart, onClose }) {
+// `each`: what one of them is called ("client"), where they can't see each other and each gets their own copy (Nate,
+// 2027-01-01); null where it is the one program for everybody.
+export function StartProgramSheet({ program, people, activePersonId, doing, inThis, reminder = null, each = null, onStart, onClose }) {
   const adding = inThis?.has(activePersonId) === true;
   const free = people.filter((p) => !inThis?.has(p.id));
   const [picked, setPicked] = useState(() => new Set(!adding ? [activePersonId] : free.length === 1 ? [free[0].id] : []));
@@ -215,9 +219,12 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
   const [days, setDays] = useState(adding ? null : (program.mine?.trainingDays ?? null)); // started again, it is on the days it was
   const [remindAt, setRemindAt] = useState(undefined);
   const [asking, setAsking] = useState(null); // 'week' | 'days'
+  const [letThemKnow, setLetThemKnow] = useState(true);
   const hintId = useId();
   const plan = planOf({ ...program, mine: null });
   const at = week ?? plan.weeks[0];
+  const chosen = people.filter((p) => picked.has(p.id) && !inThis?.has(p.id));
+  const canBeTold = useCanBeTold(chosen.map((p) => p.id));
 
   if (asking === 'week') {
     return (
@@ -257,7 +264,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const chosen = people.filter((p) => picked.has(p.id) && !inThis?.has(p.id));
+  const givesIt = chosen.some((p) => p.id !== activePersonId);
   return (
     // The first thing that takes the focus is a tick, which would be scrolled to and leave the question out of sight.
     <Modal title={adding ? 'Add someone' : `Start ${program.name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
@@ -288,20 +295,22 @@ export function StartProgramSheet({ program, people, activePersonId, doing, inTh
       {people.length === 1 && doing[people[0].id] && (
         <p className="program-sheet-sub">This stops {doing[people[0].id]}. It keeps your place.</p>
       )}
-      {!program.family && chosen.some((p) => p.id !== activePersonId) && <p className="program-copy-note">It goes on everybody’s Programs list.</p>}
+      {givesIt && each && <p className="program-copy-note">Each {each} gets their own copy and can’t see the others.</p>}
+      {givesIt && !each && !program.family && <p className="program-copy-note">It goes on everybody’s Programs list.</p>}
       {program.mine?.entries.length > 0 && picked.has(activePersonId) && !adding && (
         <p className="program-copy-note">You start again from week {at.number}. Your workouts stay in History.</p>
       )}
       <div className="program-choices">
         <Choice label="Start at" value={`Week ${at.number}`} onClick={() => setAsking('week')} />
-        <Choice label="Training days" hint="Optional" value={trainingDaysText(days) ?? 'Not set'} onClick={() => setAsking('days')} />
+        <Choice label="Training days" hint={each && chosen.length > 1 ? 'Optional. The same days for everyone ticked.' : 'Optional'} value={trainingDaysText(days) ?? 'Not set'} onClick={() => setAsking('days')} />
       </div>
+      {canBeTold && <LetThemKnow checked={letThemKnow} onChange={setLetThemKnow} />}
       <Button
         variant="primary"
         size="lg"
         fullWidth
         disabled={chosen.length === 0}
-        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, reminder: remindAt })}
+        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, reminder: remindAt, ...(canBeTold && { letThemKnow }) })}
       >
         Start program
       </Button>
