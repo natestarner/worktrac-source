@@ -281,7 +281,7 @@ for (const unit of ['lb', 'kg'] as const) {
       await waitForOutboxDrain(page);
       await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
       await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-      await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Close' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await waitForOutboxDrain(page);
 
       await start();

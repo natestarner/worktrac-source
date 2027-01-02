@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExercisesToRoutine, addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, startNewRoutine, tapDone, tapLogSet, workoutBar } from './support/exercises';
+import { addExercisesToRoutine, addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, startNewRoutine, tapLogSet, workoutBar } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 import { routineCount, routineExercises } from './support/trends';
 
@@ -54,11 +54,7 @@ test('a finished routine is counted, named in History and on its own page', asyn
   await expect(ask.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
   await ask.getByRole('button', { name: 'End workout' }).click();
 
-  // A one-person household is still asked who else trains with them, on "Workout done", as after
-  // any workout.
-  const done = page.getByRole('dialog', { name: 'Workout done' });
-  await expect(done.getByText('Who else trains with you?')).toBeVisible();
-  await tapDone(done);
+  // One card: nothing follows the End.
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 
@@ -149,10 +145,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   await expect(ask.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
   await ask.getByRole('button', { name: 'End workout' }).click();
 
-  // A one-person household is still asked who else trains, as after any workout.
-  const done = page.getByRole('dialog', { name: 'Workout done' });
-  await expect(done.getByText('Who else trains with you?')).toBeVisible();
-  await tapDone(done);
+  // One card: nothing follows the End.
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 });
@@ -183,9 +176,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
   await expect(ask.locator('.brand-card')).toBeVisible();
   await ask.getByRole('button', { name: 'End routine & workout' }).click();
 
-  // A one-person household: the household question on "Workout done", as after any workout.
-  const done = page.getByRole('dialog', { name: 'Workout done' });
-  await tapDone(done);
+  // One card: nothing follows the End.
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 });

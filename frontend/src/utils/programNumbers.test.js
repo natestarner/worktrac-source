@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plannedExercises, routineForSlot, withWeekTargets } from './programNumbers';
+import { routineForSlot, withWeekTargets } from './programNumbers';
 import { programWorkoutOf } from './programPlan';
 import { routineAsDone } from './stepAlternatives';
 
@@ -49,14 +49,6 @@ describe("a week's own targets", () => {
       expect(own).toMatchObject({ targetWeight: 95, targetReps: 10 });
       expect(own.weekTarget).toBeUndefined();
     }
-  });
-
-  it('name the exercises the weeks to come have a weight for', () => {
-    const once = { ...program(), timesAround: 1 };
-    expect([...plannedExercises(once, [routine])]).toEqual([10]);
-    const done = [{ key: 'k', kind: 'DONE', lap: 1, workoutId: 32, happenedAt: '2026-12-21T10:00:00Z' }];
-    expect([...plannedExercises({ ...once, mine: { entries: done } }, [routine])]).toEqual([]);
-    expect([...plannedExercises(null, [routine])]).toEqual([]);
   });
 
   it('are named to the server by the workout', () => {

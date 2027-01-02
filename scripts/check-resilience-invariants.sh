@@ -339,7 +339,8 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   means it opens where it would have the first time.
 # 117 with groupRunSync.js (startedTheirOwn): telling the starter's phone that somebody it counts began their own. Once,
 #   best effort, as every exchange with a group is: unheard, both phones go on as they did before it existed.
-EXPECTED_LIB_SWALLOWS=117
+# 115 without lib/householdAsk.js (-2): the end of a workout asks nothing any more.
+EXPECTED_LIB_SWALLOWS=115
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

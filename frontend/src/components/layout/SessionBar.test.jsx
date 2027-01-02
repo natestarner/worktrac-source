@@ -361,6 +361,8 @@ describe('SessionBar rest readout', () => {
 });
 
 describe('SessionBar end workout', () => {
+  afterEach(() => vi.useRealTimers());
+
   async function endTheWorkout() {
     // The bar's button and the sheet's share the label once the sheet is open -- the sheet's is the
     // one added last.
@@ -417,25 +419,22 @@ describe('SessionBar end workout', () => {
   it('is a forced-reload trigger point, once the end-workout sheet closes', async () => {
     render(<SessionBar />);
 
-    await endTheWorkout();
-    expect(await screen.findByRole('dialog', { name: 'Workout done' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
     expect(tryForceUpdate).not.toHaveBeenCalled();
-
-    // The X: with the household question showing, its two answers replace Done.
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1));
 
     expect(tryForceUpdate).toHaveBeenCalledTimes(1);
     expect(tryForceUpdate.mock.calls[0][1]).toBe(7);
-    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  // The App Store rating sheet is counted at the End tap but asked for only once ours has closed,
-  // so Apple's never covers the numbers. Escape is one of the sheet's exits, and must do the same.
-  it('asks for a rating only after the sheet closes, and only when the End tap said it was due', async () => {
-    noteWorkoutEnded.mockReturnValueOnce(true);
+  // The Watch's finish opens the sheet on its card. The App Store rating was counted there but is asked for only once
+  // ours has closed, so Apple's never covers the numbers. Escape is one of the sheet's exits, and must do the same.
+  it('asks for a rating only after the Watch’s card closes, and only when it was due', async () => {
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    mockUI(baseUI(), { personId: 7, ended: true, done: { tiles: [{ value: '12', label: 'sets' }], headline: null, program: null, reviewDue: true, at: Date.now() } });
     render(<SessionBar />);
 
-    await endTheWorkout();
     const sheet = await screen.findByRole('dialog', { name: 'Workout done' });
     expect(askForReviewAfterWorkout).not.toHaveBeenCalled();
 
@@ -467,7 +466,7 @@ describe('SessionBar end workout', () => {
 
       await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
       expect(mockSaveAsRoutine).toHaveBeenCalledWith(entries);
-      // Not "Who else trains with you?" (due here), the rating ask, or the reload.
+      // Not the rating ask, or the reload.
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(askForReviewAfterWorkout).not.toHaveBeenCalled();
       expect(tryForceUpdate).not.toHaveBeenCalled();
@@ -488,9 +487,9 @@ describe('SessionBar end workout', () => {
   });
 
   // Ending a workout used to report only a state transition ("Workout ended.") while the session's
-  // own numbers sat unused in the cache. The sheet names them as it asks, and keeps the SAME count
-  // after the End -- not a recount against a cache the End has cleared.
-  it('shows what was actually done while asking, and keeps it after the End', async () => {
+  // own numbers sat unused in the cache. The sheet names them as it asks, once: the End closes it (Nate, 2027-01-02:
+  // "only ever have one card").
+  it('shows what was actually done while asking, and nothing after the End', async () => {
     const showToast = vi.fn();
     mockUI(baseUI({ showToast }));
     // Anchored to now, not to `liveSession`'s fixed date: the duration is measured against the real
@@ -506,19 +505,11 @@ describe('SessionBar end workout', () => {
     expect(asking.getByText('12')).toBeInTheDocument();
     expect(asking.getByText('47')).toBeInTheDocument();
 
-    // The End nulls the live session; a recount here would report an empty workout.
-    useSessionRecap.mockReturnValue({ exerciseCount: 0, setCount: 0, startedAt: null });
     fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1));
 
-    const sheet = within(await screen.findByRole('dialog', { name: 'Workout done' }));
-    expect(sheet.getByText('3')).toBeInTheDocument();
-    expect(sheet.getByText('exercises')).toBeInTheDocument();
-    expect(sheet.getByText('12')).toBeInTheDocument();
-    expect(sheet.getByText('sets')).toBeInTheDocument();
-    expect(sheet.getByText('47')).toBeInTheDocument();
-    expect(sheet.getByText('minutes')).toBeInTheDocument();
-    // The sheet replaces the toast; it does not add to it.
-    expect(showToast).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledWith('Workout saved to History');
   });
 
   // One dialog, not a confirm followed by a summary: the card is on the question itself, and
@@ -558,9 +549,8 @@ describe('SessionBar end workout', () => {
     expect(tryForceUpdate).not.toHaveBeenCalled();
   });
 
-  // The headline is chosen at the End tap, from the fold with this workout (session 55) still in
-  // it, and handed to the sheet -- never recomputed there, where the workout has left the live fold.
-  it('leads the sheet with the headline read at the End tap', async () => {
+  // From the fold with this workout (session 55) still in it.
+  it('leads the sheet with the headline of the workout still live', () => {
     const set = (weight) => [{ weight, reps: 5, durationSeconds: null, unit: 'lb' }];
     const bench = (id, startedAt, weight) => ({
       id, startedAt, endedAt: null, manual: false,
@@ -573,51 +563,33 @@ describe('SessionBar end workout', () => {
       status: 'ready',
       historyWindow: null,
     });
-    // The End reads the ended workout's id from the live-session cache, as it always has.
-    queryClient.setQueryData(queryKeys.liveSession(7), liveSession);
     render(<SessionBar />);
 
-    // Live while asking, from the same fold.
     fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
     const asking = screen.getByRole('dialog', { name: 'End this workout?' });
-    expect(asking.querySelector('.brand-card__headline')).toHaveTextContent(/^A new best on Bench Press\.$/);
-    // Captured at the tap: after it the workout has left the live fold.
-    useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null });
-    fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1));
-
     // Read as the paragraph's whole text: the lit words are their own <em>, and RTL's getByText
     // matches only an element's direct text.
-    const dialog = await screen.findByRole('dialog', { name: 'Workout done' });
-    const headline = dialog.querySelector('.brand-card__headline');
+    const headline = asking.querySelector('.brand-card__headline');
     expect(headline).toHaveTextContent(/^A new best on Bench Press\.$/);
     expect(headline.querySelector('em')).toHaveTextContent('Bench Press');
   });
 
-  it('shows the numbers alone when History is not on this device', async () => {
+  it('shows the numbers alone when History is not on this device', () => {
     render(<SessionBar />);
-    await endTheWorkout();
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Workout done' });
+    const dialog = screen.getByRole('dialog', { name: 'End this workout?' });
     expect(within(dialog).getByText('sets')).toBeInTheDocument();
     expect(dialog.querySelector('.brand-card__headline')).toBeNull();
   });
 
-  // The household question shows only while it is unanswered, and only to someone who can act on
-  // it: a member cannot add people (MANAGE_PEOPLE is owner-only).
-  it('asks who else trains with you while the household is one person', async () => {
-    render(<SessionBar />);
-    await endTheWorkout();
-
-    const sheet = within(await screen.findByRole('dialog', { name: 'Workout done' }));
-    expect(sheet.getByText('Who else trains with you?')).toBeInTheDocument();
-    expect(sheet.getByRole('button', { name: 'Add a person' })).toBeInTheDocument();
-  });
-
-  // The card says whose workout it was -- on a shared device that matters -- and once there is a
-  // second person the question has been answered, so there is nothing to ask: the End closes the
-  // sheet, and the after-End work runs then.
-  it('names the person on the card, and closes at the End once the household has a second person', async () => {
-    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Sam' }, { id: 8, name: 'Alex' }], account: { id: 1 } });
+  // The card says whose workout it was -- on a shared device that matters. Somebody on their own is asked nothing
+  // either (Nate, 2027-01-02, dropped "Who else trains with you?"): the End closes the sheet, and the after-End work runs.
+  it.each([
+    ['two people', [{ id: 7, name: 'Sam' }, { id: 8, name: 'Alex' }]],
+    ['one person', [{ id: 7, name: 'Sam' }]],
+  ])('names the person on the card, and closes at the End, with %s', async (_, people) => {
+    useAuth.mockReturnValue({ people, account: { id: 1 } });
     noteWorkoutEnded.mockReturnValueOnce(true);
     render(<SessionBar />);
 
@@ -688,52 +660,30 @@ describe('SessionBar end workout', () => {
     mockPrograms = [];
   });
 
-  // 2.7's end user test, SAV-F9: End's second tap landed on Done, and the card was gone unseen. A keyboard isn't held back.
-  it('keeps the finished workout’s card through a double tap on End', async () => {
-    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
-    render(<SessionBar />);
-    await endTheWorkout();
-    const done = await screen.findByRole('button', { name: 'Done' });
-    now.mockReturnValue(10_300);
-    fireEvent.click(done, { detail: 2 });
-    expect(screen.getByRole('dialog', { name: 'Workout done' })).toBeInTheDocument();
-    now.mockReturnValue(10_600);
-    fireEvent.click(done, { detail: 1 });
-    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
-    now.mockRestore();
-  });
-
-  // Without an answer that sticks, someone who trains alone was asked after every workout.
-  it('stops asking once a finished workout is closed with the offer on it', async () => {
-    const { unmount } = render(<SessionBar />);
-    await endTheWorkout();
-    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
-
-    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
-    expect(tryForceUpdate).toHaveBeenCalledTimes(1);
-    unmount();
-
-    render(<SessionBar />);
-    await endTheWorkout();
-    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Who else trains with you?')).not.toBeInTheDocument();
-  });
-
-  // Adding a person swaps the sheet for the add-person dialog rather than stacking a second
-  // dialog on it, and closing that dialog is the sheet's close -- so the deferred work still runs
-  // exactly once.
-  it('hands over to the add-person dialog, whose close is the sheet’s close', async () => {
-    render(<SessionBar />);
-    await endTheWorkout();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
-    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
-    const addDialog = await screen.findByRole('dialog', { name: 'Add a person' });
-
-    fireEvent.click(within(addDialog).getByRole('button', { name: 'Cancel' }));
-
-    expect(screen.queryByRole('dialog', { name: 'Add a person' })).not.toBeInTheDocument();
-    expect(tryForceUpdate).toHaveBeenCalledTimes(1);
+  // SAV-F9, 2.7's end user test, was End's second tap closing a card unseen. With no card after the End it would land on
+  // the page under the sheet. Anywhere else, later, or from a keyboard it is a tap like any other.
+  it('ignores a double tap’s second half on End, and nothing else', () => {
+    vi.useFakeTimers();
+    const opened = vi.fn();
+    render(
+      <>
+        <button type="button" onClick={opened}>Add your own exercise</button>
+        <SessionBar />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'End workout' }).at(-1), { detail: 1, clientX: 280, clientY: 740 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const under = screen.getByRole('button', { name: 'Add your own exercise' });
+    vi.advanceTimersByTime(200);
+    fireEvent.click(under, { detail: 2, clientX: 284, clientY: 735 });
+    expect(opened).not.toHaveBeenCalled();
+    fireEvent.click(under, { detail: 1, clientX: 60, clientY: 735 });
+    fireEvent.click(under, { detail: 0 });
+    expect(opened).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(400);
+    fireEvent.click(under, { detail: 1, clientX: 284, clientY: 735 });
+    expect(opened).toHaveBeenCalledTimes(3);
   });
 
   // A workout with nothing in it is real -- a mis-tap on "Log set" that was then deleted, or a
@@ -741,7 +691,7 @@ describe('SessionBar end workout', () => {
   // be worse than the plain sentence, so the recap suppresses itself and the caller falls back.
   // A workout WITH sets whose sheet closes at the End (nothing to ask) said nothing: its card had
   // shown before the tap, then the page simply reset (1.5 test pass). The toast says where it went.
-  // (Where the sheet stays open as "Workout done", that IS the confirmation -- see above.)
+  // (A finished program's page is its own confirmation.)
   it('says the workout was saved when the sheet closes at the End', async () => {
     const showToast = vi.fn();
     mockUI(baseUI({ showToast }));
@@ -904,8 +854,7 @@ describe('SessionBar end routine', () => {
     await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
     expect(appState.endRoutine).toHaveBeenCalled();
     expect(mockCloseExercise).toHaveBeenCalled();
-    const done = await screen.findByRole('dialog', { name: 'Workout done' });
-    expect(within(done).getByText('12')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   // ONE sheet for a routine with a set in it (Nate, 2026-12-06): the workout's card, which time this
@@ -1035,22 +984,6 @@ describe('SessionBar end routine', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(ui.showToast).toHaveBeenCalledWith('Workout saved to History');
       expect(tryForceUpdate).toHaveBeenCalled();
-    });
-
-    // A one-person household is still asked who else trains with them, on "Workout done", as after
-    // any workout.
-    it('asks a one-person household who else trains, on "Workout done"', async () => {
-      useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], account: { id: 1 }, refreshPeople: vi.fn() });
-      useAppState.mockReturnValue(baseAppState({ routineRun: { ...run, freshWorkout: true } }));
-      mockUI(baseUI(), doneSheet);
-      render(<SessionBar />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
-
-      const dialog = await screen.findByRole('dialog', { name: 'Workout done' });
-      expect(within(dialog).getByText('Who else trains with you?')).toBeInTheDocument();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('names new records as quiet lines under the card', () => {

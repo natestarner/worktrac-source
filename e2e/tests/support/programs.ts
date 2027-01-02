@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page } from '@playwright/test';
 import { registerHousehold } from './auth';
-import { dismissPrCelebration, logSetAt, tapDone } from './exercises';
+import { dismissPrCelebration, logSetAt } from './exercises';
 
 // Programs through the API: what a spec is about starts once there is one.
 
@@ -66,8 +66,8 @@ export async function finishRoutine(page: Page, weight = 45) {
   return page.getByRole('dialog', { name: 'End this workout?' });
 }
 
-// Ends it, and the finished card with what to beat next time, back to the Log page.
+// Ends it, back to the Log page.
 export async function endToTheLog(page: Page) {
   await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-  await tapDone(page.getByRole('dialog', { name: 'Workout done' }));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }

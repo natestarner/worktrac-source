@@ -18819,7 +18819,7 @@ button.history-group-label--program {
   gap: var(--space-2);
 }
 
-/* One line and its button: "Counted your reps?", and "Who else trains with you?" here and on the end sheet. */
+/* One line and its button: "Counted your reps?". */
 .finish-row {
   display: flex;
   align-items: center;
@@ -18879,10 +18879,6 @@ button.history-group-label--program {
 .finish-buttons > .btn {
   flex: 1;
   padding-inline: var(--space-3);
-}
-
-.finish-row-ask {
-  font-size: var(--text-sm);
 }
 
 .finish-ask {
@@ -18960,89 +18956,8 @@ button.history-group-label--program {
   font-weight: var(--weight-semibold);
 }
 
-/* "Beat these next time", under a finished workout's card (BeatNextTime.jsx). */
 .end-sheet-card {
   margin-bottom: var(--space-4);
-}
-
-.beat-next {
-  margin-bottom: var(--space-1);
-}
-
-.beat-next h3 {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-}
-
-.beat-next > p {
-  margin: 2px 0 var(--space-3);
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-}
-
-.beat-next ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.beat-next li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.beat-next li:last-child {
-  border-bottom: 1px solid var(--color-border);
-}
-
-.beat-next .exercise-thumb {
-  flex: none;
-  width: 44px;
-  height: 44px;
-}
-
-.beat-next-lift {
-  flex: 1;
-  min-width: 0;
-}
-
-.beat-next-lift > * {
-  display: block;
-}
-
-.beat-next-lift > span {
-  color: var(--color-muted);
-  font-size: var(--text-sm);
-}
-
-.beat-next-set {
-  flex: none;
-  color: var(--color-accent-text);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-/* No box of its own, so Done is held at the sheet's foot from the start, whatever is above it. */
-.end-sheet-done {
-  display: contents;
-}
-
-.end-sheet-done .finish-row {
-  padding-left: 0;
-}
-
-.end-sheet-done .when-foot {
-  padding-top: var(--space-1);
-}
-
-/* It says more than the question did, and is the last thing on the screen. */
-.modal-panel:has(.end-sheet-done) {
-  max-height: min(90vh, 100%);
-  max-height: min(90dvh, 100%);
 }
 
 /* A phone on its side: what was done beside what comes next, on the end sheet and on a timed routine's finish. */
@@ -19061,20 +18976,13 @@ button.history-group-label--program {
     top: 72px;
   }
 
-  .end-sheet-wide > *,
-  .end-sheet-wide .beat-next,
-  .end-sheet-wide .when-foot {
+  .end-sheet-wide > * {
     grid-column: 2;
   }
 
   .end-sheet-wide > .end-sheet-card {
     grid-row: 1 / span 6;
     grid-column: 1;
-  }
-
-  .end-sheet-wide .when-foot {
-    margin-left: 0;
-    padding-left: 0;
   }
 
   .player.player-finish {

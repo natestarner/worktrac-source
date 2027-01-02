@@ -51,8 +51,7 @@ forEachConnectivityMode<void>('hitting every set of a target offers a little mor
     await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End this workout?' });
     await ask.getByRole('button', { name: 'End workout' }).click();
-    // A household of one is asked who else trains with them.
-    await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Close' }).click();
+    await expect(ask).toBeHidden();
     await waitForOutboxDrain(page);
     await startRoutine(page);
     await expect(offer(page)).toBeVisible();

@@ -266,29 +266,30 @@ bottom of the scroll.
 - **While a self-paced routine runs, the bar draws it** (`layout/RoutineBar.jsx`): the mini player's
   look with Next in place of Pause and the rest along its top edge. `log-screen.md`, "The routine card".
 - **"End workout" opens ONE sheet (`EndWorkoutSheet`): the question and the workout's card
-  together.** Titled "End this workout?" with Cancel / End workout; after the End it either closes,
-  or — only while "Who else trains with you?" is due — stays open, retitled "Workout done", with that
-  question. It replaced a confirm dialog followed by a separate summary sheet, which read as the
+  together.** Titled "End this workout?" with Cancel / End workout; the End closes it and the card flies
+  into History (Nate, 2027-01-02: "only ever have one card, which animates to history"; until 2.7 it could stay
+  open as "Workout done", with "Beat these next time" and "Who else trains with you?", both dropped). A double tap's
+  second half, which that second screen used to take, is ignored (`lib/secondTap.js`). It opens on "Workout done" only
+  for a finish on the Apple Watch. It replaced a confirm dialog followed by a separate summary sheet, which read as the
   same popup twice; don't split it back into two. SessionBar owns what follows it. Its open state
   is UIContext's `endSheet` (`{ personId, ended, routine }`), not SessionBar's own, because the
   routine card's Finish/End routine opens the SAME sheet in its routine form (`routine` set:
   "End {name}?", three choices; `log-screen.md` has the rules). SessionBar still renders it and
   handles everything after it. The routine form is ONE sheet: it shows the whole workout's
-  card while it asks, so nothing follows a choice but the household question (`log-screen.md`). Four rules:
+  card while it asks, so nothing follows a choice (`log-screen.md`). Four rules:
   - **The card is live while asking and CAPTURED at the End tap, never recounted after.** The End
-    nulls the live session, so a recount reports an empty workout; the "Workout done" state renders
-    only the captured copy. A workout with no sets gets no card, and the plain toast after the End.
+    nulls the live session, so a recount reports an empty workout; what flies is a picture taken at the
+    tap, and the Watch's "Workout done" renders only the captured copy. A workout with no sets gets no card, and the plain toast after the End.
   - **The App Store rating ask and `tryForceUpdate` run when the sheet CLOSES after the End, not at
     the tap.** At the tap, the forced update reloads the page out from under the sheet and Apple's
     sheet covers it. The rating COUNT stays at the tap (`noteWorkoutEnded`, synchronous) so a reload
-    with the sheet open cannot lose it. Every exit after the End (End itself when nothing is asked,
-    X, Escape, Done, the add-person dialog's close) is the one `onClose`; Cancel and every exit
+    with the sheet open cannot lose it. Every exit after the End (End itself; X, Escape and Done on
+    the Watch's card; a finished program's page) is the one `onClose`; Cancel and every exit
     BEFORE the End are `onCancel`, which runs none of it.
   - **The sheet keeps one position in SessionBar's tree** (the fragment's second child, bar or no
     bar), because ending the workout is what removes the bar; a moved sheet remounts and drops its
     state. A sheet still ASKING when the workout ends elsewhere is closed by SessionBar. The card's
-    `--brand-card-*` colours are deliberately not themed (like the home-screen icon), and the
-    household question's answer (Done with the offer on the page) is stored per account by `lib/householdAsk.js`.
+    `--brand-card-*` colours are deliberately not themed (like the home-screen icon).
   - **The card's headline (`utils/workoutHeadline.js`) is read from `useStatsFromHistory`'s fold
     while the workout is live, and captured with the numbers at the End tap.** After the End a
     finished workout's queued sets leave the live fold and History does not have them yet, so a

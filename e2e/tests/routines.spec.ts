@@ -114,8 +114,7 @@ test.describe('Routines', () => {
     await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
 
     // Finishing mid-workout offers all three answers. Ending both is the
-    // End workout tap itself. A one-person household is then asked who else trains with them on
-    // "Workout done", as after any workout, and the bar is gone.
+    // End workout tap itself: nothing follows it, and the bar is gone.
     await page.getByRole('button', { name: 'End routine' }).click();
     const ask = page.getByRole('dialog', { name: 'End Cycle?' });
     await expect(ask.getByText('2 of 3 done · 1 skipped · 1st time', { exact: true })).toBeVisible();
@@ -123,7 +122,7 @@ test.describe('Routines', () => {
     await expect(ask.getByRole('button', { name: 'End routine only' })).toBeVisible();
     await expect(ask.getByRole('button', { name: 'Back to routine' })).toBeVisible();
     await ask.getByRole('button', { name: 'End routine & workout' }).click();
-    await expect(page.getByRole('dialog', { name: 'Workout done' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(workoutBar(page)).toHaveCount(0);
   });
 

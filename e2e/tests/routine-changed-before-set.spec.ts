@@ -36,7 +36,7 @@ test('a routine changed before the first set is said, and an unlogged number end
   await weight.press('Enter');
   await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'End routine' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'End routine & workout' }).click();
-  await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/app/routines');
   await page.getByRole('button', { name: /^Start Zorp Day/ }).click();
   await expect(weight).toHaveValue('165');

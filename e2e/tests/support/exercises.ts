@@ -357,29 +357,20 @@ export async function tapCelebrationAway(page: Page, { nice = false }: { nice?: 
   }).toPass();
 }
 
-// Ends the active person's workout through the bar and its "End this workout?" sheet, then closes
-// the sheet if it stays open with "Beat these next time" or "Who else trains with you?".
+// Ends the active person's workout through the bar and its "End this workout?" sheet, which closes at the End.
 //
 // USE THIS RATHER THAN CLICKING "End workout" TWICE. The sheet is a Modal, so until it closes every
-// click on the page behind it is intercepted -- the same trap as the PR celebration above. After
-// the End it either closes, or (something to beat next time, or a one-person household not asked yet) stays open
-// retitled "Workout done". The End tap renders either outcome in the same commit, so once the
-// "End this workout?" title is gone, whether the "Workout done" one is there is already settled.
+// click on the page behind it is intercepted -- the same trap as the PR celebration above.
 export async function endWorkout(page: Page) {
   await page.getByRole('button', { name: 'End workout' }).first().click();
   // Named for somebody who isn't whoever is signed in: "End Sam’s workout?"
   const asking = page.getByRole('dialog', { name: /^End (this|.+’s) workout\?$/ });
   await asking.getByRole('button', { name: 'End workout' }).click();
   await expect(asking).toBeHidden();
-  const done = page.getByRole('dialog', { name: 'Workout done' });
-  if (await done.isVisible()) {
-    // The X, which closes it without answering the question.
-    await done.getByRole('button', { name: 'Close' }).click();
-    await expect(done).toBeHidden();
-  }
 }
 
-// Done on "Workout done". Like a record's card it takes no tap in its first half second (useSettled).
+// Done on a card that opens after the End, such as a finished program's. Like a record's card it may take no tap in
+// its first half second (useSettled).
 export async function tapDone(card: Locator) {
   await expect(card).toBeVisible();
   await expect(async () => {

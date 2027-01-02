@@ -57,7 +57,7 @@ export default function WatchFinish({ finish, onDone }) {
     ended.current = true;
     const now = latest.current;
     // Captured first, while the workout is still live in every cache it is read from.
-    const { tiles, headline, toBeat, recap } = now.card;
+    const { tiles, headline, recap } = now.card;
     endWorkoutNow(personId, {
       clearRestTimer: now.clearRestTimer,
       clearAppRestTimer: () => now.setRestTimer({ personId }),
@@ -71,7 +71,7 @@ export default function WatchFinish({ finish, onDone }) {
     if (personId === now.activePersonId) now.closeExercise();
     // An empty workout has no card, and nothing is said. A sheet already showing what somebody else ended stays.
     const free = !now.endSheet || (!now.endSheet.ended && now.endSheet.personId === personId);
-    if (tiles && free) now.setEndSheet({ personId, ended: true, done: { tiles, headline, toBeat, program: now.program, reviewDue, at: endedAt } });
+    if (tiles && free) now.setEndSheet({ personId, ended: true, done: { tiles, headline, program: now.program, reviewDue, at: endedAt } });
     now.onDone(key);
   };
 

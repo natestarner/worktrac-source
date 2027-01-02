@@ -1,17 +1,11 @@
 import { useMemo } from 'react';
 import { historyDigests } from '../utils/statsFromHistory';
 import { useHistoryWithSavedSets } from './useHistoryWithSavedSets';
-import { usePrograms } from './usePrograms';
-import { useRoutines } from './useRoutines';
 import { useSessionRecap } from './useSessionRecap';
 import { LIVE_WORKOUT_ID, useStatsFromHistory } from './useStatsFromHistory';
 import { useViewerZone } from './useViewerZone';
 import { sessionElapsedMs, sessionRecapTiles } from '../utils/sessionRecap';
 import { workoutHeadline } from '../utils/workoutHeadline';
-import { numbersToBeat } from '../utils/numbersToBeat';
-import { plannedExercises } from '../utils/programNumbers';
-import { flattenHistory } from '../lib/historySync';
-import { useStepperIncrements } from './useStepperIncrements';
 
 // The workout's card, read from the workout while it is still live: its numbers (useSessionRecap) and the one
 // true thing worth saying about it (workoutHeadline, over the PRs board's and Trends' own fold). The end sheet
@@ -37,7 +31,6 @@ export function useWorkoutCard(personId, { sessionId = null, now, endedAt = null
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [held.digests, held.live, held.status, held.historyWindow, saved, historyWithSaved],
   );
-  const { weightIncrement } = useStepperIncrements(personId);
   const zone = useViewerZone();
   const { exerciseCount, setCount } = recap;
   const startedAt = earlier(recap.startedAt, startedBy);
@@ -61,14 +54,7 @@ export function useWorkoutCard(personId, { sessionId = null, now, endedAt = null
         : null,
     [hasSets, stats.digests, stats.status, stats.historyWindow, workoutId, zone, now],
   );
-  const { active } = usePrograms(personId);
-  const { everyRoutine } = useRoutines(personId);
-  const planned = useMemo(() => plannedExercises(active, everyRoutine), [active, everyRoutine]);
-  const toBeat = useMemo(
-    () => (hasSets && stats.status === 'ready' ? numbersToBeat(flattenHistory(stats.history), { live: stats.live, workoutId, weightIncrement, planned, hiddenSessions: stats.historyWindow?.hiddenSessions ?? 0 }) : null),
-    [hasSets, planned, stats.history, stats.live, stats.status, stats.historyWindow, workoutId, weightIncrement],
-  );
-  return { recap, stats, tiles, headline, toBeat, workoutId, hasSets };
+  return { recap, stats, tiles, headline, workoutId, hasSets };
 }
 
 function earlier(startedAt, other) {

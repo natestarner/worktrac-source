@@ -104,9 +104,8 @@ test('the finished workout flies into History while the app is already back', as
   });
   await workoutBar(page).getByRole('button', { name: 'End workout' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'End workout' }).click();
-  // A one-person household is asked who else trains with them; closing that is what files the card.
-  const done = page.getByRole('dialog', { name: 'Workout done' });
-  if (await done.isVisible().catch(() => false)) await done.getByRole('button', { name: 'Close' }).click();
+  // That one tap files the card: nothing else to close.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('link', { name: 'History' }).click();
   await expect(page).toHaveURL(/history/);
   expect(await page.evaluate(() => (window as Window & { flights?: number }).flights)).toBe(1);
