@@ -307,6 +307,7 @@ changed for it.
 - It is **from whoever gives it**, by their name here, also when it was another client's program that was given on.
 - Its routines are marked as assigned, so a client can't share them by link, as with a routine from Copy to.
 - Given again, it is the copy they have, with their place, unless the trainer has changed the program since: then it is a new
-  copy, and the old one is stopped. `copyOfId` is how the sheet knows that somebody is doing it already.
+  copy, and the old one is stopped. Stopped partway, they carry on where they were, and the sheet says where (Nate,
+  2027-01-02); a week picked there, or a finished one, begins again. `copyOfId` is how the sheet knows that somebody is doing it already.
 - From a shared link or Explore each of them adds it for themselves, so each is told when its creator changes it.
 - "Let them know" follows Copy to's rules (`coaching-reference.md`) and shares its limit of one an hour.

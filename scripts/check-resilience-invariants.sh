@@ -337,7 +337,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   open. Storage refused or damaged means it opens at its top. No Huddle data is involved.
 # 116 with lib/routinesView.js (+2): which view of the Routines tab each person had open. Storage refused or damaged
 #   means it opens where it would have the first time.
-EXPECTED_LIB_SWALLOWS=116
+# 117 with groupRunSync.js (startedTheirOwn): telling the starter's phone that somebody it counts began their own. Once,
+#   best effort, as every exchange with a group is: unheard, both phones go on as they did before it existed.
+EXPECTED_LIB_SWALLOWS=117
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"
