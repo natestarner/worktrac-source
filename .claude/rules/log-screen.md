@@ -133,8 +133,8 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   routine's was "the wrong card"): "End this workout?", its card and headline, "Keep logging" (ends
   the routine only) and "End workout". A timed routine never opens this sheet: it has its own page (`timed-player.md`).
 - That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
-  and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
-  question). Two ending sheets in a row is what Nate rejected, twice.
+  and no steps card, so nothing follows it but a toast, and the card flying into History. Two ending
+  sheets in a row is what Nate rejected, three times.
 - With no live session, or while editing a past one, only the routine can end (`canEndWorkout`), and
   SessionBar doesn't auto-close the sheet.
 - On Finish, "skipped" counts every step not done; on an early End, the card's own count.

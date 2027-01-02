@@ -36,9 +36,9 @@ import { planIncludes } from '../../utils/planFeatures';
  * the same without it; while anyone is working out it isn't there at all.
  *
  * `sheet` names whose sheet this is and `left` is what was typed before a tap on that lock: useReopen.js. Opened
- * without one (the end of a workout, or nobody selected yet), it asks for a name and a color and nothing else.
+ * without one (nobody selected yet), it asks for a name and a color and nothing else.
  */
-export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, left }) {
+export default function AddPersonModal({ onClose, onAdded, sheet, left }) {
   const { people, refreshPeople, account } = useAuth();
   const { isOwner } = useAccountAccess();
   const { selectPerson } = useAppState();
@@ -104,9 +104,7 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
     async (trimmed) => {
       const person = await addPerson(trimmed, color);
       await afterAdd();
-      // `stay`: from a page that isn't finished with the person on it yet (timed/TimedFinish.jsx).
-      if (stay) showToast(`${person.name ?? trimmed} is added`);
-      else selectPerson(person.id);
+      selectPerson(person.id);
       onClose();
     },
     {

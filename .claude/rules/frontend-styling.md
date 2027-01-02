@@ -88,7 +88,7 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
   height, one button, no tray. Don't add a second fixed bar.
 - **A self-paced routine draws its contents too** (`RoutineBar.jsx`, `log-screen.md`), from its start,
   before any workout: keeping the screen awake still waits for the workout.
-- **"End workout" opens ONE sheet (`EndWorkoutSheet`)**; open state is UIContext's `endSheet`, shared
+- **"End workout" opens ONE sheet (`EndWorkoutSheet`), and the End closes it: no screen after it** (Nate, 2027-01-02); open state is UIContext's `endSheet`, shared
   with the routine form (`log-screen.md`).
   - The card and its headline are live while asking and **CAPTURED at the End tap, never recounted**.
     One reading for it, `useWorkoutCard`: a finish on the Apple Watch captures the same card before it

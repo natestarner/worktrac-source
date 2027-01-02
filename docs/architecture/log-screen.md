@@ -1152,9 +1152,8 @@ save (phase 5), so in-player logging can later go through the same save path. It
   taps and up to four screens: a celebration, the review, "End this workout?" and "Workout done". Now the workout's
   card is there at once (one each together, as on History, in a pager), with one line under it that leads to the
   numbers ("Counted your reps? Log reps", or "Your sets. Review"), then Keep logging, Done and Discard. Done saves and
-  ends everyone's workout; the card's words are honest when it was stopped early. The household offer ("Who else
-  trains with you?") is a row on it, due by the same rule as on the end sheet (`useHouseholdAsk.js`), and Done
-  declines it.
+  ends everyone's workout; the card's words are honest when it was stopped early. It asks nothing else: "Who else
+  trains with you?" was a row on it until Nate dropped it everywhere (2027-01-02).
 - **The numbers behind it (phase 5, `TimedReview.jsx`; rebuilt from the review hand-off, Dec 11).** Rows (one per round) from `timedReview.js#reviewRows`, grouped into one LINE per
   exercise (`reviewLines`, by `baseIndex`) under the builder's sections and repeat box. No edit mode:
   each line is a button opening a bottom sheet (weight once or per round, each round's check and reps
@@ -1347,8 +1346,7 @@ readout there with nothing but the pictures to act on.
     listed, the card leaves its headline out (they would name the same best).
   - **"End routine only"** closes the sheet; the workout carries on, and its card comes at End
     workout. **"& workout"** closes it too, and SessionBar toasts "Workout saved to History."
-  - The one thing that can follow is the household question ("who else trains with you?"), on
-    "Workout done", as after a plain End.
+  - Only a finished program's own page can follow (`ProgramFinish.jsx`).
 - **With no workout to end, only the routine can end.** No live session (a routine started,
   nothing logged) or a past session being edited → `canEndWorkout` false: no "keeps
   going" line, and the buttons are "End routine" (primary) and "Back to routine". Unlike the

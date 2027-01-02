@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, logSetButton, startNewRoutine, tapDone, tapLogSet, workoutBar } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetButton, startNewRoutine, tapLogSet, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -61,10 +61,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     await expect(card.locator('.brand-card__stat').first()).toHaveText(/^1\s*exercise$/);
     await ask.getByRole('button', { name: 'End workout' }).click();
 
-    // The same card, now with what to beat next time (Nate, 2026-12-30), and no second question about the routine.
-    const done = page.getByRole('dialog', { name: 'Workout done' });
-    await expect(done.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
-    await tapDone(done);
+    // One card, whatever the connection (Nate, 2027-01-02): nothing follows the End.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(workoutBar(page)).toHaveCount(0);
 

@@ -264,9 +264,9 @@ forEachConnectivityMode<Together>('a workout done together counts for who missed
       await switchToPerson(page, name);
       await finishRoutine(page);
       await page.getByRole('dialog', { name: /^End .*workout\?$/ }).getByRole('button', { name: 'End workout' }).click();
-      const done = page.getByRole('dialog', { name: /done|Program finished/ });
-      await tapDone(done);
-      await expect(done).toHaveCount(0);
+      // Nate's was the program's last workout, which has a page of its own; nothing follows anybody else's.
+      if (name === 'Nate') await tapDone(page.getByRole('dialog', { name: 'Program finished' }));
+      await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   },
 

@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, logSetAt, startNewRoutine, tapDone } from './support/exercises';
+import { addExerciseToRoutine, logSetAt, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { openTrends, routineCount, routineExercises, routinesCard } from './support/trends';
 
@@ -59,7 +59,7 @@ forEachConnectivityMode<void>('a routine’s progress reads the same in any mode
     await doRoutine(page, 135);
     await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: /routine$/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'End workout' }).click();
-    await tapDone(page.getByRole('dialog', { name: 'Workout done' }));
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await openTrends(page);
     await expect(routinesCard(page)).toContainText('Once');
     await page.waitForLoadState('networkidle');

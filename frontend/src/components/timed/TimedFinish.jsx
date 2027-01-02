@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
-import { useHouseholdAsk } from '../../hooks/useHouseholdAsk';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useWorkoutCard } from '../../hooks/useWorkoutCard';
 import { localeFormat } from '../../utils/datetime';
@@ -13,8 +12,6 @@ import { doneLines, exercisesIn, lineTakesReps, needsWeight, repsLogged, reviewW
 import { WARMUP } from '../../utils/timedSteps';
 import { finishLine } from '../../utils/timedFinish';
 import { useProgramAfter } from '../programs/useProgramAfter';
-import AddPersonModal from '../shared/AddPersonModal';
-import AddPersonRow from '../shared/AddPersonRow';
 import Button from '../shared/Button';
 import WorkoutCard, { CardPager } from '../shared/WorkoutCard';
 import { fileAwayFromPage } from '../shared/finishMotion';
@@ -49,7 +46,6 @@ export default function TimedFinish() {
   const review = useRunReview();
   const save = useSaveRun(review);
   const { discard, putAway } = useDiscardRun(review.anySaved);
-  const householdAsk = useHouseholdAsk();
   const page = useRef(null);
   const [arrives] = useState(() => !seen.has(run.startedAt));
   useEffect(() => {
@@ -60,7 +56,6 @@ export default function TimedFinish() {
     window.scrollTo(0, 0); // in braces: newer browsers answer with a promise, which an effect may not return
   }, []);
   const [shown, setShown] = useState(0);
-  const [adding, setAdding] = useState(false);
   // What each person's card knows about their program, for the page after a finished one.
   const programs = useRef(new Map());
 
@@ -81,12 +76,9 @@ export default function TimedFinish() {
   const asked = (missing && review.missingWeight && review.reviewPeople.find((p) => review.linesOf(p.personId).some((l) => l.rounds.some(needsWeight)))) || who;
   const openNumbers = () => play.replace((r) => r && { ...r, celebrated: true, reviewOf: asked?.personId ?? null });
   const row = numbersRow(review, { nothingDone, takesReps });
-  const askForPerson = householdAsk.due && !nothingDone;
 
   function finish({ end }) {
     const setCount = who ? setsDone(review.linesOf(who.personId)) : 0;
-    // Finishing with the offer on the page is an answer to it.
-    if (end && askForPerson) householdAsk.decline();
     const finishers = cards
       .map(({ personId }) => ({ personId, personName: review.nameOf(personId), date: finishedOn(run), program: programs.current.get(personId) }))
       .filter(({ program }) => program?.finished);
@@ -174,7 +166,6 @@ export default function TimedFinish() {
             </Button>
           </div>
         )}
-        {askForPerson && !missing && <AddPersonRow onAdd={() => setAdding(true)} />}
       </div>
 
       <div className="finish-actions">
@@ -204,7 +195,6 @@ export default function TimedFinish() {
         )}
       </div>
 
-      {adding && <AddPersonModal stay onClose={() => setAdding(false)} />}
     </section>
   );
 }

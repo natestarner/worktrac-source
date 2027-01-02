@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { tryHaptic } from '../../lib/haptics';
 import { flattenHistory } from '../../lib/historySync';
 import { noteWorkoutEnded } from '../../lib/reviewPrompt';
+import { ignoreSecondTap } from '../../lib/secondTap';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
-import { useHouseholdAsk } from '../../hooks/useHouseholdAsk';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { usePrograms } from '../../hooks/usePrograms';
@@ -24,9 +24,6 @@ import ProgramFinish from '../programs/ProgramFinish';
 import { useProgramAfter } from '../programs/useProgramAfter';
 import { usedRoutine } from '../routines/workoutDraft';
 import { fileAway } from './finishMotion';
-import AddPersonModal from './AddPersonModal';
-import AddPersonRow from './AddPersonRow';
-import BeatNextTime from './BeatNextTime';
 import Button from './Button';
 import Modal from './Modal';
 import ReadOnlyWrap from './ReadOnlyWrap';
@@ -38,16 +35,12 @@ import { IconClipboardList } from './icons';
 // workout?" confirm that already named the numbers, then a "Workout done" sheet that named them
 // again -- which read as the same popup twice.
 //
-// ## Two states, one dialog
+// Cancel, the X and Escape are `onCancel`, and nothing has happened. End closes the sheet, and the card flies into
+// History (finishMotion.js): one card, one tap, nothing to close after it (Nate, 2027-01-02, who also took out "Beat
+// these next time" and "Who else trains with you?"). Don't add a screen after the End.
 //
-//   asking  "End this workout?" -- the card, the reassurance that logging again simply starts a new
-//           workout, Cancel and End workout. Every exit but End (Cancel, the X, Escape) is
-//           `onCancel`, and nothing has happened.
-//   done    "Workout done" -- the SAME card, frozen at the End tap, over what to come back for:
-//           "Beat these next time" (Nate, 2026-12-30), up to three lifts with the set that would be
-//           a PR (utils/numbersToBeat.js), and "Who else trains with you?" while that is due
-//           (hooks/useHouseholdAsk.js). With neither, End closes the sheet at once: the card has
-//           already been read.
+// It opens already on "Workout done", the card and Done, only for a workout finished on the Apple Watch (`ended`):
+// nothing on this phone has shown the card yet.
 //
 // The routine card's Finish/End routine -- and End workout on the bar while a routine is running --
 // opens the asking state in a routine form (`routine` set): "End {name}?", the routine's status and
@@ -65,14 +58,9 @@ import { IconClipboardList } from './icons';
 // routine's steps, and then the workout's own card after the choice, two sheets in a row.
 //
 // One of a program's says which, how far along it is, and when it was the last of its week. The workout that finishes
-// the whole program is followed by a page of its own in place of "Workout done" (programs/ProgramFinish.jsx), also
-// when only the routine was ended.
-//
-// ## What follows the End
-//
-//   "Workout done", above, when there is something to come back for or somebody to add; otherwise
-//   nothing, and SessionBar says "Workout saved to History". After "End routine only" the workout
-//   carries on, and its card comes again at End workout.
+// the whole program is followed by a page of its own (programs/ProgramFinish.jsx), also when only the routine was
+// ended. Nothing else follows an End but SessionBar's "Workout saved to History". After "End routine only" the workout
+// carries on, and its card comes again at End workout.
 //
 // ## "End and save as a routine" (Nate, 2026-12-27)
 //
@@ -83,29 +71,25 @@ import { IconClipboardList } from './icons';
 // A workout with nothing in it (a mis-tap, every set deleted) gets no card -- "0 exercises · 0
 // sets" would be worse than nothing -- and SessionBar says the plain sentence after the End.
 //
-// ## The card is live while asking, and frozen at the End tap
+// ## The card is live while asking, and never recounted after the End
 //
 // Asking, the numbers and the headline are read on every render, from the workout still live in
-// useSessionRecap and in useStatsFromHistory's fold. At the End tap they are captured, BEFORE the
-// tap clears the live session: after it, a recount reports an empty workout, and the headline
-// misses the workout in every degraded mode, because its queued sets leave the live fold and
-// History does not have them yet (frontend-core.md; parity-session-recap's "names a new best").
-// The done state renders only the captured copy.
+// useSessionRecap and in useStatsFromHistory's fold. What flies is a picture of it taken at the tap. After the End a
+// recount reports an empty workout, and the headline misses the workout in every degraded mode, because its queued
+// sets leave the live fold and History does not have them yet (frontend-core.md). So the Watch's card, and a program's
+// for its page, are captured BEFORE the End clears the live session.
 //
 // ## Closing after the End is the one exit, and SessionBar owns what follows it
 //
 // The App Store rating ask and the service worker's forced update wait for the sheet to close --
 // at the tap, Apple's sheet would cover ours and the forced update would reload the page out from
-// under it. So every way out after the End (End itself when nothing is asked, the X, Escape,
-// and finishing or cancelling the add-person dialog) is `onClose({ reviewDue })`,
-// exactly once. The rating COUNT stays at the tap (noteWorkoutEnded, synchronous), so a reload with
+// under it. So every way out after the End (End itself; the X, Escape and Done on the Watch's card; the program's
+// page) is `onClose({ reviewDue })`, exactly once. The rating COUNT stays at the tap (noteWorkoutEnded, synchronous), so a reload with
 // the sheet open cannot lose it.
 //
 // ## Nothing reads connectivity
 //
-// The sheet is the same in every mode (parity-session-recap.spec.ts). Only "Add a person" is gated,
-// through the same OfflineDisabledWrap the person bar uses, because adding a person is a Tier-3
-// write.
+// The sheet is the same in every mode (parity-session-recap.spec.ts).
 //
 // ## A sheet on a phone, a dialog elsewhere
 //
@@ -114,7 +98,7 @@ import { IconClipboardList } from './icons';
 // large screen.
 const SHEET_MAX_WIDTH = 420;
 const DIALOG_WIDTH = 380;
-const SIDEWAYS_WIDTH = 720; // "Workout done" on a phone on its side: the card beside what to beat (index.css)
+const SIDEWAYS_WIDTH = 720; // on a phone on its side: the card beside the question, or beside Done (index.css)
 const CARD_DATE = { weekday: 'short', month: 'short', day: 'numeric' };
 
 // The routine card's question (Finish routine and End routine both open it, identically, Nate
@@ -185,9 +169,8 @@ export default function EndWorkoutSheet({
   sessionId,
   routine = null,
   canEndWorkout = true,
-  // Ended already, on the Apple Watch: `{ tiles, headline, toBeat, program, reviewDue, at }` as captured there the
-  // moment before (components/watch/WatchFinish.jsx), or `{ finishers, reviewDue }` after a timed routine's finish. The sheet opens on "Workout done", the state an End here
-  // leaves it in, and everything after is the same.
+  // Ended already, on the Apple Watch: `{ tiles, headline, program, reviewDue, at }` as captured there the
+  // moment before (components/watch/WatchFinish.jsx), or `{ finishers, reviewDue }` after a timed routine's finish. The sheet opens on "Workout done" or the program's page.
   ended = null,
   onCancel,
   onEndRoutineOnly,
@@ -203,23 +186,16 @@ export default function EndWorkoutSheet({
   const { people } = useAuth();
   const compact = useMediaQuery('(max-width: 599px)');
   const sideways = useMediaQuery('(max-height: 520px)');
-  // `{ tiles, headline, toBeat, program, reviewDue }` captured at the End tap while "Workout done" is on screen, or
-  // null: the sheet is asking.
+  // `ended`, or `{ finishers, reviewDue }` after an End that finished a program. Null: the sheet is asking.
   const [done, setDone] = useState(ended);
-  const [addingPerson, setAddingPerson] = useState(false);
   // What the sheet shows, for the card that flies into History on the End (finishMotion.js).
   const content = useRef(null);
-  // From its top again: on a short screen End was at the foot of what is now a different page.
-  const isDone = done != null;
-  const tooSoon = useSettled(isDone);
-  useLayoutEffect(() => {
-    const panel = content.current?.closest('[data-modal-panel]');
-    if (isDone && panel) panel.scrollTop = 0;
-  }, [isDone]);
+  // The Watch's card can open under a tap meant for the page.
+  const tooSoon = useSettled(done != null);
   // The moment the sheet opened: the card's date, and the "now" its headline is judged against.
   const [openedAt] = useState(() => Date.now());
   // The workout's card, live while it asks (hooks/useWorkoutCard.js).
-  const { recap, stats, tiles, headline, toBeat, workoutId, hasSets } = useWorkoutCard(personId, { sessionId, now: openedAt });
+  const { recap, stats, tiles, headline, workoutId, hasSets } = useWorkoutCard(personId, { sessionId, now: openedAt });
   const { exerciseCount, setCount } = recap;
   const today = localeFormat(new Date(ended?.at ?? openedAt), CARD_DATE);
   const nameOf = (id) => people?.find((p) => String(p.id) === String(id))?.name;
@@ -266,12 +242,10 @@ export default function EndWorkoutSheet({
   const isTicked = inProgram?.entries.some((e) => e.kind === ENTRY.DONE && Date.parse(e.happenedAt) >= Date.parse(theWorkout.startedAt));
   const phone = somebodyElse && people?.find((p) => String(p.id) === String(personId))?.hasOwnLogin ? `${possessive(somebodyElse)} phone` : 'the phone it was started on';
 
-  const householdAsk = useHouseholdAsk();
   const finishersOf = (ended) => (ended?.finished ? [{ personId, personName, date: today, program: ended }] : null);
 
-  function handleEnd({ saveAs = null } = {}) {
+  function handleEnd({ tap, saveAs = null } = {}) {
     // Captured first, while the workout is still live in every cache it is read from.
-    const captured = { tiles: asking?.tiles ?? tiles, headline, program, toBeat };
     const finishers = hasSets && !saveAs ? finishersOf(program) : null;
     endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer: () => setRestTimer({}) });
     forgetDraft(personId);
@@ -281,27 +255,23 @@ export default function EndWorkoutSheet({
     // rating ask itself waits until the sheet closes (SessionBar). On the schedule in
     // lib/reviewPrompt.js (3rd workout, then every 5th); a no-op on the web.
     const reviewDue = noteWorkoutEnded({ setCount });
-    const hadSets = !!captured.tiles;
-    // The question showed the card, so "Workout done" follows only with something new to say under it.
-    const staysOpen = hadSets && (!!toBeat || householdAsk.due || !!finishers) && !saveAs;
-    // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
-    onEnded({ hadSets, staysOpen });
-    if (staysOpen) {
-      setDone({ ...captured, finishers, reviewDue });
+    // A finished program's page follows, which is the confirmation, so SessionBar adds no toast.
+    onEnded({ hadSets: hasSets, staysOpen: !!finishers });
+    if (finishers) {
+      setDone({ finishers, reviewDue });
       return;
     }
+    ignoreSecondTap(tap);
     if (!saveAs) fileAway(content.current);
     onClose(saveAs ? { reviewDue, saveAs } : { reviewDue });
   }
 
-  // Done with the offer on screen is an answer to it.
   function finish(event) {
     if (tooSoon(event)) return;
-    if (householdAsk.due) householdAsk.decline();
     close();
   }
 
-  // Every way out after the End. The card files itself away, except when the add-person dialog has replaced it.
+  // Every way out of "Workout done". The card files itself away.
   const close = () => {
     fileAway(content.current);
     onClose({ reviewDue: done?.reviewDue ?? false });
@@ -317,9 +287,7 @@ export default function EndWorkoutSheet({
   const finishers = done && (done.finishers ?? finishersOf(done.program));
   if (finishers) return <ProgramFinish finishers={finishers} goesOn={done.goesOn} onClose={() => onClose({ reviewDue: done.reviewDue ?? false })} />;
 
-  if (addingPerson) return <AddPersonModal onClose={close} />;
-
-  // The workout's card: live while asking, captured on "Workout done". On the routine form the
+  // The workout's card: live while asking, as captured on the Watch's "Workout done". On the routine form the
   // records are listed under it, and name what a "new best" headline would. No workout to end, no
   // card: whatever the recap counts belongs to a live session this sheet has been told is not there
   // (or is not the one on screen).
@@ -329,8 +297,6 @@ export default function EndWorkoutSheet({
       ? { tiles: routineSheetTiles(recap, run), headline: records.length === 0 ? headline : null }
       : { tiles, headline };
   const card = done ?? asking;
-  // It counts in when the sheet opens, never again on "Workout done".
-  const arrives = !done || done === ended;
   const cardFor = ({ tiles, headline }) => (
     <div className="end-sheet-card">
       <WorkoutCard
@@ -339,7 +305,7 @@ export default function EndWorkoutSheet({
         date={today}
         tiles={tiles}
         headline={headline}
-        arrives={arrives}
+        arrives
       />
     </div>
   );
@@ -359,9 +325,9 @@ export default function EndWorkoutSheet({
       title={title}
       onClose={done ? close : onCancel}
       align={compact ? 'bottom' : 'center'}
-      width={compact ? SHEET_MAX_WIDTH : sideways && (done ? done.toBeat : card?.tiles) ? SIDEWAYS_WIDTH : DIALOG_WIDTH}
+      width={compact ? SHEET_MAX_WIDTH : sideways && card?.tiles ? SIDEWAYS_WIDTH : DIALOG_WIDTH}
     >
-      <div ref={content} className={(done ? done.toBeat : card?.tiles) ? 'end-sheet-wide' : undefined}>
+      <div ref={content} className={card?.tiles ? 'end-sheet-wide' : undefined}>
         {routine && !done && (
           <>
             {!finished && (
@@ -386,15 +352,10 @@ export default function EndWorkoutSheet({
         {!done && startedAs && (somebodyElse || inProgram) && !isTicked && <p className="end-sheet-last-set">End it on {phone}, so it’s ticked in {somebodyElse ? startedAs.name : 'your program'}.</p>}
 
         {done ? (
-          <div className="end-sheet-done">
-            <BeatNextTime toBeat={done.toBeat} />
-            {/* The offer stands by Done, which answers it, so it is never answered unseen. */}
-            <div className="when-foot">
-              {householdAsk.due && <AddPersonRow onAdd={() => setAddingPerson(true)} />}
-              <Button variant="primary" size="lg" fullWidth onClick={finish}>
-                Done
-              </Button>
-            </div>
+          <div className="when-foot">
+            <Button variant="primary" size="lg" fullWidth onClick={finish}>
+              Done
+            </Button>
           </div>
         ) : finished ? (
           <>
@@ -408,7 +369,7 @@ export default function EndWorkoutSheet({
                 Keep logging
               </Button>
               <ReadOnlyWrap personId={personId}>
-                <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+                <Button variant="primary" size="lg" onClick={(tap) => handleEnd({ tap })} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                   End workout
                 </Button>
               </ReadOnlyWrap>
@@ -424,7 +385,7 @@ export default function EndWorkoutSheet({
             <RoutineActions
               personId={personId}
               canEndWorkout={canEndWorkout}
-              onEndBoth={() => handleEnd()}
+              onEndBoth={(tap) => handleEnd({ tap })}
               onEndRoutineOnly={handleEndRoutineOnly}
               onBack={onCancel}
             />
@@ -439,12 +400,12 @@ export default function EndWorkoutSheet({
               <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                 Cancel
               </Button>
-              <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+              <Button variant="primary" size="lg" onClick={(tap) => handleEnd({ tap })} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                 End workout
               </Button>
             </div>
             {canSaveAsRoutine && (
-              <Button variant="secondary" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
+              <Button variant="secondary" fullWidth onClick={(tap) => handleEnd({ tap, saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
                 <IconClipboardList size={18} color="var(--color-accent-text)" />
                 End and save as a routine
               </Button>
