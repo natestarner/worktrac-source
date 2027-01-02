@@ -7,6 +7,7 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { deviceTimeZone } from '../../utils/datetime';
+import { FOLLOW_STATES } from '../../utils/groupRun';
 import { newId } from '../../utils/id';
 import { buildPlaySteps, routinesDoing } from './playSteps';
 
@@ -52,12 +53,14 @@ export function useJoinRun() {
 }
 
 // Who could still be added: people this login can log for who were never in the run, and aren't in the
-// middle of another routine.
+// middle of another routine. Nor who joined on their own phone: their run is that phone's, so adding them here did
+// nothing (Duet, 2027-01-02, D15). They come back from there.
 export function useCanJoin() {
-  const { run } = useTimedPlay();
+  const { run, group } = useTimedPlay();
   const { people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { activeRoutinesByPerson } = useAppState();
   const inRun = new Set(run.people.map((p) => String(p.personId)));
+  for (const m of group?.view?.members ?? []) if (FOLLOW_STATES.includes(m.followState)) inRun.add(String(m.personId));
   return (people ?? []).filter((p) => canWritePerson(p.id) && !inRun.has(String(p.id)) && !activeRoutinesByPerson?.[p.id]);
 }

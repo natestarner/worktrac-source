@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../api/routineGroups', () => ({
   publishRoutineGroup: vi.fn(),
   checkInRoutineGroup: vi.fn(),
+  getRoutineGroup: vi.fn(),
 }));
 
-import { checkInRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
-import { FOLLOW_INTERVAL_MS, SYNC_INTERVAL_MS, clockOffset, closeRun, publishRun, watchRun } from './groupRunSync';
+import { checkInRoutineGroup, getRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
+import { FOLLOW_INTERVAL_MS, SYNC_INTERVAL_MS, clockOffset, closeRun, publishRun, startedTheirOwn, watchRun } from './groupRunSync';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -19,6 +20,33 @@ describe('clockOffset', () => {
   it('is server time minus device time at the middle of the round trip', () => {
     expect(clockOffset({ serverNow: new Date(10_500).toISOString() }, 10_000, 10_200)).toBe(400);
     expect(clockOffset({}, 0, 0)).toBe(0);
+  });
+});
+
+// Duet, 2027-01-02, D5: Max had ticked Lily, she started her own, and every exercise was saved for her twice.
+describe('startedTheirOwn', () => {
+  const people = [
+    { personId: 7, from: 0, to: null, away: false },
+    { personId: 8, from: 0, to: null, away: false },
+    { personId: 9, from: 0, to: null, away: true }, // on a phone of their own already
+    { personId: 10, from: 0, to: 2, away: false }, // taken out
+  ];
+  beforeEach(() => getRoutineGroup.mockResolvedValue({ state: JSON.stringify({ v: 1, seg: 0, steps: [], people }) }));
+
+  it('tells the starter’s phone of whoever it is counting, and of nobody else', async () => {
+    checkInRoutineGroup.mockResolvedValue({});
+    await startedTheirOwn('g1', [8, 9, 10, 11]);
+    expect(checkInRoutineGroup.mock.calls).toEqual([['g1', { personId: 8, state: 'left' }]]);
+  });
+
+  it('never stands in the way of the start', async () => {
+    checkInRoutineGroup.mockRejectedValue(new Error('offline'));
+    await startedTheirOwn('g1', [8]);
+    getRoutineGroup.mockRejectedValue(new Error('gone'));
+    await startedTheirOwn('g1', [8]);
+    getRoutineGroup.mockResolvedValue({ state: null });
+    await startedTheirOwn('g1', [8]);
+    expect(checkInRoutineGroup).toHaveBeenCalledTimes(1);
   });
 });
 

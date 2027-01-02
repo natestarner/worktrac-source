@@ -18,6 +18,8 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 // The routines list is read from the cache each test seeds; a fetch never answers.
 vi.mock('../../api/routines', () => ({ listRoutines: vi.fn(() => new Promise(() => {})) }));
+const startedTheirOwn = vi.fn();
+vi.mock('../../lib/groupRunSync', () => ({ startedTheirOwn: (...args) => startedTheirOwn(...args) }));
 const openConfirm = vi.fn();
 const clearRestTimer = vi.fn();
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ openConfirm, clearRestTimer }) }));
@@ -418,6 +420,18 @@ describe('useRoutineStart', () => {
       const [{ people }] = timedPlay.start.mock.calls[0];
       expect(people.map((p) => p.personId)).toEqual([7, 8]);
       expect(screen.queryByRole('dialog', { name: "Who's doing this?" })).toBeNull();
+    });
+
+    it('tells the phone somebody is doing it on that these started their own, once they have', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      joinable = new Map([[String(TIMED.id), { groupKey: 'g-1', starterName: 'Lily', routineId: TIMED.id }]]);
+      mount();
+      act(() => start({ ...TIMED, family: true }));
+      act(() => openConfirm.mock.calls[0][2].other.run());
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Max' }));
+      expect(startedTheirOwn).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Start for 2' }));
+      expect(startedTheirOwn.mock.calls).toEqual([['g-1', [7, 8]]]);
     });
 
     it('offers the player instead of starting anything while one plays', () => {

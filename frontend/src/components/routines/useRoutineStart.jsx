@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hasDone, nextWorkoutAs, programNamed, programsVersionOf } from '../../lib/programEntries';
+import { startedTheirOwn } from '../../lib/groupRunSync';
 import { queryClient } from '../../lib/queryClient';
 import { isRunUnderWay } from '../../lib/runUnderWay';
 import { useAppState } from '../../context/AppStateContext';
@@ -79,7 +80,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
   const somebodyElses = useSomebodyElsesRun(timedPlay.run);
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
-  // The routine "Who's doing this?" is asking about: { routine, from }, or { routine, save } for one not saved yet.
+  // The routine "Who's doing this?" is asking about: { routine, from, instead }, or { routine, save } for one not saved yet.
   const [asking, setAsking] = useState(null);
   // The routine as the list holds it NOW, not as it was at the tap. Opened straight after a reload,
   // the list on screen is the copy restored from the device, and its refresh (refreshAfterRestore)
@@ -127,7 +128,9 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
 
   // The player takes over for everyone in it: each person's routine is started in their own slice (as
   // any start), and their rest timer stops, since the player is the one clock on screen.
-  function play(routine, personIds, from) {
+  // `instead`: the run going on somebody else's phone that they were asked to join, and didn't.
+  function play(routine, personIds, from, instead = null) {
+    if (instead) startedTheirOwn(instead.groupKey, personIds);
     for (const personId of personIds) {
       clearRestTimer?.(personId);
       setRestTimer({ personId });
@@ -257,21 +260,21 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
       title: `${group.starterName ?? 'Someone'} is doing this now`,
       confirmLabel: 'Join',
       destructive: false,
-      other: { label: 'Start mine', run: () => startAsking(routine, from) },
+      other: { label: 'Start mine', run: () => startAsking(routine, from, group) },
     });
   }
 
-  function startAsking(routine, from) {
+  function startAsking(routine, from, instead = null) {
     if (asksWho(routine)) {
-      setAsking({ routine, from });
+      setAsking({ routine, from, instead });
       return;
     }
-    startAlone(routine, from);
+    startAlone(routine, from, instead);
   }
 
-  function startAlone(routine, from = null) {
+  function startAlone(routine, from = null, instead = null) {
     if (plays(routine)) {
-      play(routine, [activePersonId], from);
+      play(routine, [activePersonId], from, instead);
       return;
     }
     startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId), ...programFor(routine, activePersonId, from) });
@@ -285,10 +288,10 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
     return step ? exercisePath((theirs ? stepAsDone(step) : writtenStep(step)).exerciseId) : LOG_PATH;
   }
 
-  function startTogether(routine, personIds, from = null) {
+  function startTogether(routine, personIds, from = null, instead = null) {
     if (plays(routine)) {
       setAsking(null);
-      play(routine, personIds, from);
+      play(routine, personIds, from, instead);
       return;
     }
     const first = routine.exercises?.[0]?.exerciseId;
@@ -327,7 +330,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false, joinable = null } = 
       followsOnOwnPhone={plays(askingNow)}
       activePersonId={activePersonId}
       savesIt={!!asking.save}
-      onStart={(ids) => (asking.save ? saveThenStart(ids, asking.save) : startTogether(askingNow, ids, asking.from))}
+      onStart={(ids) => (asking.save ? saveThenStart(ids, asking.save) : startTogether(askingNow, ids, asking.from, asking.instead))}
       onClose={() => setAsking(null)}
     />
   ) : null;
