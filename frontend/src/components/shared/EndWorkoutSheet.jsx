@@ -98,7 +98,7 @@ import { IconClipboardList } from './icons';
 // large screen.
 const SHEET_MAX_WIDTH = 420;
 const DIALOG_WIDTH = 380;
-const SIDEWAYS_WIDTH = 720; // on a phone on its side: the card beside the question (index.css)
+const SIDEWAYS_WIDTH = 720; // on a phone on its side: the card beside the question, or beside Done (index.css)
 const CARD_DATE = { weekday: 'short', month: 'short', day: 'numeric' };
 
 // The routine card's question (Finish routine and End routine both open it, identically, Nate
@@ -325,9 +325,9 @@ export default function EndWorkoutSheet({
       title={title}
       onClose={done ? close : onCancel}
       align={compact ? 'bottom' : 'center'}
-      width={compact ? SHEET_MAX_WIDTH : sideways && !done && card?.tiles ? SIDEWAYS_WIDTH : DIALOG_WIDTH}
+      width={compact ? SHEET_MAX_WIDTH : sideways && card?.tiles ? SIDEWAYS_WIDTH : DIALOG_WIDTH}
     >
-      <div ref={content} className={!done && card?.tiles ? 'end-sheet-wide' : undefined}>
+      <div ref={content} className={card?.tiles ? 'end-sheet-wide' : undefined}>
         {routine && !done && (
           <>
             {!finished && (

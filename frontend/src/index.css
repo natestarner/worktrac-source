@@ -18985,6 +18985,13 @@ button.history-group-label--program {
     grid-column: 1;
   }
 
+  .end-sheet-wide .when-foot {
+    grid-row: 6;
+    align-self: end;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+  }
+
   .player.player-finish {
     display: grid;
     grid-template-columns: 5fr 6fr;
