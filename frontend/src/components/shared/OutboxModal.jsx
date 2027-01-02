@@ -13,7 +13,8 @@ import { IconTrash } from './icons';
 //
 // Discard is offered on EVERY row, not just the ones marked stuck. Gating the escape hatch on the
 // app's own opinion of what is stuck would withhold it in exactly the case nobody predicted, which
-// is the case it exists for.
+// is the case it exists for. The one exception is the end of a workout still on its way (`stays`,
+// offlineSetEdits.js#staysQueued).
 export default function OutboxModal({ items, online = false, onDiscard, onClearAll, onClose }) {
   const anyDead = items.some((item) => item.dead);
   return (
@@ -22,7 +23,9 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
         {/* Online they are being sent now: "once you're back online" read as a fault to someone
             who was online (Duet, 2026-12-18). */}
         {online
-          ? 'These are sending now.'
+          ? items.length > 0 && items.every((item) => item.dead)
+            ? 'These can’t be sent: what they belong to was removed, or the server turned them down.'
+            : anyDead ? 'The others are sending now.' : 'These are sending now.'
           : <>Saved on this device. They&rsquo;ll send by themselves once you&rsquo;re back online.</>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', maxHeight: '50vh', overflowY: 'auto' }}>
@@ -62,12 +65,14 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
                 Checked against every other control on this screen for the substring rule: the
                 header X is "Close", the footer is "Done", and the confirm's pair is
                 "Cancel"/"Delete". None contains "Discard" and "Discard" contains none of them. */}
-            <IconButton
-              onClick={() => onDiscard(item)}
-              label={`Discard ${item.exerciseName ? `${item.exerciseName} ` : ''}${item.detail}`}
-              icon={IconTrash}
-              tone="danger"
-            />
+            {!item.stays && (
+              <IconButton
+                onClick={() => onDiscard(item)}
+                label={`Discard ${item.exerciseName ? `${item.exerciseName} ` : ''}${item.detail}`}
+                icon={IconTrash}
+                tone="danger"
+              />
+            )}
           </div>
         ))}
       </div>
@@ -97,7 +102,7 @@ export default function OutboxModal({ items, online = false, onDiscard, onClearA
           person going looking for the way out should find it before they have to reproduce the
           failure. De-emphasised to danger TEXT rather than a filled button so it reads as the last
           resort it is, next to a Done that is the ordinary exit. */}
-      {items.length > 0 && (
+      {items.some((item) => !item.stays) && (
         <button
           onClick={onClearAll}
           className="pressable"

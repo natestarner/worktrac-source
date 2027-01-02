@@ -95,6 +95,7 @@ class EveryEmailTest {
         all.put("sendRoutineInvite", s -> s.sendRoutineInvite(TO, LONG, LONG, LONG_URL));
         all.put("sendTrainerReminder", s -> s.sendTrainerReminder(TO, LONG));
         all.put("sendRoutineAssigned", s -> s.sendRoutineAssigned(TO, LONG, LONG));
+        all.put("sendProgramAssigned", s -> s.sendProgramAssigned(TO, LONG, LONG));
         all.put("sendPlusWelcome, PLUS", s -> s.sendPlusWelcome(TO, BillingPlan.PLUS));
         all.put("sendPlusWelcome, PRO", s -> s.sendPlusWelcome(TO, BillingPlan.PRO));
         all.put("sendBillingNotice", s -> s.sendBillingNotice(TO, LONG, LONG));

@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, logSetButton, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetButton, startNewRoutine, tapDone, tapLogSet, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -54,7 +54,8 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
 
   assert: async (page, { personName }) => {
     await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
-    const ask = page.getByRole('dialog', { name: 'End this workout?' });
+    // Sam is somebody else on Nate's login, and is named (Nate, 2026-12-31).
+    const ask = page.getByRole('dialog', { name: 'End Sam’s workout?' });
     const card = ask.locator('.brand-card');
     await expect(card.getByText(personName, { exact: true })).toBeVisible();
     await expect(card.locator('.brand-card__stat').first()).toHaveText(/^1\s*exercise$/);
@@ -63,7 +64,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     // The same card, now with what to beat next time (Nate, 2026-12-30), and no second question about the routine.
     const done = page.getByRole('dialog', { name: 'Workout done' });
     await expect(done.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
-    await done.getByRole('button', { name: 'Done', exact: true }).click();
+    await tapDone(done);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(workoutBar(page)).toHaveCount(0);
 

@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { accountVocab } from '../../utils/accountVocab';
 import { deleteAccount } from '../../api/account';
 import { downloadAllPeopleZip } from '../../api/export';
+import FormError from '../shared/FormError';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -86,7 +87,7 @@ export default function DeleteAccountModal({ onClose }) {
       if (reconfirmation) await deleteAccount(CONFIRMATION_WORD, undefined, reconfirmation);
       else await deleteAccount(CONFIRMATION_WORD, password);
       logout();
-      navigate('/login');
+      navigate('/login', { state: { message: 'Your account was deleted.' } });
     } catch (err) {
       if (err?.code === 'NO_PASSWORD' || err?.code === 'APPLE_RECONFIRMATION_REQUIRED') {
         setServerAsked(err.code);
@@ -108,10 +109,11 @@ export default function DeleteAccountModal({ onClose }) {
   }
 
   return (
-    <Modal width={380} onClose={onClose} title="Delete your account?">
+    // initialFocus="dialog": landing on the DELETE box opened the sheet past its own warning on a small phone.
+    <Modal width={380} onClose={onClose} title="Delete your account?" initialFocus="dialog">
       <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 16 }}>
         This permanently deletes all data for everyone on this account: every exercise, set, workout, routine, and
-        setup value. This cannot be undone, and this email will look brand new if you ever register again.
+        setup value. This cannot be undone.
         {othersCount > 0 && (
           <>
             {' '}
@@ -175,26 +177,12 @@ export default function DeleteAccountModal({ onClose }) {
         </div>
       )}
 
-      {error && (
-        <div
-          style={{
-            background: 'var(--color-highlight-bg)',
-            color: 'var(--color-danger)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 14px',
-            fontSize: 13,
-            marginBottom: 16,
-          }}
-        >
-          {error}
-        </div>
-      )}
+      <FormError>{error}</FormError>
 
       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
         Type <strong>{CONFIRMATION_WORD}</strong> to confirm
       </div>
       <input
-        autoFocus
         value={confirmText}
         onChange={(e) => setConfirmText(e.target.value)}
         placeholder={CONFIRMATION_WORD}
@@ -255,7 +243,7 @@ export default function DeleteAccountModal({ onClose }) {
         }}
       />
 
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>

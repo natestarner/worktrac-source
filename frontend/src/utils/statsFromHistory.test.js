@@ -199,6 +199,13 @@ describe('timed routine sets', () => {
     expect(prBoard([digestSessions(history)])[0].best.durationSeconds).toBe(90);
   });
 
+  it('the board and the exercise’s page date "Heaviest load held" the same: the longer of two equal loads', () => {
+    const plank = (id, startedAt, durationSeconds) => workout(id, startedAt, 9, [{ weight: 10, reps: 0, unit: 'kg', durationSeconds }]);
+    const digests = [digestSessions([plank(2, '2026-12-06T10:00:00Z', 190), plank(1, '2026-12-05T10:00:00Z', 60)])];
+    expect(exerciseRecords(digests, 9, { zone }).heaviestLoadHeld.date).toBe('2026-12-06');
+    expect(prBoard(digests)[0].measures.heaviest.sessionStartedAt).toBe('2026-12-06T10:00:00Z');
+  });
+
   it('an exercise of nothing but Countdown holds has a PRs row', () => {
     const history = [workout(1, '2026-12-05T10:00:00Z', 9, [{ weight: 0, reps: 0, unit: 'lb', durationSeconds: 30, clockTimed: true }])];
     expect(prBoard([digestSessions(history)])[0].best.durationSeconds).toBe(30);

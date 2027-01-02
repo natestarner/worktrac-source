@@ -8,6 +8,7 @@ import { DEFAULT_REST_TARGET_SECONDS, isRestTimerExpired } from '../utils/restTa
 import { migrateLegacyRestTimerPrefs } from '../lib/restTimerMigration';
 import { tryForceUpdate } from '../lib/swUpdate';
 import { clearOnboardingPending, isOnboardingPending } from '../lib/onboardingPending';
+import { usePutAwayOldRuns } from '../hooks/usePutAwayOldRuns';
 import { useOfflineCacheWarming } from '../hooks/useOfflineCacheWarming';
 import { useAccountAccess } from '../hooks/useAccountAccess';
 import { usePhoneLayout } from '../hooks/usePhoneLayout';
@@ -16,7 +17,7 @@ import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
-import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen } from '../components/log/searchRoute';
+import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen, logPathNow } from '../components/log/searchRoute';
 
 import { builderRouteFromPath, sharedRoutinePath } from '../components/routines/routineRoutes';
 import { programBuilderFromPath } from '../components/programs/programRoutes';
@@ -58,11 +59,12 @@ const staysOnPersonSwitch = (pathname) => STAY_ON_PERSON_SWITCH.includes(pathnam
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
-  const { activePersonId, selectPerson, lastTab, lastLogPath, setLastTab, editingSession, doneEditingSession, restTimersByPerson, setRestTimer } =
+  const { activePersonId, selectPerson, lastTab, lastLogPath: lastLeftLog, lastLogAt, setLastTab, editingSession, doneEditingSession, restTimersByPerson, setRestTimer } =
     useAppState();
+  const lastLogPath = logPathNow(lastLeftLog, lastLogAt);
   const { restTimers, startRestTimer, tour, startTour, onboardingDeferred, releaseOnboarding, exerciseSearchOpen } =
     useUI();
-  const { selfPersonId, isPaused } = useAccountAccess();
+  const { selfPersonId, isMember, isPaused } = useAccountAccess();
   const play = useTimedPlay();
   const phone = usePhoneLayout();
   useLostEditNotice();
@@ -133,10 +135,12 @@ export default function AppShell() {
   const prevPathRef = useRef(location.pathname);
   const migratedRestTimerRef = useRef(false);
 
+  usePutAwayOldRuns();
+
   // Proactively warms every person's logging-essentials data into the offline cache (not just
   // whichever person/tab is on screen), so a device hand-off mid-outage still has something to
   // render. See useOfflineCacheWarming.js for the full trigger list.
-  useOfflineCacheWarming(people, { selfPersonId, activePersonId, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
+  useOfflineCacheWarming(people, { selfPersonId, activePersonId, isMember, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
 
   // Which person the app opens on when nothing is persisted for this login yet.
   //
@@ -284,7 +288,7 @@ export default function AppShell() {
         setLastTab(location.pathname);
       } else {
         const path = pathOnSwitch(play, activePersonId, lastTab, lastLogPath);
-        navigate(path);
+        navigate(path, { state: { switchedTo: true } }); // useGoBack.js
         // Somebody with nothing open starts at the top of their Log page, where "Working out now" is: it kept the
         // last person's scroll, and on a small phone the card was above the screen. An exercise keeps the scroll,
         // so Log set stays under the thumb when two people take turns.

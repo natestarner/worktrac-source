@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
+import { endWorkout, logSetButton, pickExercise, prCelebration, searchTrigger, tapCelebrationAway, tapLogSet, workoutBar } from './support/exercises';
 import { leaveAccountPages } from './support/accountPages';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
@@ -196,7 +196,7 @@ test.describe('Multi-person switching', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true });
+    await tapCelebrationAway(page);
     await expect(restReadout(page)).toBeVisible();
     await expect(restRing(page, 'Alex')).toBeVisible();
 
@@ -233,7 +233,7 @@ test.describe('Multi-person switching', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true });
+    await tapCelebrationAway(page);
     await expect(restRing(page, 'Alex')).toBeVisible();
 
     // Hand the device to Sam, then reload -- the post-deploy forced reload does exactly this.
@@ -253,7 +253,7 @@ test.describe('Multi-person switching', () => {
 
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
     await expect(restReadout(page)).toBeVisible();
     await expect(restRing(page, 'Alex')).toBeVisible();
 

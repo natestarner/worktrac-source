@@ -1,5 +1,6 @@
 package com.worktrac.backend.csvimport;
 
+import java.time.Instant;
 import java.util.List;
 
 // What an import would do, or (with batchId set) what it just did. Preview and commit return the
@@ -26,5 +27,10 @@ public record ImportPreviewDto(
         // Columns that were read and not imported (Custom Fields, Est. 1RM), named so nothing is
         // dropped in silence.
         List<String> ignoredColumns,
+        // Columns Huddle doesn't know, as the file heads them: the app names them first, since what somebody meant to
+        // bring may be in one.
+        List<String> unusedColumns,
+        // The first time in a file that doesn't say its times are UTC, or null: the app shows what it becomes here.
+        Instant timeReadAsUtc,
         List<ImportRowError> rowErrors) {
 }

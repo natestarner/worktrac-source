@@ -9,6 +9,7 @@ import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
 import { useViewerZone } from '../../hooks/useViewerZone';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useTrendsOverview } from '../../hooks/useTrendsOverview';
 import { formatDay } from '../../utils/dateRange';
 import { exercisesForMuscle } from '../../utils/muscleSets';
@@ -101,6 +102,7 @@ function TrendsContent() {
 
   const { overview, period, exercises, routines, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
     useTrendsOverview(activePersonId, weeks);
+  const waiting = useWaitingWorkouts(activePersonId);
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
   // The bar read under the chart, by its first day; the latest until one is picked.
@@ -138,7 +140,7 @@ function TrendsContent() {
   const openExercise = (exerciseId, sheet) => open(trendsExercisePath(exerciseId), { from: 'trends' }, sheet);
   const openRoutine = (routineId, sheet) => open(trendsRoutinePath(routineId), { from: 'trends' }, sheet);
   const openProgram = (programId) => open(programPath(programId), { from: 'trends' });
-  const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends' } });
+  const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends', backPath: location.pathname } });
 
   // Nothing held AND nothing coming. Trends is built on this device from the person's History
   // (useStatsFromHistory), so it works offline whenever History is here -- which it is for anyone
@@ -187,7 +189,7 @@ function TrendsContent() {
         </div>
       );
     }
-    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} />;
+    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} waiting={waiting} />;
   }
 
   const words = periodWords(period, windowStart);

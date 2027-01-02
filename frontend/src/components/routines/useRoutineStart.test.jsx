@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,12 +40,15 @@ const OWNER = {
 
 let appState;
 let start;
+let hook;
 let startNew;
+let joinable;
 const where = { pathname: null };
 
 function Harness() {
-  const starts = useRoutineStart({ goToLogWhenEmpty: true });
+  const starts = useRoutineStart({ goToLogWhenEmpty: true, joinable });
   const { whoSheet } = starts;
+  hook = starts;
   start = starts.startRoutine;
   startNew = starts.startNew;
   where.pathname = useLocation().pathname;
@@ -74,7 +77,8 @@ beforeEach(() => {
     setLastLogPath: vi.fn(),
     setRestTimer: vi.fn(),
   };
-  timedPlay = { run: null, isPlaying: false, inReview: false, start: vi.fn(), openPlayer: vi.fn() };
+  joinable = null;
+  timedPlay = { run: null, isPlaying: false, inReview: false, start: vi.fn(), openPlayer: vi.fn(), includes: () => false };
   useAppState.mockImplementation(() => appState);
   useAuth.mockReturnValue(OWNER);
   useLiveSession.mockReturnValue({ session: null });
@@ -91,6 +95,25 @@ describe('useRoutineStart', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(appState.startRoutine).toHaveBeenCalledWith(5, { routineName: 'Push Day', freshWorkout: true });
     expect(where.pathname).toBe('/app/log/exercise/12');
+  });
+
+  // Two starts of one workout save it twice (Duet, 2027-01-01, R10).
+  it('asks about joining somebody who is doing it now, before anything starts', () => {
+    joinable = new Map([['4', { groupKey: 'g-1', starterName: 'Max', routineId: 4 }]]);
+    mount();
+
+    act(() => start(FAMILY));
+
+    const [, join, options] = openConfirm.mock.calls[0];
+    expect(options).toMatchObject({ title: 'Max is doing this now', confirmLabel: 'Join' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => options.other.run());
+    expect(screen.getByRole('dialog', { name: "Who's doing this?" })).toBeTruthy();
+    act(() => join());
+    expect(where.pathname).toBe('/app/follow/g-1');
+
+    act(() => start(PLAIN));
+    expect(openConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('asks who is doing a family routine, with just the starter ticked the first time', () => {
@@ -411,6 +434,15 @@ describe('useRoutineStart', () => {
       expect(timedPlay.openPlayer).toHaveBeenCalled();
     });
 
+    it('names whose routine it is when it is not the one on screen', () => {
+      useAuth.mockReturnValue(WITH_TIMED);
+      const run = { routineName: 'Legs', people: [{ personId: 8 }] };
+      timedPlay = { ...timedPlay, run, isPlaying: true };
+      mount();
+      act(() => start(TIMED));
+      expect(openConfirm.mock.calls[0][2].title).toBe('Max’s Legs is still playing');
+    });
+
     it('holds another timed routine while a review waits, but not a routine that is not timed', () => {
       useAuth.mockReturnValue(WITH_TIMED);
       timedPlay = { ...timedPlay, run: { routineName: 'Legs' }, inReview: true };
@@ -426,7 +458,7 @@ describe('useRoutineStart', () => {
   });
 
   // Two people can be at different places of one program.
-  it('counts for each person as their own next workout, and for nobody as a later one', () => {
+  it('counts for each person as their own next workout, or the one they missed when it is done together', () => {
     const at = (entries) => [{
       id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 4 }, { id: 22, week: 2, routineId: 6 }, { id: 23, week: 3, routineId: 4 }],
       mine: { startedAt: '2026-12-20T10:00:00Z', entries: entries.map((workoutId) => ({ key: `k${workoutId}`, kind: 'DONE', lap: 1, week: 1, workoutId, happenedAt: `2026-12-21T10:00:${workoutId}Z` })) },
@@ -442,8 +474,16 @@ describe('useRoutineStart', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
     expect(counts()).toEqual([[7, slot(1, 21)], [8, slot(3, 23)], [9, undefined]]);
 
-    // Tapped early, on the program's page: that one, for whoever tapped it.
+    // Tapped early, on the program's page: that one, for whoever tapped it and for who is behind (Nate, 2027-01-01).
     act(() => start({ ...FAMILY, lastTogether: [7, 8, 9] }, { slot: slot(3, 23), people: [7, 8, 9] }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
+    expect(counts()).toEqual([[7, slot(3, 23)], [8, slot(3, 23)], [9, slot(3, 23)]]);
+
+    // Opened with nothing tapped, it is still the program's for 7, so for 8, who missed the one before, as well.
+    queryClient.setQueryData(queryKeys.programs(7), at([21, 22]));
+    queryClient.setQueryData(queryKeys.programs(8), at([21]));
+    queryClient.setQueryData(queryKeys.programs(9), [{ ...at([])[0], mine: null }]); // never started it: nothing
+    act(() => start({ ...FAMILY, lastTogether: [7, 8, 9] }));
     fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
     expect(counts()).toEqual([[7, slot(3, 23)], [8, slot(3, 23)], [9, undefined]]);
   });
@@ -465,6 +505,99 @@ describe('useRoutineStart', () => {
     const { steps, people } = timedPlay.start.mock.lastCall[0];
     expect(people.map((p) => p.program?.workoutId)).toEqual([21, 22, undefined]);
     expect([7, 8, 9].map((id) => steps[0].targets[id].weight)).toEqual([50, 60, 40]);
+  });
+
+  // Nate, 2027-01-01: "start this week's version".
+  it('starts the program’s own copy of a listed routine when that is their next workout', () => {
+    const copy = { ...PLAIN, id: 50, programId: 3, listedRoutineId: 5, exercises: [{ exerciseId: 77 }] };
+    queryClient.setQueryData(queryKeys.routines(7), [PLAIN, copy]);
+    queryClient.setQueryData(queryKeys.programs(7), [{ id: 3, timesAround: 1, people: [7], workouts: [{ id: 21, week: 1, routineId: 50 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } }]);
+    mount();
+    act(() => start(PLAIN));
+    expect(appState.startRoutine).toHaveBeenCalledWith(50, expect.objectContaining({ program: expect.objectContaining({ workoutId: 21 }) }));
+    expect(where.pathname).toBe('/app/log/exercise/77');
+  });
+
+  it('says who has already done that workout', () => {
+    const at = (entries) => [{ id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 4 }, { id: 22, week: 1, routineId: 6 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries } }];
+    const did = [{ key: 'k', kind: 'DONE', lap: 1, week: 1, workoutId: 21, happenedAt: '2026-12-21T10:00:00Z' }];
+    queryClient.setQueryData(queryKeys.programs(8), at(did));
+    queryClient.setQueryData(queryKeys.programs(9), at([]));
+    mount();
+    act(() => start(FAMILY, { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 21 }, people: [7, 8, 9] }));
+    expect(screen.getByRole('checkbox', { name: 'Max' })).toHaveAccessibleDescription('Already done. It won’t count again.');
+    expect(screen.getByRole('checkbox', { name: 'Lily' })).not.toHaveAccessibleDescription();
+  });
+
+  it('goes back to the workout under way, and asks before another takes its place', () => {
+    const going = (program, hoursAgo = 1) => ({ ...appState, activeRoutineId: 5, routineIndex: 0, routineLoggedSteps: [0], routineRun: { program, startedAt: new Date(Date.now() - hoursAgo * 3600e3).toISOString() }, activeRoutinesByPerson: { 7: { routineId: 5, routineName: 'Push Day' } } });
+    const slot = (workoutId) => ({ programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId });
+    appState = going(slot(21));
+    mount();
+    act(() => start(PLAIN, { slot: slot(21), people: [] }));
+    expect(where.pathname).toBe('/app/log/exercise/12');
+    expect(openConfirm).not.toHaveBeenCalled();
+    // The same routine, as another week's workout.
+    act(() => start(PLAIN, { slot: slot(25), people: [] }));
+    expect(openConfirm).toHaveBeenCalledWith('Push Day will take its place. The sets you logged are kept.', expect.any(Function), expect.objectContaining({ title: 'End Push Day?' }));
+    expect(appState.startRoutine).not.toHaveBeenCalled();
+    // Monday's, never ended, on a Thursday: a new one, as if nothing was under way (2.7's review, 2027-01-01).
+    cleanup();
+    openConfirm.mockClear();
+    appState = going(slot(21), 72);
+    mount();
+    act(() => start(PLAIN, { slot: slot(21), people: [] }));
+    expect(appState.startRoutine).toHaveBeenCalledTimes(1);
+    act(() => start({ ...PLAIN, id: 6 }));
+    expect(openConfirm).not.toHaveBeenCalled();
+    expect(appState.startRoutine).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes back to a family routine under way only for a tap that says Open', () => {
+    appState = { ...appState, activeRoutineId: 4, routineIndex: 0, routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() } };
+    mount();
+    act(() => start(FAMILY));
+    expect(screen.getByRole('dialog', { name: "Who's doing this?" })).toBeTruthy();
+    expect(where.pathname).toBe('/app/routines');
+    act(() => start(FAMILY, null, { resume: true }));
+    expect(where.pathname).toBe('/app/log/exercise/11');
+  });
+
+  // 2.7's end user test, JRN-F1: one child came late, and "Start for 3" began everybody's again.
+  it('doesn’t tick who is in the middle of it', () => {
+    appState = { ...appState, activePersonId: 9, activeRoutinesByPerson: { 7: { routineId: FAMILY.id }, 8: { routineId: FAMILY.id } } };
+    mount();
+    act(() => start({ ...FAMILY, lastTogether: [7, 8, 9] }));
+    expect(screen.getByRole('checkbox', { name: 'Lily' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Max' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  // 2.7's end user test, RTN-F2: a card says Open, and goes back to it, also where "Who's doing this?" would ask.
+  it('says what is under way, and takes them back to it', () => {
+    appState = { ...appState, activeRoutineId: FAMILY.id, routineIndex: 0, routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() } };
+    mount();
+    expect(hook.isUnderWay(FAMILY)).toBe(true);
+    expect(hook.isUnderWay(PLAIN)).toBe(false);
+    act(() => hook.resumeRoutine(FAMILY));
+    expect(where.pathname).toBe('/app/log/exercise/11');
+    expect(appState.startRoutine).not.toHaveBeenCalled();
+  });
+
+  // 2.7's end user test, GAP-F8: the program moved on without a word.
+  it('says that the program’s workout counts as done, when something was done in it', () => {
+    queryClient.setQueryData(queryKeys.programs(7), [{ id: 3, name: 'Finn Plan', timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 9 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } }]);
+    const going = (logged) => ({ ...appState, activeRoutineId: 9, routineIndex: 0, routineLoggedSteps: logged, routineRun: { program: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 21 }, startedAt: new Date().toISOString() }, activeRoutinesByPerson: { 7: { routineId: 9, routineName: 'Finn Day' } } });
+    appState = going([0]);
+    mount();
+    act(() => start(PLAIN));
+    expect(openConfirm.mock.lastCall[0]).toBe('Push Day will take its place. The sets you logged are kept, and Finn Day counts as done in Finn Plan.');
+    cleanup();
+    openConfirm.mockClear();
+    appState = going([]);
+    mount();
+    act(() => start(PLAIN));
+    for (const [text] of openConfirm.mock.calls) expect(text).not.toContain('counts as done');
   });
 
   it('counts as the next workout from the Routines tab too', () => {

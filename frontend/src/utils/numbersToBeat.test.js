@@ -39,6 +39,11 @@ describe('numbersToBeat', () => {
     expect(numbers(ask({ 'Push-up': [set(0, 20)] }))).toEqual([['Push-up', 0, 21]]);
   });
 
+  it('leaves out an exercise a coming week of the program has a weight for', () => {
+    const today = { Row: [set(95, 8)], Press: [set(60, 8)] };
+    expect(numbers(ask(today, [], { planned: new Set(['Row']) })).map(([name]) => name)).toEqual(['Press']);
+  });
+
   it('names three at most, the nearest first', () => {
     const answer = ask({ Far: [set(180, 6)], A: [set(50, 8)], B: [set(60, 8)], C: [set(70, 8)] }, [{ Far: [set(185, 6)] }]);
     expect(numbers(answer).map(([name]) => name)).toEqual(['A', 'B', 'C']);

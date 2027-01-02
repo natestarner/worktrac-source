@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
+import { createProgram, listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
+import { getHistoryWindow } from '../../api/sessions';
+import { listRoster } from '../../api/roster';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -15,16 +17,21 @@ import ProgramPage from './ProgramPage';
 
 vi.mock('../../api/programs', () => ({
   listPrograms: vi.fn(), recordProgramEntry: vi.fn(), startProgram: vi.fn(), stopProgram: vi.fn(), saveTrainingDays: vi.fn(),
-  updateProgram: vi.fn(), deleteProgram: vi.fn(),
+  createProgram: vi.fn(), updateProgram: vi.fn(), deleteProgram: vi.fn(),
 }));
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
+vi.mock('../../api/sessions', async (original) => ({ ...(await original()), getHistoryWindow: vi.fn(() => Promise.resolve({ windowStart: null, hiddenSessions: 0 })) }));
+vi.mock('../../api/roster', () => ({ listRoster: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: vi.fn() }) }));
+const mockOpenConfirm = vi.fn();
+const mockShowToast = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: mockShowToast, openConfirm: mockOpenConfirm }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 let mockCanWrite = true;
-vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
+let mockAccess = {};
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite, ...mockAccess }) }));
 let mockJoinable = new Map();
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: ({ enabled }) => (enabled ? mockJoinable : new Map()) }));
 vi.mock('../routines/JoinRow', () => ({ default: ({ group, routineName }) => <p>{`${group.starterName} is doing ${routineName} now`}</p> }));
@@ -58,6 +65,7 @@ function open(held, state = null) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockCanWrite = true;
+  mockAccess = {};
   mockJoinable = new Map();
   useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'loading' });
   window.scrollTo = vi.fn();
@@ -73,7 +81,16 @@ it('starts the next workout as this place in the program', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Start Legs' }));
   expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
     slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [],
-  });
+  }, { resume: false });
+});
+
+it('says a workout is under way, and opens it in place of starting it again', async () => {
+  useAppState.mockReturnValue({ activePersonId: 7, activeRoutineId: 1 });
+  useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null, runUnderWay: { program: { programId: 3, lap: 1, week: 1, workoutId: 11 } } });
+  open([program()]);
+  expect(await screen.findByRole('button', { name: 'Open Legs' })).toBeInTheDocument();
+  expect(screen.getByText('Under way')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Start Legs' })).toBeNull();
 });
 
 it('moves on the moment a workout is skipped, before anything has been saved', async () => {
@@ -93,6 +110,19 @@ it('offers to join somebody already doing the next workout, with Start quiet bes
   expect(screen.getByRole('button', { name: 'Start Legs' })).toHaveClass('routine-card-start--quiet');
 });
 
+// Carry on starts at once, and didn't say so (Duet, 2027-01-01, R19).
+it('says which program carrying on with this one stops', async () => {
+  const mine = { startedAt: '2026-12-20T10:00:00Z', trainingDays: null, entries: [] };
+  const stopped = program({ mine: { ...mine, endedAt: '2026-12-22T10:00:00Z' } });
+  const { unmount } = open([program({ id: 4, name: 'Short Plan', mine: { ...mine, endedAt: null } }), stopped]);
+  expect(await screen.findByRole('button', { name: 'Carry on' })).toBeInTheDocument();
+  expect(screen.getByText('This stops Short Plan. It keeps your place.')).toBeInTheDocument();
+  unmount();
+  open([stopped]);
+  expect(await screen.findByRole('button', { name: 'Carry on' })).toBeInTheDocument();
+  expect(screen.queryByText(/^This stops/)).toBeNull();
+});
+
 it('offers somebody who may only look nothing to change', async () => {
   mockCanWrite = false;
   open([program()]);
@@ -105,7 +135,7 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   open([program({ mine: null }), program({ id: 4, name: 'Other Plan' })]);
   fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
   const sheet = () => within(screen.getByRole('dialog'));
-  await waitFor(() => expect(sheet().getAllByText(/^Doing Other Plan now/)).toHaveLength(2));
+  await waitFor(() => expect(sheet().getAllByText(/^This stops Other Plan/)).toHaveLength(2));
   // The words a routine's start asks with.
   expect(sheet().getByText('Who’s doing this?')).toBeInTheDocument();
   fireEvent.click(sheet().getByRole('checkbox', { name: 'Sam' }));
@@ -119,10 +149,190 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
+// Nate, 2027-01-01: a trainer can give clients a program, and they never learn about each other.
+it('gives clients who can’t see each other a copy each, says so, and offers to let them know', async () => {
+  startProgram.mockResolvedValue(program());
+  useAuth.mockReturnValue({
+    account: { id: 1, earlyAccess: ['programs'], plan: 'PRO', membersSeeEveryone: false, vocab: { member: 'client' } },
+    people: [{ id: 7, name: 'Nora', isPrimary: true }, { id: 8, name: 'Sam' }, { id: 9, name: 'Ana' }],
+  });
+  listRoster.mockResolvedValue([{ personId: 8, hasLogin: true }, { personId: 9, hasLogin: false }]);
+  open([program({ mine: null })]);
+  listPrograms.mockImplementation(async (id) => (id === 9 ? [program({ id: 30, copyOfId: 3 })] : [program({ mine: null })]));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+  const sheet = within(screen.getByRole('dialog'));
+  // Ana has hers, which isn't this one.
+  expect(await sheet.findByText('Doing this now. To give Ana the new version, stop it on Ana’s page first.')).toBeInTheDocument();
+  expect(sheet.getByRole('checkbox', { name: 'Ana' })).toBeDisabled();
+  expect(sheet.queryByText(/own copy/)).toBeNull();
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'Nora' }));
+  expect(sheet.queryByRole('switch', { name: 'Let them know' })).toBeNull();
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'Sam' }));
+  expect(sheet.getByText('Each client gets their own copy and can’t see the others.')).toBeInTheDocument();
+  expect(sheet.queryByText(/everybody’s Programs list/)).toBeNull();
+  expect(await sheet.findByRole('switch', { name: 'Let them know' })).toBeChecked();
+  fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8], letThemKnow: true })));
+});
+
+// Nate, 2027-01-01: the trainer's assistant starts clients on the trainer's program, from the trainer's own page.
+describe('an assistant on the trainer’s program', () => {
+  const PRACTICE = { id: 1, earlyAccess: ['programs'], plan: 'PRO', membersSeeEveryone: false, vocab: { member: 'client' } };
+  const SAM = { id: 7, name: 'Sam' };
+  const JORDAN = { id: 8, name: 'Jordan' };
+  const ANA = { id: 9, name: 'Ana' };
+  const assistant = { canWritePerson: (id) => id !== 7, hasPrivateClients: true, selfPersonId: 8 };
+  const forClients = () => screen.queryByRole('button', { name: 'Start for clients' });
+  beforeEach(() => listRoster.mockResolvedValue([]));
+
+  it('starts it for the clients they tick, and nobody is ticked for them', async () => {
+    startProgram.mockResolvedValue(program());
+    mockAccess = assistant;
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, JORDAN, ANA] });
+    // The trainer does it themselves, on days of their own.
+    open([program({ mine: { ...program().mine, trainingDays: 5 } })]);
+    listPrograms.mockImplementation(async (id) => (id === 7 ? [program()] : []));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start for clients' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Start Strong at Home' }));
+    expect(sheet.queryByRole('checkbox', { name: 'Sam' })).toBeNull();
+    expect(sheet.getByRole('checkbox', { name: 'Jordan' })).not.toBeChecked();
+    expect(sheet.getByRole('button', { name: 'Start program' })).toBeDisabled();
+    fireEvent.click(sheet.getByRole('checkbox', { name: 'Ana' }));
+    expect(sheet.getByText('Each client gets their own copy and can’t see the others.')).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+    await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, { personIds: [9], startAt: { lap: 1, week: 1 }, trainingDays: null }));
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Strong at Home started for Ana'));
+    // Nothing else of the trainer's is theirs to change.
+    expect(screen.queryByRole('button', { name: /^More: / })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('names the one client there is, ticked', async () => {
+    mockAccess = { ...assistant, selfPersonId: null };
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, ANA] });
+    open([program({ mine: null })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start for clients' }));
+    expect(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Ana' })).toBeChecked();
+  });
+
+  it('never ticks the assistant by themselves, when every client is doing it', async () => {
+    mockAccess = assistant;
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, JORDAN, ANA] });
+    open([program({ mine: null })]);
+    listPrograms.mockImplementation(async (id) => (id === 9 ? [program({ id: 50, copyOfId: 3 })] : []));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start for clients' }));
+    await screen.findByText(/^Doing this now/);
+    // Again, with everybody's list on the device as it opens.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(forClients());
+    expect(screen.getByText(/^Doing this now/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Jordan' })).not.toBeChecked();
+  });
+
+  it('is not there without a client, where everyone sees everyone, or for who may change it', async () => {
+    const cases = [
+      [assistant, PRACTICE, [SAM, JORDAN]],
+      [{ ...assistant, hasPrivateClients: false }, { ...PRACTICE, membersSeeEveryone: true }, [SAM, JORDAN, ANA]],
+      [{ canWritePerson: () => true, hasPrivateClients: true }, PRACTICE, [SAM, JORDAN, ANA]],
+      [{ canWritePerson: () => false, hasPrivateClients: false }, PRACTICE, [SAM]],
+    ];
+    for (const [access, account, people] of cases) {
+      mockAccess = access;
+      useAuth.mockReturnValue({ account, people });
+      const { unmount } = open([program()]);
+      await screen.findByRole('heading', { name: 'Strong at Home' });
+      expect(forClients()).toBeNull();
+      unmount();
+    }
+  });
+
+  it('says it needs a connection', async () => {
+    mockAccess = assistant;
+    useAuth.mockReturnValue({ account: PRACTICE, people: [SAM, JORDAN, ANA] });
+    open([program()]);
+    await screen.findByRole('button', { name: 'Start for clients' });
+    act(() => onlineManager.setOnline(false));
+    fireEvent.click(forClients());
+    expect(mockShowToast).toHaveBeenCalledWith('Starting a program needs a connection.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+it('leaves somebody already in this program where they are', async () => {
+  startProgram.mockResolvedValue(program());
+  open([program({ mine: null, family: true })]);
+  // Sam's list is asked for by the sheet.
+  listPrograms.mockImplementation(async (id) => [program({ family: true, ...(id === 7 && { mine: null }) })]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+  const sheet = within(screen.getByRole('dialog'));
+  expect(await sheet.findByText('Doing this now')).toBeInTheDocument();
+  expect(sheet.getByRole('checkbox', { name: 'Sam' })).toBeDisabled();
+  fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [7] })));
+});
+
+it('asks before a week that would undo what was done, and only then', async () => {
+  const entries = [{ key: 'a', kind: 'DONE', lap: 1, workoutId: 11, routineName: 'Legs', happenedAt: '2026-12-21T10:00:00Z' }];
+  open([program({ mine: { ...program().mine, entries } })]);
+  const goTo = async (week) => {
+    fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+    fireEvent.click(screen.getByRole('button', { name: /^Go to another week/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: week }));
+  };
+  await goTo(/^Week 2/);
+  await waitFor(() => expect(recordProgramEntry).toHaveBeenCalledTimes(1));
+  expect(mockOpenConfirm).not.toHaveBeenCalled();
+  await goTo(/^Week 1/);
+  expect(mockOpenConfirm).toHaveBeenCalledWith('You start again from week 1. Your workouts stay in History.', expect.any(Function), expect.objectContaining({ title: 'Go to week 1?' }));
+  expect(recordProgramEntry).toHaveBeenCalledTimes(1);
+});
+
 it('says a program needs a connection only where this device never held them', async () => {
   onlineManager.setOnline(false);
   open([]);
   expect(await screen.findByText('Programs need a connection the first time.')).toBeInTheDocument();
+});
+
+// Nate, 2027-01-01: anything that stops counting what was done asks first, wherever it is tapped.
+it('asks before starting over once something was done, and says what is kept', async () => {
+  const entries = [{ key: 'a', kind: 'DONE', lap: 1, week: 1, workoutId: 11, routineName: 'Legs', happenedAt: '2026-12-21T10:00:00Z' }];
+  open([program({ mine: { ...program().mine, entries } })]);
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Start over/ }));
+  expect(mockOpenConfirm).toHaveBeenCalledWith('You go back to week 1. Your workouts stay in History.', expect.any(Function), expect.objectContaining({ title: 'Start Strong at Home over?' }));
+  expect(recordProgramEntry).not.toHaveBeenCalled();
+});
+
+it('adds somebody to the program from its menu, and says they started', async () => {
+  startProgram.mockResolvedValue(program());
+  open([program()]);
+  listPrograms.mockImplementation(async (id) => (id === 7 ? [program()] : []));
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Add someone/ }));
+  const sheet = within(screen.getByRole('dialog', { name: 'Add someone' }));
+  await waitFor(() => expect(sheet.getByRole('checkbox', { name: 'Sam' })).toBeChecked());
+  fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8] })));
+  await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Strong at Home started for Sam'));
+});
+
+it('duplicates it from its menu, and opens the new one', async () => {
+  const made = program({ id: 8, name: 'Strong at Home (copy)', mine: null });
+  open([program()]);
+  createProgram.mockImplementation(async () => {
+    listPrograms.mockResolvedValue([made, program()]);
+    return made;
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Duplicate/ }));
+  await waitFor(() => expect(createProgram).toHaveBeenCalledWith(7, expect.objectContaining({ name: 'Strong at Home (copy)', copyOf: 3 })));
+  expect(await screen.findByRole('heading', { name: 'Strong at Home (copy)' })).toBeInTheDocument();
+});
+
+it('numbers a workout until it is done', async () => {
+  const { container } = open([program()]);
+  await screen.findByRole('button', { name: 'Start Legs' });
+  expect([...container.querySelectorAll('.program-mark')].slice(0, 2).map((m) => m.textContent)).toEqual(['1', '2']);
 });
 
 it('calls a workout done by what was done, not by what the program holds now', async () => {
@@ -142,7 +352,7 @@ async function swapLegs(held) {
 it('swaps a workout just this time: starts the other one in its place', async () => {
   await swapLegs([program()]);
   fireEvent.click(screen.getByRole('button', { name: /^Just this time/ }));
-  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [] });
+  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [] }, { resume: false });
   expect(updateProgram).not.toHaveBeenCalled();
 });
 
@@ -177,6 +387,12 @@ it('swaps it every time by changing the program, for whoever may', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Every time it comes up/ }));
   await waitFor(() => expect(screen.getAllByRole('button', { name: 'Push' })).toHaveLength(2));
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ workouts: [{ id: 11, week: 1, routineId: 2 }, { id: 12, week: 1, routineId: 2 }] }));
+});
+
+// 2.7's end user test, PRG-F5: as the builder says it.
+it('says who else a swap every time is for', async () => {
+  await swapLegs([program({ editable: true, family: true, people: [7, 8] })]);
+  expect(screen.getByRole('button', { name: /^Every time it comes up/ })).toHaveTextContent(/Changes the program for \S+ and \S+\. What you’ve done stays as it was\./);
 });
 
 it('says first that a week’s own targets go with the routine they were for', async () => {
@@ -288,7 +504,7 @@ describe('a finished workout', () => {
     ]);
     fireEvent.click(sheet.getByRole('button', { name: 'Open in History' }));
     expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({
-      pathname: '/app/history', state: { historyDates: { from: '2026-12-21', to: '2026-12-21', backTo: 'Strong at Home' } },
+      pathname: '/app/history', state: { historyDates: { from: '2026-12-21', to: '2026-12-21', backTo: 'Strong at Home', backPath: '/app/routines/program/3' } },
     });
   });
 
@@ -299,6 +515,16 @@ describe('a finished workout', () => {
     expect(sheet.queryByRole('button', { name: 'Open in History' })).toBeNull();
     fireEvent.click(sheet.getByRole('button', { name: /^Not done after all/ }));
     await waitFor(() => expect(recordProgramEntry).toHaveBeenCalledWith(7, 3, expect.objectContaining({ kind: 'UNDONE' })));
+  });
+
+  it('says what Free shows when the workout is from before it, in place of looking empty', async () => {
+    const day = (ago) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString();
+    useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'ready' });
+    getHistoryWindow.mockResolvedValue({ windowStart: day(90), hiddenSessions: 4 });
+    const old = structuredClone(done());
+    old.mine.entries.forEach((e) => { e.happenedAt = day(100); });
+    const sheet = await openLegs(old);
+    expect(await sheet.findByText('Free shows the last 90 days. Anything you logged then is saved.')).toBeInTheDocument();
   });
 
   it('is there to read for somebody who may only look, with nothing to undo', async () => {

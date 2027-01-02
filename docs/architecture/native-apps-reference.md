@@ -652,8 +652,9 @@ contains it.
 
 ## Pasting an emailed code
 
-The three places a code is typed (Confirm email, Reset password, Change your email) share `CodeInput`, and
-an ordinary paste is the only way in besides typing and the phone's own suggestion.
+The three places a code is typed (Confirm email, Reset password, Change your email) share `CodeInput`: six drawn
+boxes under ONE real field, whose own text and caret are unseen (six fields would lose what follows). An ordinary
+paste is the only way in besides typing and the phone's own suggestion.
 
 - TestFlight 1.4 (2026-11-25): tapping the box brought up no Paste menu, and a pasted code arrived cut
   short. Two causes. The box had `maxLength={6}`, which a browser applies to a paste before the app sees it

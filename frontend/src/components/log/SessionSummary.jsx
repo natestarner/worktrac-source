@@ -4,6 +4,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
+import { useBeforeWindow } from '../../hooks/useHistoryWindow';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { dispatchDurableWrite, DELETE_SET_MUTATION_KEY } from '../../lib/queryClient';
@@ -48,7 +49,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
     );
 }
 
-export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, past = false, onSelectExercise, onChanged }) {
+export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, past = false, startedAt = null, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
@@ -56,6 +57,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   // Someone else's workout, for a login that may only look: the server refuses both buttons, so neither
   // is offered (the notice above the page says why). An exercise still opens from the picker below.
   const canWrite = useAccountAccess().canWritePerson(personId);
+  // `startedAt` only for a past workout.
+  const shownOnFree = useBeforeWindow(personId, startedAt);
 
   async function handleRemove(entry) {
     // Decided before anything below touches the mutation cache -- see mayHaveServerRows.
@@ -130,6 +133,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
       <Card size="dense" style={{ marginBottom: 16, color: 'var(--color-muted)', fontSize: 14 }}>
         {inPlayer
           ? 'Nothing logged in this workout yet. What you do in the routine is added when you save it.'
+          : shownOnFree
+          ? `Free shows ${shownOnFree}. This workout is saved.`
           : 'Nothing logged in this workout yet. Pick an exercise below to start.'}
       </Card>
     );
@@ -147,16 +152,12 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
         {entries.map((entry, i) => (
           <div
             key={entry.exerciseId}
+            className="session-exercise"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              padding: '14px 0',
               borderBottom: i < entries.length - 1 ? '1px solid var(--color-subtle-bg)' : 'none',
             }}
           >
-            <div style={{ minWidth: 0 }}>
+            <div className="session-exercise-main">
               <div className="session-exercise-head">
                 <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
                 {/* Leads the name, matching History's entry header -- glyph-only in its own pill
@@ -165,14 +166,14 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 {(prFlags?.sessionMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId)) || []).map((type) => (
                   <span
                     key={type}
-                    style={{ flexShrink: 0 }}
+                    className="session-exercise-badge"
                     aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}
                     title={prEntryBadgeTitle(type)}
                   >
                     <PrBadge type={type} size={12} pill />
                   </span>
                 ))}
-                <div id={`session-exercise-${entry.exerciseId}`} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <div id={`session-exercise-${entry.exerciseId}`} className="session-exercise-name">
                   {entry.exerciseName}
                 </div>
               </div>
@@ -184,8 +185,11 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 "Remove" as the accessible name, so every e2e assertion that selects these by name
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
             {canWrite && (
-              <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
-                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />
+              <div className="session-exercise-actions">
+                {/* A deleted exercise has no page to open; its sets can still be removed. */}
+                {(!catalogById.size || catalogById.has(entry.exerciseId)) && (
+                  <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />
+                )}
                 {/* Removing an entry that may have server rows still needs a connection: the deletes
                     themselves are durable now, but enumerating which rows to delete needs a live
                     listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged

@@ -4,7 +4,8 @@ Routines over several weeks. The invariants are in `.claude/rules/programs.md`; 
 
 Everybody has them since 2.6, on every plan, making one included (Nate, 2026-12-27 and 2026-12-30). Before that a household was
 switched on from the admin portal. The gate stays (`EarlyAccessFeature.PROGRAMS`): setting it back stops new ones being made
-or added, and leaves the ones people have. Giving one to a trainer's client isn't built, so Pro's words say "routine".
+or added, and leaves the ones people have. Pro's words still say "routine"
+("Giving one to a client").
 
 ## The shape
 
@@ -56,6 +57,13 @@ started on its own (the Routines tab, Siri, the Watch), it is their own program'
 and nothing otherwise (`programEntries.js#nextWorkoutAs`). Never a later one in its place: the same routine can sit in
 several weeks, and somebody may do it on purpose outside the program. "Not done after all" takes it back.
 
+**Done together, it also counts for somebody who is behind** (Nate, 2027-01-01, "Both" on the card). Sam started the program,
+missed Push Day and did Pull Day with Nate: Sam's page said "0 of 4 done". Now Pull Day is done and Push Day stays next
+(`programPlan.js#workoutTogether`): their first one of that routine not done yet, never later than the one the other
+started, and never in a week they jumped over. **Somebody who never started the program has nothing in it, then or after
+starting later**: "you could do a routine months ago, start a program and it have a bunch of things already completed
+which isn't right".
+
 **The Watch** is sent the next workout first among the routines, on the Routines list or not (`WatchSync.jsx`), with
 "Next in" and the program's name under it (`nextIn`; decided by Nate, 2026-12-28). A routine
 done there with the iPhone locked arrives once, already ended, so its slot is worked out then, the oldest run first.
@@ -63,8 +71,13 @@ Accepted, because each is rare and "Mark as done" puts it right: if the same rou
 the slot is what this device thought was next; and a device that has never held the programs list counts nothing. If what is next
 changes before the iPhone has heard of a start, the Watch is without that routine until it has.
 
-The workout that finishes a program ends on the program's card instead of the workout's: how many, how long, and what
-got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
+The workout that finishes a program is ended like any other, and then a page of its own opens (`ProgramFinish.jsx`; Nate,
+2027-01-01): how many workouts, weeks and hours, what got heavier between the first time and the last, and "What next?"
+with doing it again or finding another in Explore. It opens after the save, so nothing on it can lose a workout, and every
+way a workout ends leads there: End, a timed routine's Save, and a finish on the Watch. Done together, each person who
+finished has a page. `useProgramAfter.js` works it out before the save, and also gives an ordinary workout's card its
+"Week 2 done · Push Day is next". It finds each workout's sets in History by routine and time (one moved to another
+day since by the program and week its run was started from), because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
 ## Looking at another week, and Back
@@ -165,6 +178,15 @@ as a pure function.
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
 
+- **Nobody changes what somebody is in the middle of** (Nate, 2026-12-31 and 2027-01-01: "the easiest approach to all of
+  these types of things is to just not allow editing while someone is doing it"). Edit, an update, Swap "every time" and
+  Delete say who is doing which routine and stop there. Nothing repairs a run whose routine moved under it. How it is
+  decided: `RoutinesInUse`, in `data-model-reference.md`.
+- **Duplicate** makes a second program to change, with nothing done in it. The app sends the program as its builder would,
+  with `copyOf`, so the server lets the save name that program's own routines and copies them: no second way to make one.
+- **Add to a program**, in a routine's menu, opens that program's builder (or a new one) with the routine in its last week,
+  nothing saved yet.
+
 ## Its own copies
 
 Nate, 2026-12-30. Before, a program from Explore or a link had its own routines and one a person built used theirs, so
@@ -183,11 +205,27 @@ or everywhere?") was turned down: it would still leave two kinds of program.
   `ProgramRequest`), in one transaction. New steps have ids below 0 until then, so a week can already have targets for them.
   Cancel in the program builder takes it all back.
 - **One history.** Sets belong to the exercise and the person, so weights, records and charts don't know the difference. Trends
-  can list both routines, when both were done.
+  names the routine once.
+- **A listed routine counts the times it was done in a program too**, however the copy was changed (Nate, 2027-01-01: "you do it
+  as a routine twice ... You do that routine through the program ... you've done it 3 times, not just two"). The run keeps the
+  copy's id, which the program's own screens match by. `RoutineRunService.tallies` (the card, the Watch, the order of the list,
+  "3rd time" at the end), the report and, on the device, `routineTrends.js#withProgramCopies` add them up through
+  `source_routine_id`, which no edit changes. So nothing had to be stored or filled in for what was already done.
+  - The copy shows the routine's numbers as well. Who was in last time stays its own, so the first start in a program
+    offers everybody doing it.
+  - **Before a copy is deleted** (its program, or its last week) **its runs go to the listed routine**
+    (`RoutineRunRepository.handBack`), or 3 would become 2. That changes what History says about those workouts, so they get a
+    new `row_version` in the same transaction.
+  - Not for a copy that came with a program from a link, Explore or a trainer: its source is somebody else's routine.
 - **The one on the list is still the program's next workout when it is started** (`RoutineDto.listedRoutineId`), because to
   whoever taps it that is the same workout. Siri and the Watch have the program's in its place, never both.
-- **The lists to pick from** show "In this program" first and then "Your routines" (`routineChoices.js`), so any
-  program, one from Explore too, can have one of its routines in another week.
+- **The list to pick from names each routine once** (`routineChoices.js`), so any program, one from Explore too, can have
+  one of its routines in another week. A routine edited in the program has two versions then, and tapping it asks
+  "Which Push Day?", says why there are two and which exercise differs (`RoutinePickList.jsx`). One never edited
+  there never asks. Nate, 2026-12-31: "I want it to be clear to someone that isn't familiar with the app what is going
+  on here. Why is there two routines, why is one different"; and of this answer, "Yes, very nice". Before that the list
+  hid the person's own routine whenever the program had a copy; two lists, "In this program" and "Your routines",
+  showed the same name twice without saying why.
 
 ## The note
 
@@ -254,3 +292,22 @@ takes it, and then:
 
 A program is matched by its workouts (`program_workouts.source_workout_id`), so a creator can move one to another week
 and it is still the one somebody did.
+
+## Giving one to a client
+
+Nate, 2027-01-01 ("19: looks good"). Where people can't see each other, a program can't be one for all of them: its page
+says who else is doing it. So the start sheet lists everyone the trainer may write for, and each of them but whoever can see
+the program already gets a copy of their own (`ProgramGiving`), made the way Add makes one from a link: the routines live in
+it, the sets and reps come along, and weights don't, because the trainer's are the trainer's. No rule about who sees what
+changed for it.
+
+- **An assistant gives the trainer's own program** with "Start for clients" on the trainer's page (Nate, 2027-01-01). They can
+  read that page but not write for the trainer, so for these accounts the server asks for reading the page's person and for
+  writing everybody ticked. Nobody is ticked for them, and the trainer's own days aren't suggested. It shows only with a
+  client to start; the program and the trainer's place in it stay as they were.
+- It is **from whoever gives it**, by their name here, also when it was another client's program that was given on.
+- Its routines are marked as assigned, so a client can't share them by link, as with a routine from Copy to.
+- Given again, it is the copy they have, with their place, unless the trainer has changed the program since: then it is a new
+  copy, and the old one is stopped. `copyOfId` is how the sheet knows that somebody is doing it already.
+- From a shared link or Explore each of them adds it for themselves, so each is told when its creator changes it.
+- "Let them know" follows Copy to's rules (`coaching-reference.md`) and shares its limit of one an hour.

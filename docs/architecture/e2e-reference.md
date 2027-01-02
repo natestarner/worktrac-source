@@ -60,9 +60,9 @@ Full narrative: `docs/architecture/testing.md`.
   server dies mid-run. Both failure modes present as a screenful of unrelated red specs that read
   like a code regression; chasing one of them as such cost about an hour on 2026-08-09.
 - Prefer **two separate shell invocations** for a full suite — `bash scripts/up.sh`, then
-  `bash scripts/e2e.sh`. The Vite dev server has a known habit of dying partway through a long
-  run, and the one surviving correlation is up.sh sharing an invocation with the run (see the
-  `KNOWN UNRESOLVED` block in `scripts/up.sh`). e2e.sh warns when it had to start the stack itself.
+  `bash scripts/e2e.sh`. e2e.sh says so when it had to start the stack itself. (The Vite dev server's
+  mid-run deaths, once blamed on sharing one invocation, were a Node bug:
+  `docs/incidents/2026-09-01-vite-dev-server-node-stack-corruption.md`.)
 - `bash scripts/e2e.sh` runs the suite against **this worktree's own stack**. It **reuses** that
   stack when it's already serving, and otherwise brings it up via `scripts/up.sh` — which is
   **readiness-gated**, so it doesn't return until both ports actually answer (and exits non-zero,
@@ -149,7 +149,11 @@ Full narrative: `docs/architecture/testing.md`.
      cannot be right either. Treat `rc=127` as *no information* on exit-vs-killed; read the
      `mem-at-exit` line beside it instead.
 
-     **2026-08-18 — SOLVED, and the two readings above it are both wrong.** The process-group
+     **2026-09-01 — the real cause was a bug in Node v24.15.0 on Windows, not the console**
+     (`docs/incidents/2026-09-01-vite-dev-server-node-stack-corruption.md`). The 2026-08-18 entry
+     below is history: its launch change stays, its explanation of the deaths is wrong.
+
+     **2026-08-18 — believed solved, and the two readings above it are both wrong.** The process-group
      hypothesis was dismissed here on the grounds that "the wrapper surviving proves the group was
      never signalled". That inference does not hold: the wrapper writes its marker *after* npm
      returns, so it survives long enough to record a death it is itself about to share. And the

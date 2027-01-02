@@ -15,6 +15,7 @@ const TITLES = {
   '/app/history': 'History',
   '/app/prs': 'Personal records',
   '/app/routines': 'Routines',
+  '/app/routines/program': 'Program',
   '/app/trends': 'Trends',
   '/app/settings': 'App settings',
   '/app/profile': 'Profile',

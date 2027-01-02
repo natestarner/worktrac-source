@@ -45,6 +45,13 @@ export function isLogScreenPath(pathname) {
   return pathname === LOG_PATH || exerciseIdFromPath(pathname) != null;
 }
 
+// Where the Log tab goes back to: the exercise left open, until a day has gone by without a visit to Log. Weeks later it
+// hid what was next behind "← Log" (Nate, 2027-01-01).
+const A_DAY_MS = 24 * 60 * 60 * 1000;
+export function logPathNow(lastLogPath, lastLogAt, now = Date.now()) {
+  return lastLogAt != null && now - lastLogAt > A_DAY_MS ? LOG_PATH : lastLogPath;
+}
+
 // Whether a past workout being edited stays open here: the Log screens, the search included, and the
 // look at an exercise's own page, and at its workouts on History, that comes back to it ("Back to logging").
 export function keepsPastWorkoutOpen({ pathname, state }) {

@@ -342,11 +342,19 @@ export function prCelebration(page: Page) {
 //
 // Either card: "New PR!" or "Your first set in Huddle!" (prCelebration above).
 export async function dismissPrCelebration(page: Page) {
+  if (await prCelebration(page).isVisible()) await tapCelebrationAway(page);
+}
+
+// It takes no tap in its first half second, so a double tap on Log set doesn't close it unseen: tap again until
+// it has gone, as a person would. `nice`: by its button.
+export async function tapCelebrationAway(page: Page, { nice = false }: { nice?: boolean } = {}) {
   const celebration = prCelebration(page);
-  if (await celebration.isVisible()) {
-    await celebration.click({ force: true });
-    await expect(celebration).toBeHidden();
-  }
+  const target = nice ? celebration.getByRole('button', { name: 'Nice' }) : celebration;
+  await expect(celebration).toBeVisible();
+  await expect(async () => {
+    if (await celebration.isVisible()) await target.click({ force: !nice });
+    await expect(celebration).toBeHidden({ timeout: 400 });
+  }).toPass();
 }
 
 // Ends the active person's workout through the bar and its "End this workout?" sheet, then closes
@@ -359,7 +367,8 @@ export async function dismissPrCelebration(page: Page) {
 // "End this workout?" title is gone, whether the "Workout done" one is there is already settled.
 export async function endWorkout(page: Page) {
   await page.getByRole('button', { name: 'End workout' }).first().click();
-  const asking = page.getByRole('dialog', { name: 'End this workout?' });
+  // Named for somebody who isn't whoever is signed in: "End Sam’s workout?"
+  const asking = page.getByRole('dialog', { name: /^End (this|.+’s) workout\?$/ });
   await asking.getByRole('button', { name: 'End workout' }).click();
   await expect(asking).toBeHidden();
   const done = page.getByRole('dialog', { name: 'Workout done' });
@@ -368,6 +377,15 @@ export async function endWorkout(page: Page) {
     await done.getByRole('button', { name: 'Close' }).click();
     await expect(done).toBeHidden();
   }
+}
+
+// Done on "Workout done". Like a record's card it takes no tap in its first half second (useSettled).
+export async function tapDone(card: Locator) {
+  await expect(card).toBeVisible();
+  await expect(async () => {
+    if (await card.isVisible()) await card.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(card).toBeHidden({ timeout: 400 });
+  }).toPass();
 }
 
 // The bar at the bottom while a workout runs WITHOUT a routine: the exercise logged last and "2 sets · since
@@ -475,10 +493,7 @@ export async function logHoldAt(page: Page, seconds: number, { expectPr = false 
   await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
   if (expectPr) {
-    const celebration = prCelebration(page);
-    await expect(celebration).toBeVisible();
-    await celebration.click({ force: true });
-    await expect(celebration).toBeHidden();
+    await tapCelebrationAway(page);
   }
 
   await expect(setRows).toHaveCount(rowsBefore + 1);

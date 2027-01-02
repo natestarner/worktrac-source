@@ -4,7 +4,6 @@ import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../api/queryKeys';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
-import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -12,9 +11,7 @@ import { listenForVoiceStarts, setVoiceRoutines } from '../../lib/native';
 import { queuedEntriesOf, withQueued } from '../../lib/programEntries';
 import { activeProgram, planOf } from '../../utils/programPlan';
 import { fold } from '../../utils/routineCard';
-import { routineAsDone } from '../../utils/stepAlternatives';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { useExerciseScreen } from '../log/useExerciseScreen';
 import { ROUTINES_PATH, routinePagePath } from './routineRoutes';
 import { useRoutineStart } from './useRoutineStart';
 
@@ -89,12 +86,10 @@ function usePlannedPrograms(personId) {
 
 function VoiceStart({ routineId }) {
   const navigate = useNavigate();
-  const { activePersonId, activeRoutineId, routineIndex, routineLoggedSteps, routineSwaps, activeRoutinesByPerson } = useAppState();
+  const { activePersonId } = useAppState();
   const { people } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { openConfirm, showToast } = useUI();
-  const { openExercise } = useExerciseScreen();
-  const timedPlay = useTimedPlay();
+  const { showToast } = useUI();
   const { everyRoutine: routines, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const doneRef = useRef(false);
@@ -119,32 +114,8 @@ function VoiceStart({ routineId }) {
       navigate(routinePagePath(routine.id));
       return;
     }
-    // Already doing it: go back to where they are, as its card's Open does. Starting it over would
-    // lose the place, and nobody at a bar can take that back by voice.
-    const inPlayer = timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id);
-    if (inPlayer && timedPlay.includes(activePersonId)) {
-      timedPlay.openPlayer();
-      return;
-    }
-    const underWay = activeRoutineId != null && (routineLoggedSteps ?? []).length > 0;
-    if (underWay && String(activeRoutineId) === String(routine.id)) {
-      const { exercises } = routineAsDone(routine, routineSwaps);
-      const step = exercises?.[routineIndex] ?? exercises?.[0];
-      if (step) openExercise(step.exerciseId);
-      return;
-    }
-    // Partway through another one: ask. Siri can mishear "Upper Pull" as "Upper Push", which a tap
-    // on a card can't. While the player is playing, the start below already asks its own question.
-    if (underWay && !timedPlay.isPlaying) {
-      const current = activeRoutinesByPerson?.[activePersonId]?.routineName;
-      openConfirm(`${routine.name} will take its place. The sets you logged are kept.`, () => startRoutine(routine), {
-        title: current ? `End ${current}?` : 'End the routine you’re doing?',
-        confirmLabel: `Start ${routine.name}`,
-        destructive: false,
-      });
-      return;
-    }
-    startRoutine(routine);
+    // Already doing it: back to where they are, since nobody at a bar can take a restart back by voice.
+    startRoutine(routine, null, { resume: true });
   }
 
   const ready = routine != null || missing;

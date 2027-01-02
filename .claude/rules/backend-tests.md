@@ -69,8 +69,8 @@ Reproduce CI's condition before pushing a new integration test:
 
 ## Class-level parallelism is deliberately 1 — do not raise it
 
-`junit-platform.properties` is back at 1, not the 4 it briefly was, after **two independent real
-concurrency bugs**:
+`junit-platform.properties` is back at 1, not the 4 it briefly was, after **two failures**, the
+first of them a real concurrency bug:
 
 1. Spring Boot's `LogbackLoggingSystem` resets the JVM-shared Logback `LoggerContext` on every new
    context startup, silently detaching a manually-attached test appender (`LogCaptor`). A
@@ -81,9 +81,8 @@ concurrency bugs**:
    the real CI runner. **Root-caused 2026-10-16, and not a parallelism bug:** it recurred at
    parallelism=1. See "Stub `EmailService` only while no email is in flight" below.
 
-Re-enabling parallelism needs: (a) ~~root-causing the Mockito failure~~ done,
-(b) auditing the other 23 classes for both failure classes, (c) several green **CI** runs at the
-target parallelism.
+Re-enabling parallelism needs an audit of every other integration class for both kinds of failure, then
+several green **CI** runs at the target parallelism.
 
 ## ⚠️ Stub `EmailService` only while no email is in flight
 

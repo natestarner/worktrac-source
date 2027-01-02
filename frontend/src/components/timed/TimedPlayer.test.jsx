@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PlayingBar from './PlayingBar';
 import TimedPlayer from './TimedPlayer';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
@@ -64,6 +65,7 @@ function setRun(run) {
     back: vi.fn(),
     togglePause: vi.fn(),
     pause: vi.fn(),
+    setLocked: vi.fn(),
     resume: vi.fn(),
     addTime: vi.fn(),
     end: vi.fn(),
@@ -205,6 +207,18 @@ describe('TimedPlayer', () => {
     expect(play.done).toHaveBeenCalled();
   });
 
+  // test-2.6: the small player's checks gave the reps alone, for whichever exercise they had swapped to.
+  it('the small player’s checks name what somebody is doing instead', () => {
+    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+    const steps = [STEPS[0], { ...STEPS[1], doing: { 8: { exerciseId: 23, exerciseName: 'Side Plank' } } }];
+    setRun(runAt(3, 5_000, { people, steps }));
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><PlayingBar /></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(screen.getByRole('button', { name: '0 of 2 done. Show checks' }));
+    const [nate, max] = within(screen.getByRole('list', { name: 'Checks' })).getAllByRole('listitem');
+    expect(max).toHaveTextContent('Side Plank');
+    expect(nate).not.toHaveTextContent('Plank');
+  });
+
   const TWO = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
 
   // Nate, 2026-12-26: the name is that person's sheet, the whole right end their check.
@@ -282,6 +296,52 @@ describe('TimedPlayer', () => {
     const list = sheet.querySelector('.routine-list');
     expect(spoken.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     vi.unstubAllGlobals();
+  });
+
+  // Nate, 2027-01-01: somebody who started a family routine alone can still bring the others in.
+  describe('"Add someone" in the routine list', () => {
+    const openList = () => fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const addButton = () => screen.queryByRole('button', { name: 'Add someone' });
+    const starter = (extra = {}) => Object.assign(play, { role: 'starter' }, extra);
+
+    it('brings somebody in from the step on screen, and the clock keeps running', () => {
+      setRun(runAt(1, 18_000, { routineId: 5, people: [{ personId: 7, runKey: 'k7', groupKey: 'g', from: 0, to: null }] }));
+      starter();
+      mount();
+      openList();
+      expect(screen.getByText('Just Nate')).toBeInTheDocument();
+      fireEvent.click(addButton());
+      const sheet = screen.getByRole('dialog', { name: 'Add someone' });
+      expect(screen.queryByRole('dialog', { name: 'Intervals' })).toBeNull();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Bring Max in' }));
+      expect(play.addPerson).toHaveBeenCalledWith(expect.objectContaining({ personId: 8, groupKey: 'g' }), null, expect.anything());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(play.pause).not.toHaveBeenCalled();
+    });
+
+    it('is not offered with two in it, nobody left, a routine of your own, or a phone that follows', () => {
+      const two = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+      const one = [two[0]];
+      const cases = [
+        [two, { role: 'starter' }, [7, 8, 9]],
+        // Dropped out: their own tile is the way back.
+        [[two[0], { ...two[1], to: 1 }], { role: 'starter' }, [7, 8, 9]],
+        [one, { role: 'starter' }, [7]],
+        [one, { role: null }, [7, 8]],
+        [one, { role: 'follower' }, [7, 8]],
+        [one, { role: 'starter', group: { heardAt: Date.now(), view: { members: [{ personId: 8, joinedAt: 'x', followState: 'following' }] } } }, [7, 8]],
+      ];
+      for (const [people, extra, household] of cases) {
+        useAuth.mockReturnValue({ people: household.map((id) => ({ id, name: `P${id}` })) });
+        setRun(runAt(1, 18_000, { people }));
+        starter(extra);
+        const { unmount } = mount();
+        openList();
+        expect(screen.getByRole('dialog', { name: 'Intervals' })).toBeInTheDocument();
+        expect(addButton()).toBeNull();
+        unmount();
+      }
+    });
   });
 
   it('names the round and the step of a circuit', () => {
@@ -538,6 +598,32 @@ describe('TimedPlayer', () => {
     expect(play.resume).toHaveBeenCalledTimes(1);
   });
 
+  // Nate, 2027-01-01: the clock ran on while you picked, and only a tap sets it going again.
+  it('stops the clock while somebody on their own swaps, and leaves it stopped', () => {
+    const steps = [{ ...STEPS[0], alternatives: [{ exerciseId: 23, exerciseName: 'Bike' }] }, STEPS[1]];
+    setRun(runAt(1, 2_000, { steps }));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+    expect(play.pause).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(play.resume).not.toHaveBeenCalled();
+  });
+
+  // 2.7's end user test, TMR-F12: it stopped theirs too.
+  it('runs on while somebody swaps with another along on their own phone', () => {
+    const steps = [{ ...STEPS[0], alternatives: [{ exerciseId: 23, exerciseName: 'Bike' }] }, STEPS[1]];
+    const along = (followState) => {
+      setRun(runAt(1, 2_000, { steps }));
+      Object.assign(play, { role: 'starter', group: { heardAt: Date.now(), view: { members: [{ personId: 9, joinedAt: 'x', followState }] } } });
+      const { unmount } = mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+      unmount();
+      return play.pause.mock.calls.length;
+    };
+    expect(along('following')).toBe(0);
+    expect(along('left')).toBe(1);
+  });
+
   it('leaves a run that was already paused paused when End is cancelled', () => {
     setRun(runAt(1, 2_000, { pausedAt: Date.now() - 500 }));
     mount();
@@ -547,12 +633,17 @@ describe('TimedPlayer', () => {
     expect(openConfirm.mock.calls[0][2].onCancel).toBeUndefined();
   });
 
+  // On the run, not the page: Back and a reload opened the player unlocked.
   it('locks to one control that has to be held', () => {
     vi.useFakeTimers();
     setRun(runAt(1, 1_000));
-    mount();
+    const opened = mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lock controls' }));
+    expect(play.setLocked).toHaveBeenCalledWith(true);
+    opened.unmount();
+    setRun(runAt(1, 1_000, { locked: true }));
+    mount();
     expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'End' })).toBeNull();
 
@@ -561,11 +652,11 @@ describe('TimedPlayer', () => {
     act(() => vi.advanceTimersByTime(300));
     fireEvent.pointerUp(unlock);
     act(() => vi.advanceTimersByTime(1000));
-    expect(screen.queryByRole('button', { name: 'Skip step' })).toBeNull();
+    expect(play.setLocked).not.toHaveBeenCalled();
 
     fireEvent.pointerDown(unlock);
     act(() => vi.advanceTimersByTime(900));
-    expect(screen.getByRole('button', { name: 'Skip step' })).toBeInTheDocument();
+    expect(play.setLocked).toHaveBeenCalledWith(false);
     vi.useRealTimers();
   });
 
@@ -629,7 +720,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
   it('says it can\'t reach the starter\'s phone after a few quiet seconds, and keeps time (Duet, Dec 16)', () => {
     follow(followerRun(1, 18_000), { heardAt: Date.now() - 15_000 });
     mount();
-    expect(screen.getByText("Can't reach Dad's phone right now. Your timer is still going.")).toBeInTheDocument();
+    expect(screen.getByText("Can’t reach Dad’s phone right now. Your timer is still going.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue on your own' })).toBeNull();
   });
 

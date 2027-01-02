@@ -23,6 +23,8 @@ paths:
 Full story and tests: `docs/architecture/data-model-reference.md` (same headings) and
 `docs/architecture/data-model.md`.
 
+**An exercise that is in a routine can't be deleted** (409, naming the routines; Nate, 2027-01-01).
+
 **Adding library exercises** takes, in one change: a migration for the rows; one for their muscles
 (raise `LibraryExerciseMusclesTest`'s count); one for aliases; a video CSV; one for images, each file
 in `frontend/public/exercise-images/` (raise `LibraryExerciseImagesTest`'s count),

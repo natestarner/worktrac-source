@@ -67,7 +67,8 @@ after this ships (measured for 2.4: `docs/architecture/history-sync.md`).
 
 ## Degraded conditions
 
-- No signal, weak signal, Offline mode: the same page (`parity-family-page.spec.ts`).
+- No signal, weak signal, Offline mode: the same page (`parity-family-page.spec.ts`), with Trends' line about how old
+  its numbers are (`OfflineDataNotice`), going by the person whose History is the oldest.
 - A device that has never held somebody's History, with its fetch paused or failing: that person is
   named ("Sam's workouts need a connection the first time, so they aren't counted here yet") and left
   out of every number, instead of being drawn as not training. With nobody's: "Family needs a

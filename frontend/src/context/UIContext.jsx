@@ -211,8 +211,8 @@ export function UIProvider({ children }) {
   //
   // `onCancel` runs when the dialog closes WITHOUT its confirm (Cancel, the X, Escape): the player's
   // End pauses the clock while it asks, and a Cancel has to start it again.
-  const openConfirm = useCallback((message, onConfirm, { confirmLabel, title, destructive = true, onCancel } = {}) => {
-    setConfirmDialog({ message, onConfirm, onCancel, confirmLabel: confirmLabel ?? 'Delete', title, destructive });
+  const openConfirm = useCallback((message, onConfirm, { confirmLabel, title, destructive = true, onCancel, other } = {}) => {
+    setConfirmDialog({ message, onConfirm, onCancel, other, confirmLabel: confirmLabel ?? 'Delete', title, destructive });
   }, []);
   // Read through the closure, never inside the updater (the runConfirm note below).
   const closeConfirm = useCallback(() => {

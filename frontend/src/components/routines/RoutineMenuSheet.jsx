@@ -3,6 +3,7 @@ import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import {
+  IconCalendar,
   IconClipboardList,
   IconCopy,
   IconImage,
@@ -13,13 +14,15 @@ import {
   IconTrash,
   IconTrendingUp,
   IconUnlink,
+  IconUsers,
 } from '../shared/icons';
 
 // A routine's ⋯, on its card and on its own page (the routines list hand-off; useRoutineMenu opens it): Copy to…, Edit, View progress and Delete, Delete last
 // and set apart, titled with the routine's full name (the card may have cut it). Someone following a
 // family routine somebody else manages gets Set targets in place of Edit, and no Delete: RoutineDto.editable is the server's own answer.
 //
-// Copy to…, Edit, Set targets and Delete are online-only writes, so offline they are greyed by
+// Copy to… is for other people, so it is there when this login may write for some; Duplicate makes a second one here.
+// Copy to…, Duplicate, Add to a program, Edit, Set targets and Delete are online-only writes, so offline they are greyed by
 // OfflineDisabledWrap (ReadOnlyWrap inside it, so a read-only message wins) and say why underneath;
 // View progress is a read and always works.
 //
@@ -35,6 +38,8 @@ export default function RoutineMenuSheet({
   familyAccess,
   onClose,
   onCopy,
+  onDuplicate,
+  onAddToProgram,
   onEdit,
   onReport,
   onDelete,
@@ -54,9 +59,21 @@ export default function RoutineMenuSheet({
   return (
     <Modal title={routine.name} onClose={onClose} align="bottom" width={480}>
       <div className="routine-menu" role="group" aria-label={`Options for ${routine.name}`}>
-        <OfflineDisabledWrap message="Copying a routine needs a connection.">
-          <MenuItem icon={IconCopy} onClick={pick(onCopy)}>Copy to&hellip;</MenuItem>
-        </OfflineDisabledWrap>
+        {onCopy && (
+          <OfflineDisabledWrap message="Copying a routine needs a connection.">
+            <MenuItem icon={IconUsers} onClick={pick(onCopy)}>Copy to&hellip;</MenuItem>
+          </OfflineDisabledWrap>
+        )}
+        {onDuplicate && (
+          <OfflineDisabledWrap message="Duplicating a routine needs a connection.">
+            <MenuItem icon={IconCopy} onClick={pick(onDuplicate)}>Duplicate</MenuItem>
+          </OfflineDisabledWrap>
+        )}
+        {onAddToProgram && (
+          <OfflineDisabledWrap message="Changing a program needs a connection.">
+            <MenuItem icon={IconCalendar} onClick={pick(onAddToProgram)}>Add to a program</MenuItem>
+          </OfflineDisabledWrap>
+        )}
         {editable && (
           <OfflineDisabledWrap message="Editing a routine needs a connection.">
             <ReadOnlyWrap personId={personId}>

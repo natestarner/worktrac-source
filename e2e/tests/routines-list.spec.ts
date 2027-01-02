@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, startNewRoutine, showMyRoutines } from './support/exercises';
+import { addExerciseToRoutine, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, startNewRoutine, showMyRoutines, tapCelebrationAway } from './support/exercises';
 import { openRoutineSort, routineCard, routineNames } from './support/routineCards';
 
 // The routines list hand-off, phase 1 (Duet's loop 1, Dec 20, 2026): a card per routine that opens
@@ -140,7 +140,7 @@ test.describe('routines list', () => {
     await page.getByRole('button', { name: 'Log set' }).click();
     const celebration = prCelebration(page);
     await expect(celebration.getByText('New PR!', { exact: true })).toBeVisible();
-    await celebration.click({ force: true });
+    await tapCelebrationAway(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
   });
 

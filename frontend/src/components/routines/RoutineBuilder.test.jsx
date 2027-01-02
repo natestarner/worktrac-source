@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readRoutinesViews } from '../../lib/routinesView';
 import RoutineBuilder from './RoutineBuilder';
 import { __routineStore } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -12,6 +13,7 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
 import { createRoutine, listRoutines, saveRoutineTargets, updateRoutine } from '../../api/routines';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
+import { facts } from '../../test/facts';
 
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
 // (UPDATE_ROUTINE_DRAFT applying a function to the current draft), with none of the provider's
@@ -309,6 +311,7 @@ describe('RoutineBuilder: saving', () => {
     expect(await screen.findByText('Routines list')).toBeInTheDocument();
     expect(showToast).toHaveBeenCalledWith('Routine saved');
     expect(__routineStore.draft()).toBeNull();
+    expect(readRoutinesViews()[7]).toBe('mine'); // not on Explore or Programs, where the new one isn't
   });
 
   it('sends back the targets a routine already had, in the unit they were written in', async () => {
@@ -320,6 +323,14 @@ describe('RoutineBuilder: saving', () => {
     expect(id).toBe(9);
     expect(request.exercises[0]).toMatchObject({ exerciseId: 1, targetWeight: 185, targetReps: 5, targetUnit: 'kg' });
     expect(request.exercises[1]).toMatchObject({ exerciseId: 3, targetWeight: null, targetReps: null, targetUnit: null });
+  });
+
+  // 2.7's end user test, TMR-F7: two units in one plan read as one.
+  it('shows a target in the household’s unit, in the row and in its box', () => {
+    renderAt('/app/routines/9/edit');
+    expect(screen.getByText('408 lb × 5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Details: Barbell Bench Press/ }));
+    expect(screen.getByLabelText('Target weight: Barbell Bench Press (1 of 2)')).toHaveValue('408');
   });
 
   it('does not pull the person back to the list when they left before the save landed', async () => {
@@ -431,6 +442,17 @@ describe('RoutineBuilder: adding exercises', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add 3 to the routine' }));
     expect(await screen.findByRole('region', { name: 'Routine builder' })).toBeInTheDocument();
     expect(stepNames()).toEqual(['Barbell Bench Press', 'Dumbbell Curl', 'Barbell Back Squat', 'Barbell Bench Press']);
+  });
+
+  it('starts a new search at the top of the list', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    renderAt('/app/routines/new/add');
+    scrollTo.mockClear();
+    window.scrollY = 900;
+    fireEvent.change(within(picker()).getByRole('textbox', { name: 'Search all exercises' }), { target: { value: 'curl' } });
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    window.scrollY = 0;
+    scrollTo.mockRestore();
   });
 
   it('marks each ticked exercise with its place, and unticks on a second tap', async () => {
@@ -636,20 +658,28 @@ describe('RoutineBuilder: family routines', () => {
 
   // Targets are for timed routines (Nate, Dec 6): on a plain one, locked or not, the fields never
   // show, and a locked one has nothing to save.
-  it('adds sets, reps and a weight to a self-paced routine from one quiet row, and clears them', async () => {
+  // Nate, 2027-01-01 ("This is good"): the boxes are there to be found, and it is obvious that nobody has to fill them in.
+  it('says on a self-paced row that sets, weight and reps are optional, and has their boxes open', async () => {
     renderAt('/app/routines/9/edit');
     const open = () => fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
-    expect(screen.getByText('Targets are optional. Without them, Log fills in the weight and reps from last time.')).toBeInTheDocument();
+    expect(screen.getByText('Sets, weight and reps are optional. Without them, Log fills in the weight and reps from last time.')).toBeInTheDocument();
+    expect(screen.getAllByText('Sets, weight and reps (optional)').length).toBeGreaterThan(0);
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Add your targets: Dumbbell Curl (2 of 2)' }));
     const group = () => screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
-    expect(group()).toHaveFocus();
+    expect(within(group()).getByText('Your targets (optional)')).toBeInTheDocument();
+    expect(within(group()).getByRole('group', { name: 'Sets' })).toHaveTextContent('0');
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
+    // Before the alternatives, which fewer people want.
+    expect(group().compareDocumentPosition(screen.getByRole('button', { name: /alternative/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Only looking changes nothing.
+    expect(__routineStore.draft().rows[1]).toMatchObject({ targetWeight: null, targetReps: null });
+    expect(__routineStore.draft().rows[1].targetSetCount ?? null).toBeNull();
     const box = (what) => within(group()).getByLabelText(`Target ${what}: Dumbbell Curl (2 of 2)`);
     fireEvent.change(box('weight'), { target: { value: '45' } });
     fireEvent.change(box('reps'), { target: { value: '12' } });
     fireEvent.click(within(group()).getByRole('button', { name: 'Fewer sets' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('2 sets · 45 lb × 12')).toBeInTheDocument();
+    expect(screen.getByText(facts('2 sets · 45 lb × 12'))).toBeInTheDocument();
     open();
     fireEvent.click(screen.getByRole('switch', { name: 'Different weight and reps each set' }));
     fireEvent.change(box('weight, set 2'), { target: { value: '55' } });
@@ -661,13 +691,17 @@ describe('RoutineBuilder: family routines', () => {
     expect(updateRoutine.mock.calls[0][2].exercises[1]).toMatchObject({ ...set(45), targetSetCount: 2, targetSets: [set(45), set(55)] });
   });
 
-  it('clears a target back to the quiet row', () => {
+  it('clears a target back to empty boxes', () => {
     renderAt('/app/routines/9/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Add your targets/ }));
+    const group = screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
+    fireEvent.change(within(group).getByLabelText(/^Target reps/), { target: { value: '12' } });
+    // The first number typed is for three sets until they say how many.
+    expect(within(group).getByRole('group', { name: 'Sets' })).toHaveTextContent('3');
     fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
-    expect(screen.getByRole('button', { name: /^Add your targets/ })).toHaveFocus();
-    expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
+    expect(group).toHaveFocus();
+    expect(within(group).getByLabelText(/^Target reps/)).toHaveValue('');
+    expect(within(group).getByText('Your targets (optional)')).toBeInTheDocument();
   });
 
   it('clears a target on a timed routine too', () => {
@@ -683,7 +717,7 @@ describe('RoutineBuilder: family routines', () => {
   it('says nothing about filling in from last time on a timed routine', () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
-    expect(screen.queryByText(/Targets are optional/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/optional/)).not.toBeInTheDocument();
   });
 
   it('somebody else’s self-paced routine takes your own targets, with nothing of theirs in them', async () => {
@@ -692,10 +726,10 @@ describe('RoutineBuilder: family routines', () => {
     renderAt('/app/routines/12/edit');
     expect(screen.getByText('Nate manages this routine.', { exact: false })).toHaveTextContent('Open a step to set your targets.');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Add your targets/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More sets' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
-    expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 3 });
+    expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 1 });
   });
 
   it('clears your targets in a self-paced routine back to the plan’s, saving none of them as yours', () => {
@@ -709,6 +743,18 @@ describe('RoutineBuilder: family routines', () => {
     expect(reps()).toHaveValue('10');
     expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
     expect(__routineStore.draft().rows[0]).toMatchObject({ targetWeight: null, targetReps: null });
+  });
+
+  // 2.7's end user test, PRG-F9: a trainer setting a client's numbers read "only for you".
+  it('says whose numbers they are when it is somebody else', () => {
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', earlyAccess: ['family_routines'] },
+      people: [{ id: 7, name: 'Una' }, { id: 8, name: 'Riley', isPrimary: true }],
+      membership: { accountRole: 'MANAGER', personId: 8 },
+    });
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.getByText('The sets and reps are the plan’s. What you change here is only for Una.')).toBeInTheDocument();
   });
 
   it('shows the plan’s reps as the target, and saves only what the person typed', async () => {
@@ -867,8 +913,8 @@ describe('RoutineBuilder: timed routines', () => {
     expect(screen.getByRole('switch', { name: 'Timed' })).toBeChecked();
     expect(screen.getByText('About 9 min')).toBeInTheDocument();
     expect(screen.getByText('plus 2 untimed steps')).toBeInTheDocument();
-    expect(screen.getByText('6:00 · Easy pace')).toBeInTheDocument();
-    expect(screen.getByText('Until done · 135 lb × 10')).toBeInTheDocument();
+    expect(screen.getByText(facts('6:00 · Easy pace'))).toBeInTheDocument();
+    expect(screen.getByText(facts('Until done · 135 lb × 10'))).toBeInTheDocument();
     expect(screen.getByText('No time set')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rest 1:00 after Run (1 of 3)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rest 1:30 after Barbell Bench Press (2 of 3)' })).toBeInTheDocument();
@@ -1234,6 +1280,19 @@ describe('RoutineBuilder: circuits', () => {
     ]);
   });
 
+  it('adds each exercise to the section it was ticked in', async () => {
+    open(list);
+    press('Add exercises');
+    press('Cable Row');
+    press('Cool-down', within(screen.getByRole('group', { name: 'Add to section' })));
+    press('Dumbbell Curl');
+    // Only how many on the button: a list of places ran off both its ends (2.7's end user test, RTN-F6).
+    expect(screen.getByRole('button', { name: 'Add 2 exercises: 1 to workout, 1 to cool-down' })).toHaveTextContent(/^Add 2 exercises$/);
+    press('Add 2 exercises: 1 to workout, 1 to cool-down');
+    expect(box('Cool-down').getAllByRole('listitem')).toHaveLength(1);
+    expect((await saved()).exercises.slice(-2).map((e) => [e.exerciseId, e.section])).toEqual([[4, 'main'], [3, 'cooldown']]);
+  });
+
   it('keeps the ways into a self-paced workout before its cool-down', () => {
     const [first, second, third] = gym.exercises;
     const loop = { ...gym, circuits: [{ id: 5, name: null, rounds: 3 }] };
@@ -1363,7 +1422,7 @@ describe('RoutineBuilder: circuits', () => {
     press('More sets');
     expect(screen.getByRole('button', { name: /^Rest between sets/ })).toBeInTheDocument();
     press('Done');
-    expect(screen.getByText('3 sets · 0:40')).toBeInTheDocument();
+    expect(screen.getByText(facts('3 sets · 0:40'))).toBeInTheDocument();
     expect((await saved()).circuits.map((c) => c.rounds)).toEqual([1, 3, 1]);
   });
 
@@ -1624,7 +1683,7 @@ describe('RoutineBuilder: circuits', () => {
     open(gym);
     superset('Barbell Bench Press', 'Barbell Back Squat');
     press('Details: Barbell Bench Press (2 of 3)');
-    press('Add your targets: Barbell Bench Press (2 of 3)');
+    expect(screen.getAllByText('Weight and reps (optional)').length).toBeGreaterThan(0);
     const targets = within(screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (2 of 3)' }));
     expect(targets.queryByText('Sets')).not.toBeInTheDocument();
     expect(targets.getByText('Every round')).toBeInTheDocument();
@@ -1713,6 +1772,35 @@ describe('RoutineBuilder: tags', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
+  });
+});
+
+// Nate, 2027-01-01: the routine and the program's copy of it look the same, and a week can have numbers of its own.
+describe('RoutineBuilder: a routine and the program it is in', () => {
+  afterEach(() => {
+    mockPrograms = [];
+  });
+  const copy = { ...push, id: 90, programId: 3, listedRoutineId: 9, exercises: push.exercises.map((e, i) => ({ ...e, id: i + 1 })) };
+  const program = { id: 3, name: 'Strong Winter', editable: true, workouts: [{ id: 21, week: 2, routineId: 90, targets: [{ stepId: 1, targetWeight: 200 }] }] };
+
+  it('says which program has a copy that stays as it is', () => {
+    mockPrograms = [program];
+    useRoutines.mockReturnValue({ ...routinesAnswer({ routines: [push, copy], loading: false, refetch: vi.fn() }), everyRoutine: [push, copy] });
+    renderAt('/app/routines/9/edit');
+    expect(builder()).toHaveTextContent('Strong Winter has its own copy and stays as it is.');
+  });
+
+  it('points to the week’s own numbers, and says where a replaced exercise needs its weight', () => {
+    mockPrograms = [program];
+    useRoutines.mockReturnValue({ ...routinesAnswer({ routines: [push], loading: false, refetch: vi.fn() }), everyRoutine: [push, copy] });
+    renderAt('/app/routines/90/edit', { ownNumbersIn: 2 });
+    expect(screen.getByRole('link', { name: 'change those in the program' })).toHaveAttribute('href', '/app/routines/program/3/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Replace: / }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Replace Barbell Bench Press' }));
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Search all exercises' }), { target: { value: 'cable' } });
+    fireEvent.click(sheet.getByRole('button', { name: /Cable Row/ }));
+    expect(builder()).toHaveTextContent('Week 2 has its own numbers: set the new weight there too.');
   });
 });
 

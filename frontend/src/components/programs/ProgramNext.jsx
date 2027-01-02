@@ -18,7 +18,7 @@ import { useProgramActions } from './useProgramActions';
 //
 // Finished, it says so until they start it again or put it away.
 export default function ProgramNext({ program, routines, personId, exerciseById, onOpen, onOpenRoutine, onStart, unsavedRoutineId = null, joinableGroups = null }) {
-  const { goTo, startOver, stop } = useProgramActions(personId, program);
+  const { repeat, startOver, stop } = useProgramActions(personId, program);
   const plan = planOf(program);
   const { next } = plan;
   const routine = next && routines.find((r) => r.id === next.workout.routineId);
@@ -26,6 +26,8 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
 
   const day = nextDay(program);
   const away = weeksAway(plan);
+  // The week they were in, never one they haven't begun: the last with something done in it, up to this one.
+  const again = plan.weeks.slice(0, plan.weeks.indexOf(plan.current) + 1).reverse().find((week) => week.done > 0);
   const group = joinableGroups?.get(String(routine?.id));
   return (
     <section className="program-next" aria-label={program.name}>
@@ -40,10 +42,10 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
         <Card className="program-over">
           <div>
             <div className="program-over-title">Program finished</div>
-            <div className="program-row-sub">{count(plan.done, 'workout')} done</div>
+            <div className="program-row-sub">{plan.total === 0 ? 'Every workout skipped' : `${count(plan.done, 'workout')} done`}</div>
           </div>
           <div className="program-over-actions">
-            <Button size="sm" onClick={startOver}>Do it again</Button>
+            <Button size="sm" onClick={() => startOver()}>Do it again</Button>
             <OfflineDisabledWrap message="Closing a program needs a connection.">
               <Button size="sm" variant="quiet" onClick={() => stop()}>Close</Button>
             </OfflineDisabledWrap>
@@ -63,15 +65,15 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
           {group && <JoinRow group={group} personId={personId} />}
         </RoutineCard>
       )}
-      {away && (
+      {away && again && (
         <div className="program-away">
           <span>{awayText(away)}</span>
           <button
             type="button"
             className="picker-all-link pressable"
-            onClick={() => goTo(next)}
+            onClick={() => repeat(again)}
           >
-            Repeat week {next.weekNumber}
+            Repeat week {again.number}
           </button>
         </div>
       )}

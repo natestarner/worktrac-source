@@ -27,7 +27,7 @@ const reps = (page: Page) => page.getByRole('textbox', { name: /^Reps/ });
 async function addTargets(page: Page, name: string) {
   await routineBuilder(page).getByRole('button', { name: new RegExp(`^Details: ${name}`) }).click();
   const sheet = page.getByRole('dialog', { name });
-  await sheet.getByRole('button', { name: /^Add your targets/ }).click();
+  for (const _ of [1, 2, 3]) await sheet.getByRole('button', { name: 'More sets' }).click();
   return sheet;
 }
 
@@ -46,7 +46,7 @@ forEachConnectivityMode<void>('a self-paced routine starts each set at its targe
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, [BENCH, PRESS]);
-    await expect(builder.getByText(/^Targets are optional\./)).toBeVisible();
+    await expect(builder.getByText(/^Sets, weight and reps are optional\./)).toBeVisible();
 
     // Bench: two sets, each its own numbers.
     const bench = await addTargets(page, BENCH);

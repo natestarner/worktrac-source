@@ -84,8 +84,8 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        passwordResetService.confirmReset(request);
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest servletRequest) {
+        passwordResetService.confirmReset(request, ClientIpResolver.resolveClientIp(servletRequest));
     }
 
     @PostMapping("/resend-reset-code")

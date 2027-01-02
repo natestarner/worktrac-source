@@ -1,6 +1,6 @@
 import { leaveAccountPages } from './accountPages';
 import { APIRequestContext, Page, expect } from '@playwright/test';
-import { prCelebration } from './exercises';
+import { dismissPrCelebration } from './exercises';
 import { waitForOutboxDrain, waitForQueryCachePersist } from './offline';
 
 // The History sync's promise, checked at the end of every parity spec: once connectivity is back and
@@ -15,11 +15,7 @@ import { waitForOutboxDrain, waitForQueryCachePersist } from './offline';
 // Not a connectivity branch and not sync chrome: it asserts the result, in every mode alike.
 export async function expectHistoryMatchesServer(page: Page, request: APIRequestContext, { drainTimeout }: { drainTimeout?: number } = {}) {
   // A PR celebration left up by the spec would sit over the tab bar.
-  const celebration = prCelebration(page);
-  if (await celebration.isVisible()) {
-    await celebration.click({ force: true });
-    await expect(celebration).toBeHidden();
-  }
+  await dismissPrCelebration(page);
   // Every sync the app makes from here on, for the failure message: "the app never asked" and "the
   // app asked and was told the wrong thing" are different bugs, and this is what tells them apart.
   const syncLog: string[] = [];

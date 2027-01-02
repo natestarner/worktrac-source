@@ -15,6 +15,7 @@ import { listImports } from '../../api/dataImport';
 import { getHistory, getHistoryWindow } from '../../api/sessions';
 import { getSubscription } from '../../api/billing';
 import { queryKeys } from '../../api/queryKeys';
+import { facts } from '../../test/facts';
 
 // Every setting here is household-wide -- no dependence on which person is active. The rest timer
 // is per-person but shown for everyone at once, persisted account-side (not localStorage).
@@ -50,6 +51,9 @@ vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepper
 vi.mock('../../api/reminders', () => ({ getTrainerMessages: vi.fn(), setTrainerMessages: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ activePersonId: 7 }) }));
+let mockPrograms = [];
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: mockPrograms }) }));
 vi.mock('../../hooks/useTags', () => ({ useTags: vi.fn() }));
 
 // The Data card participates in the query cache (an undo invalidates everything derived from
@@ -100,6 +104,23 @@ describe('AppSettingsTab tag management', () => {
 
     await waitFor(() => expect(createTag).toHaveBeenCalledWith('Legs'));
     expect(refetchTags).toHaveBeenCalled();
+  });
+
+  // NUM-F14: "1045 sets", and "the 2 sets and 0 workouts it added" for a file that only added to workouts there.
+  it('says what an import brought, and leaves out workouts where it made none', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Sam' }], refreshPeople: vi.fn() });
+    listImports.mockResolvedValue([
+      { id: 1, filename: 'all.csv', personName: 'Sam', createdAt: '2026-12-30T12:00:00Z', setCount: 1045, sessionCount: 191 },
+      { id: 2, filename: 'two.csv', personName: 'Sam', createdAt: '2026-12-30T12:00:00Z', setCount: 2, sessionCount: 0 },
+    ]);
+    renderTab('data');
+    expect(await screen.findByText(facts(/· 1,045 sets$/))).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Undo' })) fireEvent.click(button);
+    expect(openConfirm.mock.calls.map(([words]) => words.split(' it added')[0])).toEqual([
+      'This removes the 1,045 sets and 191 workouts', 'This removes the 2 sets',
+    ]);
   });
 
   it('no longer renders an exercises section', () => {
@@ -530,7 +551,7 @@ describe('AppSettingsTab as a member', () => {
 // Pro's member-visibility toggle. The privacy claim on the pricing page is only as good as who is
 // allowed to change it, so most of this is about who does NOT see the control.
 describe('AppSettingsTab member visibility', () => {
-  const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant' };
+  const PRO_VOCAB = { account: 'practice', owner: 'trainer', member: 'client', manager: 'assistant', group: 'group' };
 
   function signedInAs(accountRole, account) {
     useAuth.mockReturnValue({
@@ -604,6 +625,19 @@ describe('AppSettingsTab member visibility', () => {
 
     await waitFor(() => expect(setMemberVisibility).toHaveBeenCalledWith(false));
     expect(openConfirm).not.toHaveBeenCalled();
+  });
+
+  // Nate, 2027-01-01: it took a running program off the clients' screens without a word.
+  it('says first who loses sight of a group program', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: true, vocab: PRO_VOCAB });
+    mockPrograms = [{ family: true, people: [7, 8] }, { family: false, people: [9] }];
+    renderTab('privacy');
+    fireEvent.click(screen.getByRole('button', { name: 'Client privacy Private' }));
+    mockPrograms = [];
+    expect(openConfirm).toHaveBeenCalledWith('2 people are doing a group program. It’s hidden while this is Private.', expect.any(Function), expect.objectContaining({ title: 'Change to Private?' }));
+    expect(setMemberVisibility).not.toHaveBeenCalled();
   });
 
   // Clicking the state you are already in is a no-op rather than a redundant round trip -- the

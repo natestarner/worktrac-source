@@ -3,7 +3,7 @@
 // page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
-import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers, warmupsAsSets } from './formulas';
+import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers, targetIn, warmupsAsSets } from './formulas';
 import { isFromTimedRoutine, lastKnownNumbers } from './exerciseSummaryFromHistory';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
@@ -195,7 +195,7 @@ function aimsOf(step, exercise, unit, loop, isNew) {
   const group = loop ? { sets: loop.rounds, ...(loop.around ? { loop: loop.steps[0] } : {}) } : {};
   if (!target) return { target: null, ...group };
   return {
-    target: stepTargetText(step, exercise, loop?.rounds) || null,
+    target: stepTargetText(targetIn(step, unit), exercise, loop?.rounds) || null,
     sets: target.count,
     aims: target.sets.map((t) => ({
       weight: t.targetWeight == null ? null : inUnit(t.targetWeight, t.targetUnit, unit),
@@ -229,7 +229,7 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew,
       // An untimed routine's target also says how many sets and what each starts from, which the Watch
       // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
       // that is for every set.
-      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i), isNew(step.exerciseId))),
+      ...(isTimedRoutine(routine) ? { target: formatTarget(targetIn(step, unit)) } : aimsOf(step, exercise, unit, loopAt(routine, i), isNew(step.exerciseId))),
       ...(sectionOf(step) === WARMUP ? { warmup: true } : {}),
       ...noteOf(step.note),
       ...(others.length ? { others } : {}),

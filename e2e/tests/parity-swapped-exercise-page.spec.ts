@@ -67,6 +67,8 @@ forEachConnectivityMode<void>('an exercise swapped in and saved without reps ope
     await programOnLog(page, PROGRAM).getByRole('button', { name: /^Start/ }).click();
     await player(page).getByRole('button', { name: /^Swap/ }).click();
     await page.getByRole('dialog', { name: `Swap ${PLANNED}` }).getByRole('button', { name: new RegExp(`^${DONE}`) }).click();
+    // The clock waited for the pick, and goes on with a tap (Nate, 2027-01-01).
+    await player(page).getByRole('button', { name: 'Resume', exact: true }).click();
     await openNumbers(page);
     await numbersPage(page).getByRole('button', { name: new RegExp(`^${WITH_REPS}`) }).click();
     const line = page.getByRole('dialog', { name: WITH_REPS });
@@ -74,6 +76,7 @@ forEachConnectivityMode<void>('an exercise swapped in and saved without reps ope
     await line.getByRole('button', { name: 'Done', exact: true }).click();
     await closeNumbers(page);
     await finishRoutine(page);
+    await page.getByRole('dialog', { name: 'Program finished' }).getByRole('button', { name: 'Done', exact: true }).click();
     await waitForOutboxDrain(page);
     await openSection(page, 'History', /\/app\/history$/);
     // Saved as what was done, and not as what was planned.

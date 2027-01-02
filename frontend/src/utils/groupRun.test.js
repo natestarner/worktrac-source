@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYING, REVIEW, back, catchUp, createRun, currentPeople, done, end, pause, presentAt, skip, viewOf } from './timedPlay';
+import { PLAYING, REVIEW, back, catchUp, createRun, currentPeople, done, end, pause, presentAt, removePerson, skip, viewOf } from './timedPlay';
 import { metaText } from '../components/timed/playText';
 import {
   applySnapshot,
@@ -157,6 +157,18 @@ describe('who the follower is in the run', () => {
     expect(f.results).toEqual({});
   });
 
+  // The end card said 2 minutes, History 1 (TMR-F4).
+  it('begins the workout of somebody added partway when they were added, and of one who joins when they do', () => {
+    const run = starterRun();
+    const added = { ...run, people: run.people.map((p) => (p.personId === 2 ? { ...p, startedAt: new Date(T0 + 49_000).toISOString() } : { ...p, startedAt: new Date(T0).toISOString() })) };
+    const began = (r, person) => followerRunFrom({
+      snapshot: snapshotOf(r, STARTER_OFFSET), offsetMs: FOLLOWER_OFFSET, groupKey: 'g1', personId: person, runKey: 'r', now: followerNow(T0 + 60_000),
+    }).people[0].startedAt;
+    expect(began(added, 2)).toBe(new Date(followerNow(T0 + 49_000)).toISOString());
+    expect(began(run, 2)).toBe(new Date(followerNow(T0)).toISOString());
+    expect(began(run, 9)).toBe(new Date(followerNow(T0 + 60_000)).toISOString());
+  });
+
   it('keeps a set already saved from the Log page for a step', () => {
     const run = starterRun();
     let f = follow(run, T0 + 1000);
@@ -284,6 +296,14 @@ describe('what each phone says about the others', () => {
     expect(lines[3].state).toBe('invited');
   });
 
+  it('waits for nobody who dropped out here before they came', () => {
+    const invited = { ...view, members: [{ personId: 2, invitedAt: at(1) }] };
+    const lines = (run) => followerLines(invited, run, { heardAt: 5000, now: 5000, nameOf }).map((l) => l.text);
+    const run = starterRun();
+    expect(lines(run)).toEqual(['Invited, not here yet']);
+    expect(lines(removePerson(run, 2, T0 + 1000))).toEqual([]);
+  });
+
   // Duet, 2026-12-18 (F3): both phones on step 2, the starter's still said "Step 1" for seconds,
   // because it read the follower's last report. A following phone plays the starter's step.
   it("gives someone following this phone's step, not their last report", () => {
@@ -366,13 +386,13 @@ describe('what each phone says about the others', () => {
   it('a following phone says it can\'t reach the starter after a few seconds, until it offers to carry on', () => {
     expect(starterQuietText(NOT_CONNECTED_MS, 'Dad')).toBeNull();
     expect(starterQuietText(NOT_CONNECTED_MS + 1, 'Dad')).toBe(
-      "Can't reach Dad's phone right now. Your timer is still going.",
+      "Can’t reach Dad’s phone right now. Your timer is still going.",
     );
     expect(starterQuietText(STARTER_SILENT_MS + 1, 'Dad')).toBeNull();
   });
 
   it('never says the timer is going while the run is paused (Duet, Dec 17)', () => {
-    expect(starterQuietText(NOT_CONNECTED_MS + 1, 'Dad', { paused: true })).toBe("Can't reach Dad's phone right now.");
+    expect(starterQuietText(NOT_CONNECTED_MS + 1, 'Dad', { paused: true })).toBe("Can’t reach Dad’s phone right now.");
     expect(starterGoneNote({ paused: true })).toBe('You can run the rest yourself.');
     expect(starterGoneNote()).toBe('Your timer is still going. You can run the rest yourself.');
   });

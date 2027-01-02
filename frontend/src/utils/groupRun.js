@@ -29,7 +29,7 @@
 // present (so the log stays whole), off its lanes and review (timedPlay.js#currentPeople).
 
 import { metaText } from '../components/timed/playText';
-import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf } from './timedPlay';
+import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf, withPersonSteps } from './timedPlay';
 
 export const SNAPSHOT_VERSION = 1;
 
@@ -110,6 +110,8 @@ export function snapshotOf(run, offsetMs = 0) {
       freshWorkout: !!p.freshWorkout,
       away: !!p.away,
       ...(p.program ? { program: p.program } : {}),
+      // Added partway: their own workout began then, not when the routine did.
+      ...(Date.parse(p.startedAt) > run.startedAt ? { startedAt: toServer(Date.parse(p.startedAt), offsetMs) } : {}),
     })),
     log,
     undone,
@@ -135,11 +137,18 @@ export function snapshotPerson(snapshot, personId) {
   return snapshot?.people?.find((p) => String(p.personId) === String(personId) && p.to == null) ?? null;
 }
 
+// When the workout of the person on a following phone began, by this phone's clock: with the routine, or when the
+// starter added them, or now for somebody who joined by themselves.
+export function followerStartedAt(snapshot, personId, offsetMs, now) {
+  const picked = snapshotPerson(snapshot, personId);
+  return picked ? (toLocal(picked.startedAt ?? snapshot.startedAt, offsetMs) ?? now) : now;
+}
+
 // A following phone's run, built from the starter's snapshot. `runKey` is the person's run: the one
 // the starter's phone named for them when they were picked, else a new one (joined without being
 // picked). Someone picked is there from where the starter's run has them (so a late join still
 // reviews the steps before it, from the log); someone who wasn't, from the step on screen.
-export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now, program = null }) {
+export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now, program = null, ownSteps = null }) {
   const picked = snapshotPerson(snapshot, personId);
   const run = {
     v: 1,
@@ -157,7 +166,7 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
         personId,
         runKey,
         groupKey,
-        startedAt: new Date(toLocal(snapshot.startedAt, offsetMs) ?? now).toISOString(),
+        startedAt: new Date(followerStartedAt(snapshot, personId, offsetMs, now)).toISOString(),
         timeZone,
         freshWorkout: !!freshWorkout,
         from: picked ? picked.from : snapshot.seg,
@@ -176,7 +185,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
     status: PLAYING,
     endedAt: null,
     lastActionAt: now,
-    group: { key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null, followedAt: now },
+    // `ownSteps`: theirs (buildPlaySteps), where the starter's phone didn't pick them and so sends none of their targets.
+    group: { ...(ownSteps ? { ownSteps } : {}), key: groupKey, role: 'follower', personId, starterName: starterName ?? null, own: false, left: false, gaps: [], rejoinFrom: null, followedAt: now },
   };
   return applySnapshot(run, snapshot, offsetMs, now);
 }
@@ -190,10 +200,11 @@ export function applySnapshot(run, snapshot, offsetMs, now) {
   const personId = run.group.personId;
   let gaps = run.group.gaps ?? [];
   if (run.group.rejoinFrom != null) gaps = [...gaps, [run.group.rejoinFrom, snapshot.seg]];
+  const { steps } = run.group.ownSteps ? withPersonSteps(snapshot, personId, run.group.ownSteps) : snapshot;
   const base = {
     ...run,
     routineName: snapshot.routineName ?? run.routineName,
-    steps: snapshot.steps,
+    steps,
     rounds: snapshot.rounds ?? 1,
     roundRest: snapshot.roundRest ?? null,
     startedAt: toLocal(snapshot.startedAt, offsetMs),
@@ -308,7 +319,7 @@ export function namesText(names) {
 // (`heardAt`, device time) and the starter's run (for where they are, in the words this phone's own player uses: "Round 2 of 3 · Step 3 of 5"). Times age from the moment the
 // view was heard, so a starter that hears nothing still turns everyone "Not connected".
 //   - invited, not joined yet: "Invited, not here yet" (Duet, Dec 16: the starter had no sign the
-//     invitation went out or whether it was opened);
+//     invitation went out or whether it was opened). Dropped out here, they are not waited for: no line;
 //   - following: "On Sam's phone · Round 2 of 3 · Step 3 of 5", at THIS phone's step: a following phone plays the
 //     starter's step, so its own last report (sent every second, heard here every 2s) only ever lags
 //     it, and read "Step 1" for seconds after both phones were on step 2 (Duet, 2026-12-18, F3). A
@@ -320,8 +331,9 @@ export function namesText(names) {
 //   - quiet for NOT_CONNECTED_MS while following or on their own: "Not connected".
 // `state` is the member's followState, or 'invited'.
 export function followerLines(view, run, { heardAt, now, nameOf }) {
+  const droppedOut = (m) => (run?.people ?? []).some((p) => p.to != null && String(p.personId) === String(m.personId));
   return (view?.members ?? [])
-    .filter((m) => (m.joinedAt && FOLLOW_STATES.includes(m.followState)) || (!m.joinedAt && m.invitedAt))
+    .filter((m) => (m.joinedAt ? FOLLOW_STATES.includes(m.followState) : m.invitedAt && !droppedOut(m)))
     .map((m) => {
       const name = nameOf(m.personId);
       if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
@@ -363,7 +375,7 @@ export function followerStatusText(view, starterName) {
 // "Paused by Nate" over "Your timer is still going").
 export function starterQuietText(silentMs, starterName, { paused = false } = {}) {
   if (silentMs <= NOT_CONNECTED_MS || silentMs > STARTER_SILENT_MS) return null;
-  const reach = `Can't reach ${starterName || 'the starter'}'s phone right now.`;
+  const reach = `Can’t reach ${starterName || 'the starter'}’s phone right now.`;
   return paused ? reach : `${reach} Your timer is still going.`;
 }
 

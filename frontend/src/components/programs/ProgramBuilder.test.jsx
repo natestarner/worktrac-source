@@ -3,12 +3,14 @@ import { onlineManager } from '@tanstack/react-query';
 import { useReducer } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { queryKeys } from '../../api/queryKeys';
 import { createProgram, listPrograms, updateProgram } from '../../api/programs';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
 import { renderWithQuery } from '../../test/queryWrapper';
 import { readRoutinesViews } from '../../lib/routinesView';
 import ProgramBuilder from './ProgramBuilder';
+import { addWorkouts, draftFromProgram } from './programDraft';
 
 vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(), createProgram: vi.fn(), updateProgram: vi.fn() }));
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
@@ -136,7 +138,7 @@ it('names a week, and gives one workout targets of its own', async () => {
   fireEvent.click(button('Done'));
   expect(button(/^Exercise.*3 sets · 95 lb × 5, only this week/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
-  expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('Its own targets');
+  expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('95 lb × 5'); // the numbers, not that it has some (Nate, 2027-01-01)
   fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
   fireEvent.click(button('Replace'));
   expect(screen.getByText('Its own targets are removed.')).toBeInTheDocument();
@@ -160,7 +162,7 @@ it("puts a workout's targets back to the routine's", async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' }));
   fireEvent.click(button(/^Targets for week 1/));
   expect(button(/^Exercise.*4 sets · 5 reps, only this week/)).toBeInTheDocument();
-  fireEvent.click(button('Same as the routine'));
+  fireEvent.click(button('Use the routine’s numbers'));
   expect(button(/^Exercise.*No target$/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
   fireEvent.click(button('Save'));
@@ -182,7 +184,7 @@ it('a week somebody else planned shows its sets and reps, which stay under a per
   fireEvent.blur(weight);
   fireEvent.click(button('Done'));
   expect(button(/^Exercise.*2 sets · 95 lb × 6–8, only this week/)).toBeInTheDocument();
-  fireEvent.click(button('Same as the program'));
+  fireEvent.click(button('Use the program’s numbers'));
   expect(button(/^Exercise.*2 sets · 6–8 reps, only this week/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
   fireEvent.click(button('Save'));
@@ -259,7 +261,7 @@ it('duplicates a week or one routine into the weeks picked, and says when it tak
 it('takes weeks away with their routines in one Undo, however many taps', async () => {
   open('/app/routines/program/3/edit');
   fireEvent.click(await screen.findByRole('button', { name: 'More weeks' }));
-  fireEvent.click(button(/^Duplicate weeks 1–2 into 3/));
+  fireEvent.click(button(/^Duplicate week 1 into 3/));
   fireEvent.click(button('Fewer weeks'));
   expect(showToast.mock.calls.at(-1)[0]).toBe('Removed week 3');
   fireEvent.click(button('Fewer weeks'));
@@ -267,6 +269,25 @@ it('takes weeks away with their routines in one Undo, however many taps', async 
   expect(said).toBe('Removed weeks 2 and 3');
   act(() => action.onClick());
   expect(held.weeks.map((w) => w.rows.map((r) => r.name))).toEqual([['Legs'], ['Push'], ['Legs']]);
+});
+
+// Left behind by the phone's own Back, an unchanged draft showed an old program and couldn't be saved (Nate, 2027-01-01).
+it('opens as the program is today when nothing was changed in it', async () => {
+  const first = open('/app/routines/program/3/edit');
+  await screen.findByRole('textbox', { name: 'Program name' });
+  first.unmount();
+  listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Stronger at Home' }]);
+  open('/app/routines/program/3/edit');
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Program name' })).toHaveValue('Stronger at Home'));
+});
+
+it('says on Cancel that a routine of its own saved meanwhile stays saved', async () => {
+  open('/app/routines/program/3/edit');
+  await screen.findByRole('textbox', { name: 'Program name' });
+  held = { ...held, routinesSaved: ['Legs'] };
+  fireEvent.change(screen.getByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
+  fireEvent.click(button('Cancel'));
+  expect(showToast).toHaveBeenCalledWith('Your changes to Legs are already saved.');
 });
 
 it('asks about weeks still empty before it saves', async () => {
@@ -303,16 +324,31 @@ it('says so when the program is somebody else’s to change', async () => {
 });
 
 // Nate, 2026-12-30: a program always has its own copy of every routine, and any of them can go into another week.
-it('offers what the program has first, then the person’s own, each routine once', async () => {
-  const own = { ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20 };
-  listRoutines.mockResolvedValue([own, routine(2, 'Push'), routine(20, 'Leg Day'), routine(21, 'Pull')]);
+// Nate, 2026-12-31: "If you build a standalone routine, why would it ever be hidden?"
+it('lists every one of the person’s own once, and asks which when the program’s has been edited', async () => {
+  const own = { ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20, exercises: [] };
+  listRoutines.mockResolvedValue([own, routine(2, 'Push'), routine(20, 'Legs'), routine(21, 'Pull')]);
   open('/app/routines/program/3/edit/add');
-  const has = async (group) => within(await screen.findByRole('region', { name: group })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
-  expect((await has('In this program')).map((t) => t.slice(0, 4))).toEqual(['Legs', 'Push']);
-  expect((await has('Your routines')).map((t) => t.slice(0, 4))).toEqual(['Pull']);
-  fireEvent.click(button(/^Legs/));
+  const list = within(await screen.findByRole('region', { name: 'Your routines' }));
+  expect(list.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Push', 'Legs', 'Pull']);
+  expect(button('Legs')).toHaveTextContent('2 versions');
+  fireEvent.click(button('Legs'));
+  const which = within(screen.getByRole('dialog', { name: 'Which Legs?' }));
+  expect(which.getByText('Legs was edited after it was added to this program. So there are two now.')).toBeInTheDocument();
+  expect(which.getByRole('button', { name: /^The one in week 1/ })).toBeInTheDocument();
+  fireEvent.click(which.getByRole('button', { name: /^The one on your Routines tab/ }));
+  expect(button('Legs')).toHaveAttribute('aria-pressed', 'true');
+  expect(button('Legs')).toHaveTextContent('from Routines tab');
+  // Again takes it off, without asking.
+  fireEvent.click(button('Legs'));
+  expect(button('Legs')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(button('Legs'));
+  fireEvent.click(button(/^The one on your Routines tab/));
   fireEvent.click(button('Add 1'));
-  await waitFor(() => expect(held.weeks[1].rows.map((r) => r.routineId)).toEqual([2, 1]));
+  await waitFor(() => expect(held.weeks[1].rows.map((r) => r.name)).toEqual(['Push', 'Legs']));
+  const original = held.weeks[1].rows[1].routineId;
+  expect(original).toBeLessThan(0);
+  expect(held.again).toEqual({ [original]: 20 });
 });
 
 it('asks before saving over what another device changed meanwhile', async () => {
@@ -325,6 +361,33 @@ it('asks before saving over what another device changed meanwhile', async () => 
   expect(updateProgram).not.toHaveBeenCalled();
   await act(async () => mockOpenConfirm.mock.calls[0][1]());
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));
+});
+
+// "Save mine" could never save: the routine was gone (Duet, 2027-01-01, R04).
+it('names a routine somebody else took out meanwhile, and saves without it', async () => {
+  updateProgram.mockResolvedValue(PROGRAM);
+  open('/app/routines/program/3/edit');
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
+  const [{ routineId, name }] = PROGRAM.workouts;
+  const left = PROGRAM.workouts.filter((w) => w.routineId !== routineId);
+  listPrograms.mockResolvedValue([{ ...PROGRAM, workouts: left }]);
+  fireEvent.click(button('Save'));
+  await waitFor(() => expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringContaining('taken out of this program'), expect.any(Function), expect.objectContaining({ title: `Save without ${name}?` })));
+  expect(updateProgram).not.toHaveBeenCalled();
+  await act(async () => mockOpenConfirm.mock.calls[0][1]());
+  expect(updateProgram.mock.calls[0][2].workouts.map((w) => w.routineId)).toEqual(left.map((w) => w.routineId));
+});
+
+// It asked about a change nobody here had made (Duet, 2027-01-01, R06).
+it('follows what somebody else saves until something is changed in it', async () => {
+  const { queryClient: client } = open('/app/routines/program/3/edit');
+  const field = await screen.findByRole('textbox', { name: 'Program name' });
+  const saved = (name) => act(async () => client.setQueryData(queryKeys.programs(7), [{ ...PROGRAM, name }]));
+  await saved('Theirs');
+  await waitFor(() => expect(field).toHaveValue('Theirs'));
+  fireEvent.change(field, { target: { value: 'Mine' } });
+  await saved('Theirs again');
+  expect(field).toHaveValue('Mine');
 });
 
 // One that failed once saved over the next change without a word (Duet, 2027-01-01, R02).
@@ -376,10 +439,25 @@ describe('moving weeks somebody is partway through', () => {
 
   it('says so before it saves, to somebody who jumped to a week', async () => {
     await removeWeek1({ mine: { ...mine, entries } });
-    expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringMatching(/^You are partway/), expect.any(Function), expect.objectContaining({ title: 'Save with the weeks moved?' }));
+    expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringContaining('You are partway through this program.'), expect.any(Function), expect.objectContaining({ title: 'Save anyway?' }));
     expect(updateProgram).not.toHaveBeenCalled();
     await act(async () => mockOpenConfirm.mock.calls[0][1]());
     expect(updateProgram).toHaveBeenCalled();
+  });
+
+  // Nate, 2027-01-01: say so and ask, rather than keep what a save takes away.
+  it('says whose finished workouts a save would take out of the program', async () => {
+    await removeWeek1({ mine: { ...mine, entries: [{ key: 'b', kind: 'DONE', lap: 1, week: 1, workoutId: 11, happenedAt: '2026-12-21T10:00:00Z' }] } });
+    expect(mockOpenConfirm.mock.calls[0][0]).toContain('You have finished workouts in the weeks you’re changing. They stay in History');
+    expect(updateProgram).not.toHaveBeenCalled();
+  });
+
+  // 2.7's end user test, PRG-F3.
+  it('doesn’t say partway through to somebody who has finished it', async () => {
+    const did = (workoutId, key) => ({ key, kind: 'DONE', lap: 1, week: 1, workoutId, happenedAt: '2026-12-22T10:00:00Z' });
+    await removeWeek1({ mine: { ...mine, entries: [...entries, did(11, 'b'), did(12, 'c')] } });
+    expect(mockOpenConfirm.mock.calls[0][0]).toContain('You have finished workouts');
+    expect(mockOpenConfirm.mock.calls[0][0]).not.toContain('partway');
   });
 
   it('asks nothing of somebody whose place is read off the workouts alone', async () => {
@@ -387,4 +465,15 @@ describe('moving weeks somebody is partway through', () => {
     expect(mockOpenConfirm).not.toHaveBeenCalled();
     expect(updateProgram).toHaveBeenCalled();
   });
+});
+
+// 2.7's end user test, RTN-F3: it opened at week 1, and nothing said what was added or that it waits for Save.
+it('opens at the week a routine was just added to, and says it isn’t saved', async () => {
+  held = addWorkouts(draftFromProgram(PROGRAM), draftFromProgram(PROGRAM).weeks[1].key, [routine(1, 'Legs')]);
+  const { key, rows: inWeek } = held.weeks[1];
+  open({ pathname: '/app/routines/program/3/edit', state: { added: { weekKey: key, rowKey: inWeek[1].key } } });
+  expect(await screen.findByRole('button', { name: 'Open week 1' })).toBeInTheDocument();
+  expect(rows()).toEqual(['Push (week 2, 1 of 2)', 'Legs (week 2, 2 of 2)']);
+  expect(screen.getAllByText('Not saved yet')).toHaveLength(1);
+  expect(button('Details: Legs (week 2, 2 of 2)')).toHaveTextContent('LegsNot saved yet');
 });

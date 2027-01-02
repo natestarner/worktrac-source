@@ -2,7 +2,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
-import { nextWorkoutAs } from '../../lib/programEntries';
+import { nextWorkoutAs, startedFrom } from '../../lib/programEntries';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
@@ -15,6 +15,7 @@ import { buildPlaySteps, routinesDoing } from './playSteps';
 export function useJoinRun() {
   const play = useTimedPlay();
   const { startRoutine } = useAppState();
+  const { account } = useAuth();
   return function join(personId) {
     const { run } = play;
     const existing = run.people.find((p) => String(p.personId) === String(personId));
@@ -23,8 +24,10 @@ export function useJoinRun() {
     // Whether a workout is already under way for them, as useRoutineStart asks it.
     const session = queryClient.getQueryData(queryKeys.liveSession(personId));
     const freshWorkout = existing?.freshWorkout ?? !(session && !isSessionEnded(personId, session.id));
-    const program = existing ? existing.program : nextWorkoutAs(queryClient, personId, run.routineId);
+    const program = existing ? existing.program : nextWorkoutAs(queryClient, personId, run.routineId, startedFrom(run.people));
     let steps = null;
+    // Theirs begins now, not when the others started.
+    const startedAt = existing?.startedAt ?? new Date().toISOString();
     if (!existing) {
       // Their own run in their own slice, in the same group, as if they had been ticked at Start.
       startRoutine(run.routineId, {
@@ -32,15 +35,19 @@ export function useJoinRun() {
         freshWorkout,
         key: runKey,
         personId,
-        startedAt: new Date(run.startedAt).toISOString(),
+        startedAt,
         groupKey,
       });
       // Their targets and the exercises they do, which the run was started without.
       const routinesOf = routinesDoing(() => program);
       const theirs = (routinesOf(personId) ?? []).find((r) => r.id === run.routineId);
-      steps = theirs ? buildPlaySteps(theirs, [personId], routinesOf) : null;
+      steps = theirs ? buildPlaySteps(theirs, [personId], routinesOf, undefined, account?.defaultUnit) : null;
     }
-    play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone(), ...(program ? { program } : {}) }, steps);
+    play.addPerson(
+      { personId, runKey, groupKey, freshWorkout, startedAt, timeZone: deviceTimeZone(), ...(program ? { program } : {}) },
+      steps,
+      existing ? null : { routineId: run.routineId, routineName: run.routineName },
+    );
   };
 }
 

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, prCelebration, routineBuilder, routinePicker, tapLogSet, logSetButton, startNewRoutine, showMyRoutines, workoutBar } from './support/exercises';
+import { addExercisesToRoutine, addExerciseToRoutine, dismissPrCelebration, logSetButton, routineBuilder, routinePicker, showMyRoutines, startNewRoutine, tapCelebrationAway, tapLogSet, workoutBar } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
@@ -95,7 +95,7 @@ test.describe('Routines', () => {
     // rather than starting a fresh one -- that is the point of cycling back.
     await tapLogSet(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
 
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
@@ -318,10 +318,9 @@ test.describe('Routines', () => {
     await expect(page.getByText('No routines yet.')).toBeVisible();
   });
 
-  // Copy to... lists the routine's own person too, so a one-person household has it as well: a
-  // second copy to change without rebuilding the first. It is named the way file copies are,
+  // Duplicate: a second copy to change without rebuilding the first. It is named the way file copies are,
   // "Zorp Push (copy)", so the two can be told apart in the list.
-  test('copy a routine to yourself for a second copy to change', async ({ page, request }) => {
+  test('duplicate a routine for a second copy to change', async ({ page, request }) => {
     await registerHousehold(page, request, 'Morgan');
 
     await page.getByRole('link', { name: 'Routines' }).click();
@@ -331,12 +330,7 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: 'Save routine' }).click();
     await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
 
-    await chooseFromRoutineMenu(page, 'Zorp Push', 'Copy to…');
-    const morgan = page.getByRole('checkbox', { name: 'Morgan' });
-    await expect(morgan).toHaveAccessibleDescription('Another copy in this list');
-    await morgan.check();
-    await page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true }).click();
-    await expect(page.getByText('Copied "Zorp Push" to Morgan', { exact: true })).toBeVisible();
+    await chooseFromRoutineMenu(page, 'Zorp Push', 'Duplicate');
     await expect(page.getByText('Zorp Push (copy)', { exact: true })).toBeVisible();
     await expect(page.getByText('Zorp Push', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Start / })).toHaveCount(2);

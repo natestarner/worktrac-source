@@ -56,6 +56,10 @@ function singular(word) {
   return word.slice(0, -1);
 }
 
+// What a movement is done with. Typed in front of a name that says it without ("Dumbbell Hammer Curl" is Hammer
+// Curl, "Cable Lat Pulldown" is Lat Pulldown), it is left out to find that one too (`namedWithout`).
+const EQUIPMENT_WORDS = new Set(['dumbbell', 'barbell', 'kettlebell', 'cable', 'machine', 'band']);
+
 // Text as the search compares it: `full` the folded letters with short forms written out, `words` its
 // words, `singulars` the same words without their plurals.
 function readText(text) {
@@ -87,6 +91,16 @@ function loosened(typed) {
   if (!typed.words.some((word) => LOOSE_WORDS.has(word))) return null;
   const loose = readTerm(typed.words.map((word) => LOOSE_WORDS.get(word) ?? word).join(' '));
   return loose.tokens.length === 0 ? null : loose;
+}
+
+// The exercises whose whole name is what was typed without its equipment: "Hammer Curl" for "Dumbbell Hammer Curl",
+// which otherwise listed only Cross-Body Hammer Curl. ⚠️ Typing in the app only, not the server's copy (an AI app's
+// tool, which stays as it is) nor the Watch's: it only ever adds a result, so cases.json holds for all three.
+function namedWithout(exercises, typed) {
+  const rest = typed.words.filter((_, i) => !EQUIPMENT_WORDS.has(typed.singulars[i]));
+  if (rest.length === 0 || rest.length === typed.words.length) return [];
+  const plain = readTerm(rest.join(' '));
+  return exercises.filter((ex) => isWhole(ex.name, plain));
 }
 
 // How many of the name's words, from `start`, say what was typed, whatever the spacing: "pullups" and
@@ -196,10 +210,20 @@ export function searchExercises(catalog, term) {
   if (typed.tokens.length === 0) return [];
 
   const exercises = searchable(catalog);
-  const found = ranked(exercises, typed);
+  const found = withPlainName(ranked(exercises, typed), exercises, typed);
   if (found.length > 0) return found;
   const loose = loosened(typed);
   return loose ? ranked(exercises, loose) : [];
+}
+
+// Below the names that say all of it, above a match by another name or a muscle. Nothing to add when a whole name is
+// already what was typed.
+function withPlainName(found, exercises, typed) {
+  const tiers = found.map((ex) => rankExercise(ex, typed));
+  if (tiers[0] < 0) return found;
+  const plain = namedWithout(exercises, typed).filter((ex) => rank(ex.name, typed) === null);
+  const names = tiers.filter((tier) => tier < ALIAS_TIER).length;
+  return [...found.slice(0, names), ...plain, ...found.slice(names).filter((ex) => !plain.includes(ex))];
 }
 
 function ranked(exercises, typed) {

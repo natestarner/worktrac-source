@@ -386,7 +386,10 @@ export default function ConfigureExerciseModal({
       {choosingPlates && (
         <>
           <p className="household-plates-note">One list for everyone here.</p>
-          <HouseholdPlates onSaved={closePlates} />
+          <HouseholdPlates />
+          <Button variant="dark" onClick={closePlates} fullWidth>
+            Done
+          </Button>
         </>
       )}
       <div hidden={choosingPlates}>
@@ -550,8 +553,8 @@ export default function ConfigureExerciseModal({
                 maxWidth: '100%',
                 overflowWrap: 'anywhere',
                 textAlign: 'left',
-                border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-border)'}`,
-                background: active ? 'var(--color-accent)' : 'var(--color-surface)',
+                border: `1px solid ${active ? 'var(--color-accent-strong)' : 'var(--color-border)'}`,
+                background: active ? 'var(--color-accent-strong)' : 'var(--color-surface)',
                 color: active ? '#fff' : 'var(--color-text)',
                 fontSize: 13,
                 fontWeight: 700,

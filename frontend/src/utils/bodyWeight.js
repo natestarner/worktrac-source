@@ -4,6 +4,9 @@ import { fromLb, toLb } from './formulas';
 // Body weight: { date, weight, unit } entries, one a day. No goal, no BMI, and no better or worse anywhere:
 // Huddle doesn't know which way somebody wants it to go.
 
+// Nobody weighs more: a slipped decimal point (1776 for 177.6), which would flatten the whole chart.
+export const MOST_BODY_WEIGHT = { lb: 1500, kg: 700 };
+
 // `list` (newest first) with `writes` done to it, in the order they were made. A write with no weight removes its day.
 export function withWrites(list, writes) {
   if (writes.length === 0) return list;

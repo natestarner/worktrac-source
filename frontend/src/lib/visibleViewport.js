@@ -31,7 +31,8 @@
 // the keyboard (`Keyboard.resize: "native"`), so the visual viewport simply equals the window and
 // the properties describe the same box `inset: 0` already did.
 
-const FIELD = 'input, textarea, select, [contenteditable="true"]';
+// A tick box brings no keyboard up, so it is no field here: focused on opening, it scrolled the sheet down past its top.
+const FIELD = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]';
 // Breathing room kept between a revealed field and whatever edge it was revealed past, so its
 // focus ring (drawn outside the border) is not clipped by that edge.
 const EDGE_PX = 12;

@@ -1,6 +1,6 @@
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, endWorkout, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
+import { dismissPrCelebration, endWorkout, pickExercise, prCelebration, setStepperPair, tapCelebrationAway, tapLogSet } from './support/exercises';
 import { holdNetwork } from './support/faults';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -76,8 +76,7 @@ async function endWorkoutMidSave(page: Page, request: APIRequestContext, exercis
   // an overlay that arrives a beat later sits animating over the End confirm.
   const celebration = prCelebration(page);
   await expect(celebration).toBeVisible();
-  await celebration.click({ force: true });
-  await expect(celebration).toBeHidden();
+  await tapCelebrationAway(page);
   await expect.poll(() => heldCreate.held()).toBe(1);
 
   const heldEnd = await holdNetwork(page, /\/api\/people\/\d+\/sessions\/live\/end$/);

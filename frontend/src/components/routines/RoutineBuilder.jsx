@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import TagsRow, { TagsSheet, hasOwnTags, tagsLine } from './TagsRow';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -17,11 +17,15 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
+import { keepRoutinesView } from '../../lib/routinesView';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { namesText } from '../../utils/groupRun';
+import { programBuilderPath } from '../programs/programRoutes';
 import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { formatRestTime } from '../../utils/datetime';
+import { targetIn } from '../../utils/formulas';
 import {
   CIRCUIT_ROUNDS_MAX,
   COUNTDOWN,
@@ -46,6 +50,7 @@ import {
   roundsAt,
   roundsOf,
   routineTotalLines,
+  sectionOf,
   stepSummary,
   stepTargetText,
   withStepDefaults,
@@ -54,6 +59,7 @@ import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Switch from '../shared/Switch';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import Facts from '../shared/Facts';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
 import SectionLabel from '../shared/SectionLabel';
@@ -71,10 +77,10 @@ import MoreOptions from './MoreOptions';
 import SettingButton, { AddRow } from './SettingButton';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
-import { SetTargets, TimedTargets } from './StepTargets';
+import { SetTargets, TimedTargets, optionalTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 import { refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
-import { addWorkouts, carryReplaced, changeRoutine, editedRoutine, isWaitingFor } from '../programs/programDraft';
+import { addWorkouts, carryReplaced, changeRoutine, draftRoutines, editedRoutine, isWaitingFor } from '../programs/programDraft';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
 import {
@@ -201,7 +207,8 @@ export default function RoutineBuilder() {
   const queryClient = useQueryClient();
 
   const routineId = route?.routineId ?? null;
-  const routine = routineId == null ? null : routines.find((r) => r.id === routineId) ?? null;
+  // Below 0: a program's further copy of a listed one, before its first save (programDraft.js, `again`).
+  const routine = routineId == null ? null : [...routines, ...(routineId < 0 ? draftRoutines(programDraft, listed) : [])].find((r) => r.id === routineId) ?? null;
   const usable = isUsableDraft(routineDraft);
   // Changing a routine of the person's own for the program being built. It is that program's copy that changes, with
   // the program's save, so nothing here goes to the server, and it is another draft than the routine's own.
@@ -225,11 +232,15 @@ export default function RoutineBuilder() {
     };
   }, []);
 
+  // Opened again with nothing changed in it, it is the routine as it is today (ProgramBuilder.jsx, the same).
+  const openingRef = useRef(true);
+
   // Start this page's draft when there isn't one for it: from the routine being edited (once the
   // list has it), or empty for a new one. A draft with changes for some OTHER routine is never
   // replaced here -- the page goes back to that draft instead (below).
   useEffect(() => {
     if (leavingRef.current || !route || draftHere || draftElsewhereDirty) return;
+    if (routineId == null || routine) openingRef.current = false; // made from it just now
     if (routineId == null) setRoutineDraft(draftFromRoutine(null));
     else if (!routine) return;
     else if (forProgram) setRoutineDraft(programDraft.changed?.[routineId]?.draft ?? draftForProgram(routine));
@@ -240,6 +251,12 @@ export default function RoutineBuilder() {
     if (leavingRef.current || !draftElsewhereDirty) return;
     navigate(builderPath(routineDraft.routineId), { replace: true, state: builderState(routineDraft) });
   }, [draftElsewhereDirty, routineDraft, navigate]);
+
+  useEffect(() => {
+    if (!openingRef.current || !draft || !routine) return;
+    openingRef.current = false;
+    if (!forProgram && !isDraftDirty(draft)) setRoutineDraft(draftFromRoutine(routine));
+  }, [draft, routine, forProgram, setRoutineDraft]);
 
   // An exercise made offline gets its real id when it is saved, and the catalog's row changes to it then: the
   // draft's row follows, or it loses its name and picture.
@@ -294,6 +311,7 @@ export default function RoutineBuilder() {
       goBack();
       return;
     }
+    keepRoutinesView(activePersonId, 'mine'); // where the routine is, whichever list was last open there
     navigate(ROUTINES_PATH, { replace: true });
     window.scrollTo(0, 0);
   }
@@ -324,6 +342,8 @@ export default function RoutineBuilder() {
         const replaced = replacedSteps(draft, saved, exerciseOf);
         // The program it was opened from may still hold each week's numbers under the old exercise.
         if (replaced.length > 0) updateProgramDraft((d) => carryReplaced(d, draft.routineId, replaced));
+        // For Cancel there, which doesn't take this back.
+        if (location.state?.fromProgram) updateProgramDraft((d) => ({ ...d, routinesSaved: [...new Set([...(d.routinesSaved ?? []), saved.name])] }));
       }
       leavingRef.current = true;
       clearRoutineDraft();
@@ -392,12 +412,15 @@ export default function RoutineBuilder() {
     else navigate(builderPath(routineId), { replace: true, state: { fromProgram: location.state?.fromProgram } });
   }
 
-  function handleAdd(exerciseIds, section, into) {
-    updateRoutineDraft((d) => {
-      const own = into === OWN || (into == null && !d.timed);
-      const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : own ? plainEnd(d) : endOf(d, into);
-      return withoutEmpty(appendExercises(next, exerciseIds, exerciseOf, section, circuitId));
-    });
+  // `groups`: [{ section, ids }], each exercise in the section it was ticked for. `into` is the Workout's circuit.
+  function handleAdd(groups, into) {
+    updateRoutineDraft((draftNow) =>
+      groups.reduce((d, { section, ids }) => {
+        const own = into === OWN || (into == null && !d.timed);
+        const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : own ? plainEnd(d) : endOf(d, into);
+        return withoutEmpty(appendExercises(next, ids, exerciseOf, section, circuitId));
+      }, draftNow),
+    );
     setExercisesError(null);
     closeAddScreen();
   }
@@ -503,12 +526,18 @@ export default function RoutineBuilder() {
 
   // Inside a program: whose, and the person's own routine that this leaves alone.
   const programName = forProgram ? programDraft.name.trim() || 'this program' : routine?.programId == null ? null : (programs.find((p) => p.id === routine.programId)?.name ?? null);
+  const programLink = !forProgram && programs.find((p) => p.id === routine?.programId)?.editable ? programBuilderPath(routine.programId) : null;
+  // Weeks with a weight of their own for an exercise replaced here: theirs goes with it, and is set there (Nate, 2027-01-01).
+  const replacedIds = new Set(draft.rows.flatMap((row) => (row.stepId == null && row.replaces ? [row.replaces.stepId] : [])));
+  const uses = forProgram ? programDraft.weeks.flatMap((w, i) => w.rows.map((r) => ({ ...r, week: i + 1 }))) : (programs.find((p) => p.id === routine?.programId)?.workouts ?? []);
+  const needWeight = uses.filter((w) => w.routineId === routineId && w.targets?.some((t) => replacedIds.has(t.stepId) && (t.targetWeight != null || t.targetSets?.length > 0)));
   const original = programName && (forProgram ? routine : listed.find((r) => r.id === routine.listedRoutineId));
 
   return (
     <BuilderPage
       draft={draft}
-      inProgram={programName && { name: programName, staysAsIs: original?.name ?? null }}
+      inProgram={programName && { name: programName, staysAsIs: original?.name ?? null, ownNumbersIn: programLink && location.state?.ownNumbersIn, link: programLink, needWeight: [...new Set(needWeight.map((w) => w.week))] }}
+      copiedTo={programName || routineId == null ? [] : programs.filter((p) => routines.some((r) => r.programId === p.id && r.listedRoutineId === routineId)).map((p) => p.name)}
       saveLabel={forProgram ? 'Done' : 'Save'}
       targetsLabel={targetsLabel}
       // Already Family stays switchable off, wherever the household now stands.
@@ -583,6 +612,7 @@ export default function RoutineBuilder() {
 function BuilderPage({
   draft,
   inProgram,
+  copiedTo,
   saveLabel,
   targetsLabel,
   showFamilySwitch,
@@ -780,6 +810,7 @@ function BuilderPage({
       <StepRow
         key={row.key}
         row={row}
+        unit={defaultUnit}
         index={index}
         total={rows.length}
         rounds={roundsAt(draft, row)}
@@ -851,6 +882,18 @@ function BuilderPage({
             <p className="routine-builder-where">
               Changes every week of <strong>{inProgram.name}</strong>.
               {inProgram.staysAsIs && ` ${inProgram.staysAsIs} on your Routines tab stays as it is.`}
+              {inProgram.needWeight.length > 0 && ` Week${inProgram.needWeight.length === 1 ? '' : 's'} ${namesText(inProgram.needWeight)} ${inProgram.needWeight.length === 1 ? 'has its' : 'have their'} own numbers: set the new weight there too.`}
+              {inProgram.ownNumbersIn && inProgram.needWeight.length === 0 && (
+                <>
+                  {` Week ${inProgram.ownNumbersIn} has its own numbers: `}
+                  <Link to={inProgram.link} className="help-inline-link">change those in the program</Link>.
+                </>
+              )}
+            </p>
+          )}
+          {copiedTo.length > 0 && (
+            <p className="routine-builder-where">
+              <strong>{namesText(copiedTo)}</strong> {copiedTo.length === 1 ? 'has its' : 'have their'} own copy and {copiedTo.length === 1 ? 'stays as it is' : 'stay as they are'}.
             </p>
           )}
           {/* One card of rows (N20): its tags, once the person has some of their own (until then they are under
@@ -939,7 +982,7 @@ function BuilderPage({
                 {/* Nate, 2026-12-25: a "tasteful little note" that a self-paced routine with no targets
                     still fills in. Not on a timed one, whose player shows only the targets it has. */}
                 <p className="routine-targets-note">
-                  Targets are optional. Without them, Log fills in the weight and reps from last time.
+                  Sets, weight and reps are optional. Without them, Log fills in the weight and reps from last time.
                 </p>
                 <SelfPacedBoxes
                   groups={shown}
@@ -1130,7 +1173,7 @@ function circuitChoices(draft, nameOf, asked) {
 // every scroll) and the arrow keys. The rest of the row is ONE button that opens the step's editor,
 // named "Details: {name} (3 of 7)" like the chevron it replaced. Under it, on a timed routine, the
 // rest after the step once it has one ("Rest 0:15"; until then it is set from the sheets), inside the same list item so it moves with its step.
-function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, own, onPickAfter, onOpen, onPickTime, onMoveByKey }) {
+function StepRow({ row, unit, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, own, onPickAfter, onOpen, onPickTime, onMoveByKey }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.key,
     disabled: locked,
@@ -1143,10 +1186,11 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const aimed = aimedRow(row);
+  const aimed = targetIn(aimedRow(row), unit);
   // "3 sets · 1:00 · rest 0:30 between", for one on its own.
   const [setCount, between] = own ? ownSets(rounds, roundRestOf(own.circuit)) : [];
-  const summary = [setCount, timed ? stepSummary(aimed, doing, rounds) : stepTargetText(aimed, doing, rounds), between, row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const target = timed ? stepSummary(aimed, doing, rounds) : (stepTargetText(aimed, doing, rounds) ?? (sectionOf(row) === MAIN ? optionalTargets(doing, rounds > 1) : null));
+  const summary = [setCount, ...(target?.split(' · ') ?? []), between, row.note?.trim()].filter(Boolean);
   const after = onPickAfter ? restText(restAfterCircuit(own.circuit)) : timed && !lastInSection && row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : null;
   const rest = after && `Rest ${after.replace('Until', 'until')}`;
 
@@ -1180,11 +1224,9 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
             {orLine && <span className="routine-step-or">{orLine}</span>}
-            {(summary || setTime) && (
+            {(summary.length > 0 || setTime) && (
               <span className="routine-step-summary">
-                {setTime && <span className="routine-step-set-time">No time set</span>}
-                {setTime && summary ? ' · ' : ''}
-                {summary}
+                <Facts parts={[setTime && <span key="no-time" className="routine-step-set-time">No time set</span>, ...summary]} />
               </span>
             )}
           </span>
@@ -1260,6 +1302,31 @@ function StepEditor({
   const doingExercise = doing === row.exerciseId ? exercise : exerciseOf(doing);
   const targetsFor = doing === row.exerciseId ? targetsLabel : `${targetsLabel} for ${doingExercise?.name ?? 'this exercise'}`;
   const [stillDoing, setStillDoing] = useState(null);
+  // Where it is when the sheet opens, so adding the first doesn't move what is being looked at. With none chosen the
+  // targets come first on a self-paced routine: more people want those (Nate, 2027-01-01).
+  const [alternativesFirst] = useState(() => timed || row.alternatives?.length > 0);
+  const alternatives = (
+    <StepAlternatives
+      row={row}
+      position={position}
+      locked={locked}
+      exerciseOf={exerciseOf}
+      catalog={catalog}
+      stillDoing={stillDoing}
+      onChoose={onChooseExercise}
+      onAdd={(key, id) => {
+        setStillDoing(null);
+        onAddAlternative(key, id);
+      }}
+      onRemove={(key, id, other) => {
+        const names = othersDoing(row.stepId, id).map((p) => p.name);
+        const kept = names.length > 0 ? `${names.join(' and ')} still ${names.length === 1 ? 'does' : 'do'} ${other}.` : null;
+        setStillDoing(kept ?? (doing === id ? `You still do ${other}.` : null));
+        onRemoveAlternative(key, id);
+      }}
+      onNote={onAlternativeNote}
+    />
+  );
   const muscles = exerciseMuscles(exercise);
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
   return (
@@ -1293,26 +1360,7 @@ function StepEditor({
         />
       )}
       {places && <StepPlace name={name} position={position} {...places} onPlace={(to) => onPlace(row.key, to)} />}
-      <StepAlternatives
-        row={row}
-        position={position}
-        locked={locked}
-        exerciseOf={exerciseOf}
-        catalog={catalog}
-        stillDoing={stillDoing}
-        onChoose={onChooseExercise}
-        onAdd={(key, id) => {
-          setStillDoing(null);
-          onAddAlternative(key, id);
-        }}
-        onRemove={(key, id, other) => {
-          const names = othersDoing(row.stepId, id).map((p) => p.name);
-          const kept = names.length > 0 ? `${names.join(' and ')} still ${names.length === 1 ? 'does' : 'do'} ${other}.` : null;
-          setStillDoing(kept ?? (doing === id ? `You still do ${other}.` : null));
-          onRemoveAlternative(key, id);
-        }}
-        onNote={onAlternativeNote}
-      />
+      {alternativesFirst && alternatives}
       {timed ? (
         <TimedTargets
           key={doing}
@@ -1349,6 +1397,7 @@ function StepEditor({
           onClearTarget={onClearTarget}
         />
       )}
+      {!alternativesFirst && alternatives}
       {!timed && <StepTime row={row} exercise={exercise} position={position} locked={locked} onPickTime={onPickTime} />}
       {!locked && <StepNote row={row} position={position} onSettings={onSettings} />}
       {exercise && (
@@ -1356,17 +1405,17 @@ function StepEditor({
           About this exercise
         </Button>
       )}
-      <div className="step-editor-buttons">
-        {!locked && (
+      {!locked && (
+        <div className="step-editor-buttons">
           <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
             Duplicate
           </Button>
-        )}
-        {!locked && (
           <Button variant="secondary" className="step-editor-remove" onClick={() => onRemove(row.key)} aria-label={`Remove: ${position}`}>
             Remove
           </Button>
-        )}
+        </div>
+      )}
+      <div className="when-foot">
         <Button variant="primary" onClick={onClose} className="step-editor-done">
           Done
         </Button>

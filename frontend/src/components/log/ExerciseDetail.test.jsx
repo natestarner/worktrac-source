@@ -171,6 +171,26 @@ describe('ExerciseDetail rest-timer live-vs-retroactive gating', () => {
     expect(startRestTimer).not.toHaveBeenCalled();
   });
 
+  // Nate, 2026-12-31: it looked as if there were none, and invited logging them again.
+  it('says a past workout’s sets need a signal, when History has some and they can’t be read', async () => {
+    const entry = (exerciseId) => ({ exerciseId, exerciseName: 'X', muscleGroups: [], sets: [{ weight: 100, reps: 5, unit: 'lb' }] });
+    getHistory.mockResolvedValue([{ id: 55, startedAt: '2026-11-27T10:00:00Z', endedAt: '2026-11-27T11:00:00Z', entries: [entry(1)] }]);
+    listSessionSets.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { unmount } = renderExerciseDetail({ editingSessionId: 55 });
+    expect(await screen.findByText(/You need a signal to see these sets/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing logged yet')).toBeNull();
+    // One added now: the line stays, or the others look gone (2.7's end user test, SAV-F4).
+    logSetIntoSession.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(await screen.findByText('Log set'));
+    expect(await screen.findByText('Added now')).toBeInTheDocument();
+    expect(screen.getByText(/You need a signal to see these sets/)).toBeInTheDocument();
+    unmount();
+
+    renderExerciseDetail({ editingSessionId: 55, exercise: { ...exercise, id: 2 } }); // not in that workout
+    expect(await screen.findByText('Nothing logged yet')).toBeInTheDocument();
+    expect(screen.queryByText(/You need a signal/)).toBeNull();
+  });
+
   it('stops the rest where a superset goes straight on to its next exercise', async () => {
     const clearRestTimer = vi.fn();
     useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer, clearRestTimer, openConfirm: vi.fn() });
@@ -319,6 +339,14 @@ describe('ExerciseDetail with a self-paced target', () => {
     await waitFor(() => expect(container.querySelector('.log-entry-card')).toHaveAttribute('data-ready', 'true'));
     expect(screen.queryByText('No sets yet')).not.toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  // 2.7's end user test, JRN-F4: "TARGET 240 lb × 5" over a box that said 109 kg.
+  it('says a target written in pounds in kilos, as the box under it does', async () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'kg' }, people: [] });
+    renderExerciseDetail({ target: { count: 3, sets: [t(240, 5)], differ: false } });
+    expect(await screen.findByText('109 kg × 5')).toBeInTheDocument();
+    await seeded({ weight: 109, reps: 5 });
   });
 
   it('takes a weight the target leaves blank from last time', async () => {
@@ -2103,6 +2131,21 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     expect(screen.queryByText(/Saving/)).not.toBeInTheDocument();
   });
 
+  // The Log page hands down the new workout's id a frame after the save is known here: the prop never changes in this
+  // test, and the set must stay all the same (nightly run, 2027-01-01).
+  it("keeps a workout's first set on screen once it is saved, before the page above knows the workout", async () => {
+    listSessionSets.mockResolvedValue([]);
+    let resolveLog;
+    logLiveSet.mockReturnValue(new Promise((resolve) => { resolveLog = resolve; }));
+    renderExerciseDetail({ liveSession: null });
+    fireEvent.click(await screen.findByText('Log set'));
+    expect(await screen.findByText(/Saving/)).toBeInTheDocument();
+    listSessionSets.mockResolvedValue([{ id: 201, weight: 135, reps: 8, unit: 'lb' }]);
+    resolveLog({ isPR: false, best: null, session: { id: 101, startedAt: new Date().toISOString() }, set: { id: 201 } });
+    await waitFor(() => expect(screen.queryByText(/Saving/)).toBeNull());
+    expect(await within(setsList()).findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
   // Logging the very first set of a brand-new workout has no live session yet, so
   // onMutate has nowhere to write an optimistic row (queryKeys.sessionSets needs a real
   // session id). Without a placeholder, the "This workout" section stays entirely absent
@@ -2396,6 +2439,40 @@ describe('ExerciseDetail in-flight visual feedback', () => {
       expect(within(laterRow).getByText('Set 2')).toBeInTheDocument();
       const baselineRow = screen.getByText('135 lb × 5', { ignore: '.best-set' }).parentElement;
       expect(within(baselineRow).getByText('Set 1')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  // Logged without signal and reloaded at once: the newest came in the waiting list only, the two before it in the
+  // kept list without a time, and it stood second (SAV-F6).
+  it('puts the newest waiting set last, when the ones before it are in the list without a time', async () => {
+    const start = Date.now() - 600_000;
+    const at = (i) => new Date(start + i * 60_000).toISOString();
+    listSessionSets.mockResolvedValue([
+      { id: 301, sessionId: 101, weight: 100, reps: 5, unit: 'lb', createdAt: at(0) },
+      { id: 't95', optimistic: true, weight: 95, reps: 5, unit: 'lb' },
+      { id: 't94', optimistic: true, weight: 94, reps: 5, unit: 'lb' },
+    ]);
+    const { queryClient } = renderExerciseDetail({ liveSession: { id: 101 } });
+    await screen.findByText('94 lb × 5', { ignore: '.best-set' });
+    onlineManager.setOnline(false);
+    try {
+      const mutationKey = ['logSet', 7, exercise.id];
+      const queue = (weight, i) => new MutationObserver(queryClient, { ...queryClient.getMutationDefaults(mutationKey), mutationKey })
+        .mutate({
+          mode: 'live', personId: 7, sessionId: null, exerciseId: exercise.id, unit: 'lb', weight, reps: 5,
+          tempId: `t${weight}`, idempotencyKey: `i${weight}`, clientLoggedAt: at(i),
+        })
+        .catch(() => {});
+      await act(async () => {
+        queue(95, 1);
+        queue(94, 2);
+        queue(93, 3);
+      });
+      await screen.findByText('93 lb × 5', { ignore: '.best-set' });
+      const setOf = (weight) => screen.getByText(`${weight} lb × 5`, { ignore: '.best-set' }).parentElement;
+      [100, 95, 94, 93].forEach((weight, i) => expect(within(setOf(weight)).getByText(`Set ${i + 1}`)).toBeInTheDocument());
     } finally {
       onlineManager.setOnline(true);
     }
@@ -3732,6 +3809,36 @@ describe('ExerciseDetail duration-tracked exercises', () => {
       expect(screen.getByRole('button', { name: /Stop timer/ })).toHaveTextContent('0:42');
     });
 
+    // It went by the 90 left in the box: at 4 seconds, "This would be a Longest time PR".
+    it('says what the running time still needs for a record, not what the box said', async () => {
+      getExerciseSummary.mockResolvedValue({ lastSession: { date: '2026-08-01', sets: [] }, best: { weight: 0, reps: 0, durationSeconds: 60, unit: 'lb', est1rm: null } });
+      const at = async (elapsed) => {
+        mockUI({ holdTimers: { 7: { startedAt: 0, elapsed } } });
+        const { unmount, container } = renderExerciseDetail({ exercise: plank });
+        await screen.findByRole('button', { name: /Stop timer/ });
+        await waitFor(() => expect(container.querySelector('.pr-hint-chip')).not.toBeNull());
+        const chip = container.querySelector('.pr-hint-chip');
+        expect(chip).not.toHaveAttribute('role'); // every second would be read out
+        const text = chip.textContent;
+        unmount();
+        return text;
+      };
+      expect(await at(56)).toMatch(/^0:05 longer for a Longest time PR/);
+      expect(await at(61)).toMatch(/^This would be a Longest time PR/);
+    });
+
+    it('turns green at the time the routine asks for, and not before', async () => {
+      const target = { count: 1, differ: false, sets: [{ targetWeight: null, targetReps: null, targetUnit: null, targetSeconds: 30 }] };
+      const at = async (elapsed) => {
+        mockUI({ holdTimers: { 7: { startedAt: 0, elapsed } } });
+        const { unmount } = renderExerciseDetail({ exercise: plank, target });
+        const green = (await screen.findByRole('button', { name: /Stop timer/ })).classList.contains('hold-timer-button--reached');
+        unmount();
+        return green;
+      };
+      expect([await at(29), await at(30)]).toEqual([false, true]);
+    });
+
     it('its picture is a decoration: the button is named by its words alone', async () => {
       renderExerciseDetail({ exercise: plank });
 
@@ -4136,5 +4243,12 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
     renderExerciseDetail({ editingSessionId: 9, editingStartedAt: '2025-09-30T18:00:00' });
     expect(await screen.findByRole('button', { name: 'Add set to Sep 30, 2025' })).toBeInTheDocument();
     expect(await screen.findByText('Sets in this workout')).toBeInTheDocument();
+  });
+
+  // test-2.6: with no signal, a better set added to an old workout was dated today.
+  it('dates a best set added to a past workout by that day', async () => {
+    listSessionSets.mockResolvedValue([{ id: 5, exerciseId: exercise.id, weight: 145, reps: 5, unit: 'lb' }]);
+    const { container } = renderExerciseDetail({ editingSessionId: 9, editingStartedAt: '2025-09-30T18:00:00' });
+    await waitFor(() => expect([...container.querySelectorAll('.summary-card')].map((card) => card.textContent).join()).toMatch(/Est. 1RMSep 30, 2025/));
   });
 });

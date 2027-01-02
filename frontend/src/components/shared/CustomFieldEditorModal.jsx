@@ -51,7 +51,7 @@ export default function CustomFieldEditorModal({ personId, exerciseId, field, on
         <Button
           onClick={guardedSave}
           disabled={!online}
-          style={{ flex: 1, padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: online ? 'pointer' : 'not-allowed' }}
+          style={{ flex: 1, padding: 14, background: 'var(--color-accent-strong)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: online ? 'pointer' : 'not-allowed' }}
         >
           Save
         </Button>

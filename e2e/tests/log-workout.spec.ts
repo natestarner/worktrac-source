@@ -1,6 +1,6 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { STARTERS_HEADING, addWeightButton, intoNextWorkout, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines, workoutBar } from './support/exercises';
+import { addWeightButton, dismissPrCelebration, intoNextWorkout, logSetAt, logSetButton, pickExercise, prCelebration, searchField, searchFor, searchScreen, searchTrigger, setStepper, showMyRoutines, STARTERS_HEADING, tapCelebrationAway, tapLogSet, workoutBar } from './support/exercises';
 import { leaveAccountPages } from './support/accountPages';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
@@ -31,7 +31,7 @@ test.describe('Log workout', () => {
     // confirmed it, or "New PR!" if the tap beat the summary (first-time-celebration.spec.ts).
     await expect(prCelebration(page)).toBeVisible();
     await page.screenshot({ path: 'test-results/pr-celebration.png' });
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
 
     // Logging a set starts the session, so the bottom session bar appears -- carrying the rest
     // timer, which counts UP from 0:00. The readout is deliberately bare digits (no visible "Rest"
@@ -174,7 +174,7 @@ test.describe('Log workout', () => {
     // The div: some of the card's motions lay a second copy of the number over it, as a span.
     await expect(celebration.locator('div.pr-card-number')).toHaveText('10 reps');
     await expect(celebration.getByText('Bodyweight')).toBeVisible();
-    await page.getByText('New PR!').click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
 
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page.locator('#main-content').getByText('Pull-up')).toBeVisible();

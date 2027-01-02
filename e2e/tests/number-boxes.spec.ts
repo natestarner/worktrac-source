@@ -272,7 +272,6 @@ test.describe('What a number box shows is what is saved', () => {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await routineBuilder(page).getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const step = page.getByRole('dialog', { name: 'Barbell Bench Press' });
-    await step.getByRole('button', { name: /^Add your targets/ }).click();
     const usual = await fill(step, '95', '10', '12');
     expect(usual).toEqual({ targetWeight: 95, targetReps: 10, targetRepsMax: 12 });
     const routine = await sent(page, 'PUT', /\/routines\/\d+$/, () => routineBuilder(page).getByRole('button', { name: 'Save', exact: true }).click());

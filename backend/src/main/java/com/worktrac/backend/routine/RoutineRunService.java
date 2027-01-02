@@ -281,16 +281,24 @@ public class RoutineRunService {
      * time. Empty when that run was started alone.
      */
     public record Tally(int timesDone, Instant lastDoneAt, String lastRunKey, List<Long> lastTogether) {
+
+        private Tally with(Tally other) {
+            Tally latest = other.lastDoneAt().isAfter(lastDoneAt) ? other : this;
+            return new Tally(timesDone + other.timesDone(), latest.lastDoneAt(), latest.lastRunKey(), latest.lastTogether());
+        }
     }
 
     /**
-     * Per routine id, for every routine of this person's that has been done. One statement. Never
+     * Per routine id, for every routine of this person's that has been done. A listed routine's count the times it was
+     * done through a program's copy of it, however that copy was changed (Nate, 2027-01-01); a copy's are its own, until
+     * {@link #ofCopy}. One statement. Never
      * clamped to the Free-tier window: see {@link #report} for why the count is the person's whole
      * history.
      */
     public Map<Long, Tally> tallies(Long personId, Long accountId) {
         Map<Long, Tally> out = new HashMap<>();
         Map<Long, List<Long>> together = new HashMap<>();
+        Map<Long, Long> listedOf = new HashMap<>();
         for (Object[] row : runRepository.tallyByRoutine(personId, accountId)) {
             Long routineId = ((Number) row[0]).longValue();
             List<Long> people = together.computeIfAbsent(routineId, id -> new ArrayList<>());
@@ -298,8 +306,23 @@ public class RoutineRunService {
                 people.add(((Number) row[4]).longValue());
             }
             out.putIfAbsent(routineId, new Tally(((Number) row[1]).intValue(), utcInstant(row[2]), (String) row[3], people));
+            if (row[5] != null) {
+                listedOf.put(routineId, ((Number) row[5]).longValue());
+            }
         }
+        listedOf.forEach((copy, listed) -> out.merge(listed, out.get(copy), Tally::with));
         return out;
+    }
+
+    /**
+     * What a program's own copy shows: how often and when last are the routine's, the same as on the Routines list. Who
+     * was in is the copy's alone, so the first time in a program still offers everybody doing it.
+     */
+    public static Tally ofCopy(Map<Long, Tally> tallies, Routine copy) {
+        Tally routine = tallies.get(copy.getSourceRoutineId());
+        Tally own = tallies.get(copy.getId());
+        return routine == null ? own : new Tally(routine.timesDone(), routine.lastDoneAt(), routine.lastRunKey(),
+                own == null ? List.of() : own.lastTogether());
     }
 
     @Transactional(readOnly = true)
@@ -311,8 +334,9 @@ public class RoutineRunService {
                         access.membersSeeEveryone())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that routine."));
 
-        List<RoutineRun> runs = runRepository.findDoneRuns(person.getId(), routine.getId());
-        List<WorkoutSet> sets = runRepository.findSetsInRuns(person.getId(), routine.getId());
+        List<Long> routineIds = withProgramCopies(List.of(listedIdOf(routine))).keySet().stream().toList();
+        List<RoutineRun> runs = runRepository.findDoneRuns(person.getId(), routineIds);
+        List<WorkoutSet> sets = runRepository.findSetsInRuns(person.getId(), routineIds);
         Map<Long, List<WorkoutSet>> setsByRun = new HashMap<>();
         for (WorkoutSet set : sets) {
             setsByRun.computeIfAbsent(set.getRoutineRunId(), id -> new ArrayList<>()).add(set);
@@ -375,7 +399,7 @@ public class RoutineRunService {
                 routine.getName(),
                 runs.size(),
                 runs.isEmpty() ? null : runs.get(runs.size() - 1).getStartedAt(),
-                runs.isEmpty() ? List.of() : who(access, person, routine, shown),
+                runs.isEmpty() ? List.of() : who(access, person, routineIds, shown),
                 measured == 0 ? null : Math.round((double) measuredTotal / measured),
                 allRuns.subList(Math.max(0, allRuns.size() - RoutineReportDto.RECENT_RUNS), allRuns.size()),
                 steps,
@@ -417,8 +441,9 @@ public class RoutineRunService {
                 routine.getId(), access.userId(), routine.getName(), routine.getCreatedAt())) {
             copies.put(copy.getId(), copy);
         }
-        List<Long> routineIds = new ArrayList<>(copies.keySet());
-        routineIds.add(routine.getId());
+        List<Long> held = new ArrayList<>(copies.keySet());
+        held.add(listedIdOf(routine));
+        Map<Long, Routine> inPrograms = withProgramCopies(held);
 
         Map<Long, List<RoutineRun>> runsByPerson = new HashMap<>();
         Map<Long, String> names = new LinkedHashMap<>();
@@ -428,7 +453,7 @@ public class RoutineRunService {
             personService.list(access).stream().filter(p -> !p.id().equals(person.getId()))
                     .forEach(p -> names.putIfAbsent(p.id(), p.name()));
         }
-        for (Object[] row : runRepository.findDoneRunsByOthers(routineIds, access.accountId(), person.getId())) {
+        for (Object[] row : runRepository.findDoneRunsByOthers(inPrograms.keySet(), access.accountId(), person.getId())) {
             names.putIfAbsent((Long) row[0], (String) row[1]);
             runsByPerson.computeIfAbsent((Long) row[0], id -> new ArrayList<>()).add((RoutineRun) row[2]);
         }
@@ -454,7 +479,7 @@ public class RoutineRunService {
             List<RoutineRun> runs = runsByPerson.getOrDefault(personId, List.of());
             RoutineRun latest = runs.isEmpty() ? null : runs.getLast();
             // The steps of what they did: their own copy as it is now, or this routine.
-            Routine theirs = latest != null ? copies.getOrDefault(latest.getRoutineId(), routine)
+            Routine theirs = latest != null ? stepsOf(latest.getRoutineId(), copies, inPrograms, routine)
                     : copies.values().stream().filter(c -> c.getPerson().getId().equals(personId))
                             .findFirst().orElse(routine);
             Integer done = latest == null || !SubscriptionService.isVisible(floor, latest.getStartedAt())
@@ -471,10 +496,28 @@ public class RoutineRunService {
         return others;
     }
 
+    // The routine a program's own copy was made from, or the routine itself: what both their numbers are counted under.
+    private static Long listedIdOf(Routine routine) {
+        return routine.isProgramsCopy() ? routine.getSourceRoutineId() : routine.getId();
+    }
+
+    // These routines' ids, and the copies programs made of them with what each holds (null for one given).
+    private Map<Long, Routine> withProgramCopies(List<Long> listedIds) {
+        Map<Long, Routine> all = new LinkedHashMap<>();
+        listedIds.forEach(id -> all.put(id, null));
+        routineRepository.findProgramCopiesOf(listedIds).forEach(copy -> all.put(copy.getId(), copy));
+        return all;
+    }
+
+    private static Routine stepsOf(Long routineId, Map<Long, Routine> copies, Map<Long, Routine> inPrograms, Routine routine) {
+        Routine theirs = copies.getOrDefault(routineId, inPrograms.get(routineId));
+        return theirs == null ? routine : theirs;
+    }
+
     // The report's "Who": this person, then everyone who did one of the runs shown with them (phase
     // 2b), by name. Only this person where household members don't see each other (a Pro practice's
     // private clients), whatever was recorded before it became one.
-    private List<String> who(AccountAccess access, Person person, Routine routine, List<RoutineRun> shown) {
+    private List<String> who(AccountAccess access, Person person, List<Long> routineIds, List<RoutineRun> shown) {
         List<String> names = new ArrayList<>();
         names.add(person.getName());
         if (!access.membersSeeEveryone()) {
@@ -487,7 +530,7 @@ public class RoutineRunService {
         }
         // By id, since two people can share a name; the query's order is kept.
         Map<Long, String> others = new LinkedHashMap<>();
-        for (Object[] row : runRepository.findTogetherWith(person.getId(), routine.getId(), access.accountId())) {
+        for (Object[] row : runRepository.findTogetherWith(person.getId(), routineIds, access.accountId())) {
             Long otherId = (Long) row[2];
             if (shownTogether.contains((Long) row[0]) && !otherId.equals(person.getId())) {
                 others.put(otherId, (String) row[1]);

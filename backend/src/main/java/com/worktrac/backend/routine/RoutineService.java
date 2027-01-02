@@ -53,6 +53,7 @@ public class RoutineService {
     private final ClientReminderService clientReminders;
     private final FamilyRoutines familyRoutines;
     private final Covers covers;
+    private final RoutinesInUse inUse;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
@@ -61,7 +62,8 @@ public class RoutineService {
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
                            ClientReminderService clientReminders, FamilyRoutines familyRoutines, RoutineChoices choices,
-                           RoutineTags tags, Covers covers, Clock clock) {
+                           RoutineTags tags, Covers covers, RoutinesInUse inUse, Clock clock) {
+        this.inUse = inUse;
         this.choices = choices;
         this.familyRoutines = familyRoutines;
         this.clientReminders = clientReminders;
@@ -125,7 +127,7 @@ public class RoutineService {
         return routines.stream()
                 .map(routine -> toDto(routine, view,
                         routine.getAssignedByUserId() == null ? null : nameByUserId.get(routine.getAssignedByUserId()),
-                        tallies.get(routine.getId()),
+                        routine.isProgramsCopy() ? RoutineRunService.ofCopy(tallies, routine) : tallies.get(routine.getId()),
                         routine.getCreatedByUserId() == null ? null : nameByUserId.get(routine.getCreatedByUserId()),
                         routine.getSourceRoutineId() == null ? null : sources.get(routine.getSourceRoutineId())))
                 .toList();
@@ -177,6 +179,7 @@ public class RoutineService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, true);
+        inUse.requireNobodyDoing(access, List.of(routineId), "change it");
         RoutineRequest request = RoutineCircuits.complete(routine, sent);
         String contentBefore = contentOf(routine);
         String planBefore = planOf(routine);
@@ -370,6 +373,7 @@ public class RoutineService {
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, false);
         requireInNoProgram(access, person, routine);
+        inUse.requireNobodyDoing(access, List.of(routineId), "delete it");
         routineRepository.delete(routine);
     }
 
@@ -507,7 +511,8 @@ public class RoutineService {
         Routine copy = new Routine(owner, source.getName(), access.userId());
         copy.setRoutineType(source.getRoutineType());
         copy.livesIn(programId);
-        copy.markCopyOf(source.getId());
+        // The one on the Routines list, also when this is a copy of another program's.
+        copy.markCopyOf(source.isProgramsCopy() ? source.getSourceRoutineId() : source.getId());
         if (source.getAssignedByUserId() != null) {
             copy.markAssignedBy(source.getAssignedByUserId(), source.getAssignedAt());
         }

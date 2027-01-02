@@ -2,8 +2,9 @@
 // program's page say it alike.
 
 import { formatDateLabel, formatTime, localeFormat, toLocalDateStr } from './datetime';
+import { namesText } from './groupRun';
 import { MAIN, sectionOf } from './timedSteps';
-import { DONE, SKIPPED, WEEKDAYS, finishDay, nextDay, trainingDayCount, weekdayOf, weeksIn, weeksNeeded } from './programPlan';
+import { DONE, SKIPPED, WEEKDAYS, finishDay, nextDay, planOf, trainingDayCount, weekdayOf, weeksIn, weeksNeeded } from './programPlan';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
@@ -14,7 +15,25 @@ export function count(n, one, many = `${one}s`) {
 
 // "5 of 30 done".
 export function doneText(plan) {
+  if (plan.finished && plan.total === 0) return 'All skipped'; // not "0 of 0 done"
   return `${plan.done} of ${plan.total} done`;
+}
+
+// Said once it has started. Who is named only when it is anybody else: on their own page "started" says it.
+export function startedText(program, personIds, activePersonId, people) {
+  const names = (people ?? []).filter((p) => personIds.includes(p.id)).map((p) => p.name);
+  const alone = personIds.length === 1 && personIds[0] === activePersonId;
+  return `${program.name} started${alone ? '' : ` for ${namesText(names)}`}`;
+}
+
+// Under a listed routine the program they are doing has a copy of (Nate, 2027-01-01): the two look the same. `starts`:
+// Start here is the program's, when that is its next workout (programEntries.js#programsVersionOf).
+export function alsoInText(program, routines, routine, starts) {
+  const copies = program ? routines.filter((r) => r.programId === program.id && r.listedRoutineId === routine.id) : [];
+  const plan = copies.length > 0 && planOf(program);
+  if (!plan || plan.finished) return null;
+  const next = copies.find((r) => r.id === plan.next?.workout.routineId);
+  return next && starts(next) ? `Next in ${program.name}. Starts this week’s version.` : `Also in ${program.name}`;
 }
 
 // Where they are in it, in a few words. `doing`: it is the one they are doing now.
@@ -104,10 +123,12 @@ export function trainingDaysHint(days, remindedAt) {
   return `${trainingDaysText(days)}${remindedAt ? ` · Reminder at ${formatTime(new Date(`2000-01-01T${remindedAt}`))}` : ''}`;
 }
 
-// The line under a workout that is done or skipped: "Monday", "Sunday, done early", "Skipped".
-export function slotStateText(slot, week, now) {
+// The line under a workout that is done or skipped: "Monday", "Sunday, done early", "Skipped". `moved`: when it is
+// now, for one moved to another day in History (programResult.js#movedTo).
+export function slotStateText(slot, week, now, moved = null) {
   if (slot.state === SKIPPED) return 'Skipped';
   const early = week.slots.some((s) => s.place < slot.place && s.state !== SKIPPED && (!s.state || Date.parse(s.entry.happenedAt) > Date.parse(slot.entry.happenedAt)));
+  if (moved) return dayDone(moved, now);
   return `${dayDone(slot.entry.happenedAt, now)}${early ? ', done early' : ''}`;
 }
 
@@ -127,7 +148,13 @@ export function weekLine(week) {
 export const isWeekDone = (week) => week.slots.every((s) => s.state) && week.slots.some((s) => s.state === DONE);
 
 export function awayText(weeks) {
-  return `${NUMBERS[weeks] ?? weeks} weeks away`;
+  return `It’s been ${NUMBERS[weeks]?.toLowerCase() ?? weeks} weeks.`;
+}
+
+// Who else a change to a program is for: everybody's names, or none while it is one person's.
+export function sharedNames(program, people) {
+  const names = program?.family ? (people ?? []).filter((p) => program.people.includes(p.id)).map((p) => p.name) : [];
+  return names.length > 1 ? names : [];
 }
 
 // "From Huddle", "Managed by Nate", or null, as routineCard.js#routineWho says it for a routine.

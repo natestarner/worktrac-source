@@ -91,6 +91,20 @@ describe('offline: create an exercise and log against it', () => {
     expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ exerciseId: 4242, idempotencyKey: 'set-key' }));
   });
 
+  // A member adding one while looking at somebody else: the server makes it, and refuses to put it on that person's
+  // list. The member's own set on it waited for good.
+  it('a refusal to put it on the list does not hold back the exercise, or the sets waiting on it', async () => {
+    const client = newClient();
+    const tempId = newTempExerciseId();
+    favoriteExercise.mockRejectedValueOnce(Object.assign(new Error('You can only change your own workouts.'), { status: 403 }));
+    dispatch(client, CREATE_EXERCISE_MUTATION_KEY, { tempId, name: 'Zercher Squat', personId: 7, idempotencyKey: 'ex-key' });
+    dispatch(client, LOG_SET_MUTATION_KEY, {
+      mode: 'live', personId: 8, exerciseId: tempId, weight: 185, unit: 'lb', reps: 5, idempotencyKey: 'set-key', clientLoggedAt: 't',
+    });
+    // Its unit with it: the household may have changed by the time it is sent.
+    await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(8, expect.objectContaining({ exerciseId: 4242, unit: 'lb' })));
+  });
+
   // Regression test for the reported production incident: under lie-fi (navigator.onLine stays
   // true), an actively-retrying write is NOT "paused" -- it only ever becomes paused if the
   // device goes genuinely offline. A reload in between used to hydrate paused writes as one

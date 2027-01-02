@@ -401,6 +401,9 @@ after it, set by set (`useExerciseProgress`'s `recent`, whatever the range). "Al
 are more. Opened from Log, Back says "Back to logging", and a past workout being edited stays open,
 through "All N workouts" on History too (`state.from === 'log'`, `keepsPastWorkoutOpen`).
 
+**A day with only a warm-up is no workout in the records' count**, as in every other total (2027-01-01). The link
+to History, which does list that day, then says "All workouts" without a number.
+
 **An exercise can be done and have nothing to chart**: only warm-ups, or a timed routine's step saved with no reps or
 no weight. The PRs board leaves it out, and the page's list of names was the board, so it fell to the first name on
 it: Air Squat's picture under "Glute Bridge", over "Not done in the last 4 weeks" (Nate, 2026-12-30). The list is

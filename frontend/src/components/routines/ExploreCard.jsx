@@ -1,4 +1,5 @@
 import ExerciseThumb from '../shared/ExerciseThumb';
+import Facts from '../shared/Facts';
 import Skeleton from '../shared/Skeleton';
 import { hasExercisePicture } from '../../utils/exerciseImage';
 import { routineFacts } from '../../utils/routineCard';
@@ -41,8 +42,7 @@ export default function ExploreCard({ cover, photo = null, pictures, type, name,
         <p className="explore-card-name">{name}</p>
       )}
       <p className="explore-card-facts">
-        <span className="explore-card-lead">{facts.lead}</span>
-        {facts.rest.map((fact) => ` · ${whole(fact)}`).join('')}
+        <Facts parts={[<span key="lead" className="explore-card-lead">{facts.lead}</span>, ...facts.rest.map(whole)]} />
       </p>
       {added && <div className="explore-card-added">{added}</div>}
     </div>

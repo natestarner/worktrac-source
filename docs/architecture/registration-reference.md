@@ -23,6 +23,15 @@ for every submitted address, known or not, for the reason above, and after the p
 caller that check refuses cannot use up somebody else's allowance. Lower keeps production's values;
 only the local profile raises them. `PasswordResetPerEmailLimitTest` pins all of it.
 
+**The code and the resend say nothing either** (2.7's end user test, number 27). A code only ever exists for an email
+that has an account, so "expired", "too many tries" or "wait a minute" each told a stranger that it has one. Every code
+that isn't taken gets one answer (wrong, run out, locked, never asked for), a resend too soon or for an unknown email
+is a silent 200 that has spent the address's allowance like any other, and the page counts its 60 seconds down by
+itself for every email. **Each of the three also takes as long**: the code is hashed, or compared with
+`AuthService.DUMMY_HASH`, before the account is looked for (157 ms against 7 before). A try at a code therefore costs
+BCrypt work for any address, so it draws on signing in's per-IP and global allowance, never its per-email one: that
+would refuse the sign-in that follows a reset. A sign-up's resend does answer 404 and 429: there the person has just typed a new account.
+
 ## A sign-up code confirms one form
 
 `pending_registrations` holds one row per email, and sending the form again replaces it: the way back from
@@ -535,9 +544,9 @@ word "household", which a client then reads back verbatim in their own invite em
 (`MembershipInviteIssuedEvent.accountNoun` only fixes the *noun* sentence; the account's own NAME is this field).
 `RegisterPage.jsx`'s placeholder promises that same default, so the two move together.
 
-## A mistyped address has a way back ("Use a different email")
+## A mistyped address has a way back ("Change email")
 
-`ConfirmEmailPage` offers it under Resend: back to `/register` (with `?plan=` kept) carrying the
+`ConfirmEmailPage` offers it on the letter, under the address: back to `/register` (with `?plan=` kept) carrying the
 name, a trainer's account name and email in router state, never the password. Nothing is undone on the
 server: no account exists until a code is confirmed, and the pending sign-up for the wrong
 address expires on its own. Before it, the confirm screen had no exit, and the App Store app has

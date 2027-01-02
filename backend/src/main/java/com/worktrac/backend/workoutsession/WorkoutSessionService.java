@@ -36,7 +36,7 @@ public class WorkoutSessionService {
     // A session is treated as over if its last logged set was more than 8 hours ago --
     // measured from last_activity_at, not started_at, so a long-running live session
     // doesn't get incorrectly auto-closed mid-workout.
-    static final Duration AUTOCLOSE = Duration.ofHours(8);
+    public static final Duration AUTOCLOSE = Duration.ofHours(8);
 
     private final WorkoutSessionRepository workoutSessionRepository;
     private final HistoryMonths historyMonths;
@@ -153,6 +153,8 @@ public class WorkoutSessionService {
      *   <li>Otherwise the live workout, unless the set happened BEFORE that workout began: then it was
      *       done in an earlier workout of its own, which is opened at the set's time, already ended
      *       unless it is still recent enough to be live.</li>
+     *   <li>Otherwise the workout nobody ended that it was done in, as for a set with no routine
+     *       ({@link #workoutLeftOpen}): the sets of one workout arrive together, hours late.</li>
      *   <li>Otherwise a new workout at the set's time, as {@link #getOrCreateLiveSession} always did.</li>
      * </ol>
      *
@@ -185,6 +187,11 @@ public class WorkoutSessionService {
                     if (own.getEndedAt() == null) {
                         own.setLastActivityAt(now);
                     } else if (loggedAt.isAfter(own.getEndedAt())) {
+                        // Closed at its last set, not by anybody: this is its last set now, and what arrives after
+                        // it (the next exercise, the End) still finds the workout by the two being one time.
+                        if (own.getLastActivityAt().equals(own.getEndedAt())) {
+                            own.setLastActivityAt(loggedAt);
+                        }
                         own.setEndedAt(loggedAt);
                     }
                     return own;
@@ -196,11 +203,21 @@ public class WorkoutSessionService {
             live.get().setLastActivityAt(now);
             return live.get();
         }
-        // No live workout, or one that began after this set was done (it belongs to an earlier one).
+        // No live workout, or one that began after this set was done: it belongs to an earlier one, which arrives late
+        // together with it, or needs opening.
+        boolean over = live.isPresent() || Duration.between(loggedAt, now).compareTo(AUTOCLOSE) > 0;
+        Optional<WorkoutSession> leftOpen = workoutLeftOpen(person, loggedAt);
+        if (leftOpen.isPresent()) {
+            WorkoutSession session = leftOpen.get();
+            if (loggedAt.isAfter(session.getLastActivityAt())) {
+                session.setLastActivityAt(loggedAt);
+            }
+            session.setEndedAt(over ? session.getLastActivityAt() : null);
+            return session;
+        }
         WorkoutSession earlier = new WorkoutSession(person, startOfNew(person, timedStart.get(), loggedAt), false, timeZone);
         earlier.setLastActivityAt(loggedAt);
-        boolean stale = Duration.between(loggedAt, now).compareTo(AUTOCLOSE) > 0;
-        if (live.isPresent() || stale) {
+        if (over) {
             earlier.setEndedAt(loggedAt);
         }
         return workoutSessionRepository.save(earlier);

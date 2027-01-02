@@ -52,7 +52,7 @@ it('reads a slice saved before the Watch existed', () => {
 });
 
 it('lists only the people in a routine', () => {
-  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [], swaps: {} } });
+  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [], swaps: {}, movedAt: null } });
 });
 
 // Nate, 2026-12-28: "If I swap using my watch, the exercise isn't represented in the routine on my phone."

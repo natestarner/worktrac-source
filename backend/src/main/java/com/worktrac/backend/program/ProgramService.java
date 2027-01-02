@@ -21,6 +21,7 @@ import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
 import com.worktrac.backend.routine.RoutineExercise;
 import com.worktrac.backend.routine.RoutineRequest;
+import com.worktrac.backend.routine.RoutinesInUse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,12 +74,15 @@ public class ProgramService {
     private final AccountMembershipRepository membershipRepository;
     private final QuotaService quotaService;
     private final Covers covers;
+    private final RoutinesInUse inUse;
     private final Clock clock;
 
     public ProgramService(ProgramRepository programRepository, ProgramPersonRepository programPersonRepository,
                           ProgramEntryRepository entryRepository, ProgramRoutines programRoutines,
                           ProgramTargets programTargets, PersonService personService, AccountRepository accountRepository,
-                          AccountMembershipRepository membershipRepository, QuotaService quotaService, Covers covers, Clock clock) {
+                          AccountMembershipRepository membershipRepository, QuotaService quotaService, Covers covers,
+                          RoutinesInUse inUse, Clock clock) {
+        this.inUse = inUse;
         this.programRepository = programRepository;
         this.programPersonRepository = programPersonRepository;
         this.entryRepository = entryRepository;
@@ -162,7 +166,8 @@ public class ProgramService {
                     source == null ? null : source.getShareCode(),
                     // Whether the link works is asked only of one that is behind, as for a routine.
                     editable && source != null && program.isBehind(source.getVersion()) && isLive(source),
-                    ProgramDto.weeksOf(program), photos.get(program.getId()), canShare && addsCovers);
+                    ProgramDto.weeksOf(program), photos.get(program.getId()), canShare && addsCovers,
+                    access.membersSeeEveryone() ? null : program.getSourceProgramId());
         }).toList();
     }
 
@@ -243,6 +248,7 @@ public class ProgramService {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
+        requireNobodyDoing(access, program, "change the program");
         Set<Long> workoutsBefore = workoutIds(program);
         ProgramRoutines.Taken taken = takeIn(access, person, program, request);
         // The same routine by another id is no change.
@@ -267,8 +273,13 @@ public class ProgramService {
         if (program.isFamily()) {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
-        programRoutines.deleteUnused(program.getId(), routinesOf(program));
+        programRoutines.deleteUnused(access, program.getId(), routinesOf(program));
         passOver(program, workoutsBefore);
+    }
+
+    /** Nobody may be in the middle of one of its routines: {@link RoutinesInUse}. */
+    void requireNobodyDoing(AccountAccess access, Program program, String todo) {
+        inUse.requireNobodyDoing(access, routinesOf(program).stream().map(Routine::getId).toList(), todo);
     }
 
     static Set<Long> workoutIds(Program program) {
@@ -303,25 +314,34 @@ public class ProgramService {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can delete it.");
+        requireNobodyDoing(access, program, "delete the program");
         programRepository.deleteWorkouts(program.getId());
-        programRoutines.deleteAllOf(program.getId());
+        programRoutines.deleteAllOf(access, program.getId());
         programRepository.deleteProgram(program.getId());
     }
 
     private ProgramRoutines.Taken takeIn(AccountAccess access, Person person, Program program, ProgramRequest request) {
-        Map<Long, Routine> asked = programRoutines.requireUsable(access, person, program.getId(),
-                request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet()));
         Map<Long, RoutineRequest> edits = new HashMap<>();
+        Map<Long, Long> again = new HashMap<>(); // a further copy of a routine, by the name the save gave it
         if (request.routines() != null) {
-            request.routines().forEach(routine -> edits.putIfAbsent(routine.routineId(), routine.changes()));
+            request.routines().forEach(routine -> {
+                edits.putIfAbsent(routine.name(), routine.changes());
+                if (routine.namedAs() != null) {
+                    again.putIfAbsent(routine.namedAs(), routine.routineId());
+                }
+            });
         }
+        Set<Long> named = request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet());
+        Map<Long, Routine> usable = programRoutines.requireUsable(access, person, program.getId(), request.copyOf(),
+                named.stream().map(id -> again.getOrDefault(id, id)).collect(Collectors.toSet()));
+        Map<Long, Routine> asked = named.stream().collect(Collectors.toMap(id -> id, id -> usable.get(again.getOrDefault(id, id))));
         Map<Long, Routine> copied = new HashMap<>();
         for (ProgramRequest.Workout row : request.workouts()) {
             program.getWorkouts().stream().filter(workout -> workout.getId().equals(row.id())).map(ProgramWorkout::getRoutine)
                     .filter(routine -> routine.isProgramsCopy() && routine.getSourceRoutineId().equals(row.routineId()))
                     .forEach(routine -> copied.put(row.routineId(), routine));
         }
-        return programRoutines.takeIn(access, person, program.getPerson(), program.getId(), program.isFamily(), asked.values(),
+        return programRoutines.takeIn(access, person, program.getPerson(), program.getId(), program.isFamily(), asked,
                 copied, edits, routinesOf(program).stream().map(Routine::getId).collect(Collectors.toSet()));
     }
 
@@ -468,6 +488,10 @@ public class ProgramService {
             ProgramPerson row = programPersonRepository.findByProgramIdAndPersonId(program.getId(), each.getId())
                     .orElseGet(() -> new ProgramPerson(program.getId(), each.getId(), now));
             boolean isNew = row.getId() == null;
+            // Ticked along with whoever is starting it, though they are in it already: their place stays.
+            if (!isNew && row.isActive() && !each.getId().equals(person.getId())) {
+                continue;
+            }
             row.comeBack(now);
             row.setTrainingDays(request.trainingDays());
             programPersonRepository.saveAndFlush(row);
@@ -488,7 +512,8 @@ public class ProgramService {
         requireMayChange(access, program, "Only whoever manages this program can share it with the family.");
         // Its own copies, never what is on somebody's Routines list: that would put them on everybody's.
         Set<Routine> routines = routinesOf(program);
-        nameOwn(program, programRoutines.takeIn(access, person, program.getPerson(), program.getId(), false, routines,
+        nameOwn(program, programRoutines.takeIn(access, person, program.getPerson(), program.getId(), false,
+                routines.stream().collect(Collectors.toMap(Routine::getId, routine -> routine)),
                 Map.of(), Map.of(), routines.stream().map(Routine::getId).collect(Collectors.toSet())));
         programRoutines.shareWithFamily(access, routinesOf(program));
         program.shareWithFamily(programRoutines.primaryPersonOf(program.getPerson()));

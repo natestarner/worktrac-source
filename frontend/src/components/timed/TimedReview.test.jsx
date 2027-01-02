@@ -325,6 +325,16 @@ describe('TimedReview, on your own', () => {
     expect(edits[2]).toEqual({ 7: { 1: { ticked: false } } });
   });
 
+  it('reps typed for a skipped exercise count as doing it, and clearing the box does not', () => {
+    setRun([person(7)], { ...results, 1: { 7: { seconds: 2, skipped: true, endedAt: T0 + 120_000 } } });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, Skipped. Edit' }));
+    fireEvent.change(screen.getByLabelText('Reps'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Reps'), { target: { value: '6' } });
+    const edits = play.replace.mock.calls.map(([fn]) => fn(play.run).review[7][1]);
+    expect(edits).toEqual([{ reps: null }, { reps: 6, ticked: true }]);
+  });
+
   it('a step already saved during the run shows as saved and is not logged again', () => {
     setRun([person(7)], { ...results, 1: { 7: did(45, 120_000, { set: { tempId: 'optimistic-a', weight: 45, reps: 10 } }) } });
     mount();
@@ -658,6 +668,14 @@ describe('TimedFinish, one page at the end', () => {
     expect(showToast).toHaveBeenCalledWith('Routine saved to History. 1 line was saved without all its numbers.');
   });
 
+  // 2.7's end user test, TMR-F5: it opened whoever's card was showing, who missed nothing.
+  it('opens the person who misses the weight', () => {
+    const steps = STEPS.map((step) => (step.stepId === 2 ? { ...step, targets: { 7: { weight: 50, unit: 'lb', reps: 8 } } } : step));
+    openFinish([person(7), person(8)], { 1: { 7: did(45, 120_000), 8: did(45, 120_000) } }, { steps });
+    fireEvent.click(screen.getByRole('button', { name: 'Add weights' }));
+    expect(play.replace.mock.calls.at(-1)[0](play.run).reviewOf).toBe(8);
+  });
+
   it('puts a routine with nothing done away, with nothing to discard', () => {
     openFinish([person(7)], { 0: { 7: { seconds: 1, skipped: true, endedAt: T0 + 1000 } } });
     expect(screen.getByRole('heading', { name: 'Nothing logged this time' })).toBeInTheDocument();
@@ -666,6 +684,21 @@ describe('TimedFinish, one page at the end', () => {
     expect(writes()).toEqual([]);
     expect(play.clear).toHaveBeenCalled();
   });
+});
+
+// test-2.6: a hold held until Done was counted as it was, and still read "A countdown counts as held for its whole time."
+it('explains a countdown’s time only where there was a countdown', () => {
+  const hint = (steps) => {
+    setRun([person(7)], { 2: { 7: did(30, 60_000) } });
+    play.run = { ...play.run, steps };
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /^Plank/ }));
+    const shown = screen.queryByText(/^A countdown counts as held/) != null;
+    view.unmount();
+    return shown;
+  };
+  expect(hint(STEPS)).toBe(true);
+  expect(hint([STEPS[0], STEPS[1], { ...STEPS[2], stepMode: 'until_done', durationSeconds: null }])).toBe(false);
 });
 
 describe('TimedReview, somebody did another exercise', () => {

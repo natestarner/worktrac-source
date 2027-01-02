@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePrs } from '../../hooks/usePrs';
 import { useExercises } from '../../hooks/useExercises';
 import { distanceStyleOf } from '../../utils/distance';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
@@ -21,10 +22,12 @@ import {
   measureUnavailableTitle,
   prMeasureSpec,
 } from './prMeasures';
+import { possessive } from '../../utils/routineUpdate';
 import { prRecordHelp } from '../trends/chartHelp';
 import { trendsExercisePath } from '../trends/trendsRoutes';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
+import WaitingWorkouts from '../shared/WaitingWorkouts';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import EmptyState from '../shared/EmptyState';
@@ -77,6 +80,8 @@ function PRsTabContent({ initialFilter }) {
   const activePersonName = people.find((p) => p.id === activePersonId)?.name || '';
   const defaultUnit = account?.defaultUnit || 'lb';
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
+  const waiting = useWaitingWorkouts(activePersonId);
+  const onlyWaiting = !loading && prs.length === 0 && waiting.length > 0;
   // Named on this tab specifically, because a board of "bests" that silently covers only part of a
   // training life is the most misleading of the three clamped screens: the number on the row is a
   // real record, just not necessarily the person's real record.
@@ -131,7 +136,14 @@ function PRsTabContent({ initialFilter }) {
   return (
     <div>
       <RefreshIndicator show={isFetching && !loading} />
-      <OfflineDataNotice updatedAt={updatedAt} />
+      {onlyWaiting ? (
+        <WaitingWorkouts
+          workouts={waiting}
+          title={`${people.length > 1 ? possessive(activePersonName) : 'Your'} ${hiddenFromView > 0 ? 'next' : 'first'} PRs are on their way`}
+        />
+      ) : (
+        <OfflineDataNotice updatedAt={updatedAt} />
+      )}
 
       {/* The controls block -- see controlsBlockStyle. */}
       {!loading && prs.length > 0 && (
@@ -206,7 +218,7 @@ function PRsTabContent({ initialFilter }) {
         />
       )}
 
-      {!loading && prs.length === 0 && hiddenFromView === 0 && (
+      {!loading && prs.length === 0 && hiddenFromView === 0 && !onlyWaiting && (
         <WhereToStart name={people.length > 1 ? activePersonName : null} trained={trained} />
       )}
 
@@ -233,14 +245,16 @@ function PRsTabContent({ initialFilter }) {
             // longer fits a narrow right-hand column now that it is uncapped. Set-level captions are
             // short ("185lb×5") and stay where they were.
             const captionOnOwnLine = !!shown && prMeasureSpec(prsMeasure).pr?.scope === 'session';
-            // The date follows the measure, so it always names the day the number above it was set.
+            // The date follows the measure, so it always names the day the number above it was set. A
+            // row this measure can't rank shows what est. 1RM does, which for a run is its longest distance and not
+            // `best`, its longest time.
             //
             // ⚠️ Optional-chained on `best` like everything else that reads a row here. Every access
             // in prMeasures.js is written this way for resilience.md's axis D -- a row restored from
             // a cache written by an older build -- and this one was the exception: `pr.best.x` on a
             // row with no `best` threw, which unmounts the whole tab rather than degrading the one
             // row. The board must render what it can.
-            const dateSource = entry?.sessionStartedAt ?? pr.best?.sessionStartedAt;
+            const dateSource = (entry ?? measureEntry(pr, 'est1rm'))?.sessionStartedAt ?? pr.best?.sessionStartedAt;
             const isNew = !!dateSource && new Date(dateSource).getTime() >= newSince;
             return (
               <button

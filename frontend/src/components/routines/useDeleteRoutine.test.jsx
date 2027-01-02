@@ -25,22 +25,22 @@ const program = (id, name, routineIds, mine = null) => ({
   workouts: routineIds.map((routineId, i) => ({ id: id * 10 + i, week: 1, routineId, name: routineId === 1 ? 'Push Day' : 'Leg Day' })),
 });
 
-function Screen() {
+function Screen({ over }) {
   const { confirmDelete, deleteSheet } = useDeleteRoutine({ from: 'routine' });
   const { pathname, state } = useLocation();
   const { loading } = usePrograms(7);
   return (
     <>
-      <button disabled={loading} onClick={() => confirmDelete(push)}>Delete</button>
+      <button disabled={loading} onClick={() => confirmDelete({ ...push, ...over })}>Delete</button>
       <p data-testid="where">{`${pathname} ${state?.from}`}</p>
       {deleteSheet}
     </>
   );
 }
 
-async function tapDelete(held) {
+async function tapDelete(held, over) {
   listPrograms.mockResolvedValue(held);
-  renderWithQuery(<MemoryRouter><Screen /></MemoryRouter>);
+  renderWithQuery(<MemoryRouter><Screen over={over} /></MemoryRouter>);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 }
@@ -93,10 +93,36 @@ it('says the ordinary thing when the connection drops, and nothing about program
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('says a family routine goes from everybody’s list, and what is kept', async () => {
+  await tapDelete([program(4, 'Leg Month', [2])], { family: true });
+  await waitFor(() => expect(ui.openConfirm).toHaveBeenCalled());
+  expect(ui.openConfirm.mock.calls[0][0]).toMatch(/everyone's list.*Workouts already done are kept/);
+});
+
 it('deletes one that is in no program', async () => {
   removeRoutine.mockResolvedValue(null);
   await tapDelete([program(4, 'Leg Month', [2])]);
   await confirmIt();
   expect(removeRoutine).toHaveBeenCalledWith(7, 1);
   expect(ui.showToast).toHaveBeenCalledWith('Routine deleted');
+});
+
+it('says who is doing it, in place of the question', async () => {
+  useAppState.mockReturnValue({
+    activePersonId: 7, routineDraft: null, clearRoutineDraft: vi.fn(),
+    activeRoutinesByPerson: { 8: { routineId: 1, routineName: 'Push Day', startedAt: new Date().toISOString(), logged: true } },
+  });
+  useAuth.mockReturnValue({ account: { id: 1, earlyAccess: ['programs'] }, people: [{ id: 8, name: 'Ana', isPrimary: false }] });
+  await tapDelete([]);
+  expect(within(await sheet()).getByText('Ana is doing Push Day now. You can delete it once Ana has finished.')).toBeInTheDocument();
+  expect(ui.openConfirm).not.toHaveBeenCalled();
+});
+
+// RTN-F8: its card says "Also in Winter Strong", and the question didn't say what happens to that one.
+it('says that a program keeps its own copy', async () => {
+  const copy = { id: 21, name: 'Push Day', exercises: [], programId: 4, listedRoutineId: 1 };
+  listRoutines.mockResolvedValue([push, copy]);
+  await tapDelete([program(4, 'Winter Strong', [21])]);
+  await waitFor(() => expect(ui.openConfirm).toHaveBeenCalled());
+  expect(ui.openConfirm.mock.calls[0][0]).toBe("This routine will be permanently deleted. This can't be undone. Winter Strong keeps its own copy.");
 });

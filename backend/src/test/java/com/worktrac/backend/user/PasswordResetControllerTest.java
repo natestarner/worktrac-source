@@ -205,7 +205,7 @@ class PasswordResetControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void resetWithExpiredCodeReturns410() throws Exception {
+    void resetWithExpiredCodeIsRefusedLikeAWrongOne() throws Exception {
         String email = registerRealUser("expired", "Taylor");
         requestReset(email);
         String code = testCodeCache.get(email);
@@ -216,7 +216,7 @@ class PasswordResetControllerTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(resetBody))
-                .andExpect(status().isGone());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -237,19 +237,22 @@ class PasswordResetControllerTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(correctBody))
-                .andExpect(status().isLocked());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void resendResetCodeWithinCooldownReturns429() throws Exception {
+    void resendResetCodeWithinCooldownSendsNothingAndSaysNothing() throws Exception {
         String email = registerRealUser("resend", "Casey");
         requestReset(email);
+
+        String firstCode = testCodeCache.get(email);
 
         String resendBody = objectMapper.writeValueAsString(Map.of("email", email));
         mockMvc.perform(post("/api/auth/resend-reset-code")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(resendBody))
-                .andExpect(status().isTooManyRequests());
+                .andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertEquals(firstCode, testCodeCache.get(email), "the code already sent still works");
     }
 
     @Test

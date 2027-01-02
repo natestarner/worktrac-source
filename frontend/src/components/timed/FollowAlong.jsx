@@ -36,7 +36,7 @@ export function FollowerControls({ play, view, now }) {
       ) : (
         <>
           <p className="player-follow-text">{followerStatusText(view, starter)}</p>
-          <p className="player-follow-note">{quiet ?? 'Leave anytime. You’ll go to your own review.'}</p>
+          <p className="player-follow-note">{quiet ?? 'Leave anytime. You’ll go to your own last page.'}</p>
         </>
       )}
     </div>
@@ -66,6 +66,10 @@ export function StarterPresence({ play, now, personOf }) {
     </section>
   );
 }
+
+// Whether somebody is along on their own phone, at this one's clock.
+export const hasFollower = ({ role, group }) =>
+  role === 'starter' && group?.view?.members?.some((m) => m.joinedAt && m.followState === 'following') === true;
 
 // The row's colour, for its dot: in step, on their own, or not here (invited, left, not connected).
 function rowTone(line) {

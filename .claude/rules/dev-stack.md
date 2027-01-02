@@ -13,8 +13,8 @@ Full narrative: `docs/DEVELOPMENT.md`. Death forensics and the failed hypotheses
 `scripts/detach-launch.js` exists because **`setsid` is absent from stock Git-for-Windows**, so
 `up.sh`'s `_detach` silently degrades to bare `nohup`. `nohup` ignores SIGHUP but leaves the child
 **attached to the launching shell's console**, and a console-wide CTRL event reaches every process
-on that console at once. That is what killed Vite mid-run for months, and it presents as
-`[[frontend exited rc=127]]` with no error output and a healthy backend beside it.
+on that console at once. It presents as `[[frontend exited rc=127]]` with no error output and a healthy
+backend beside it. (The months of mid-run deaths were something else, a Node bug: "SOLVED" below.)
 
 - **Never route the frontend back through `_detach`, `nohup`, or a plain `&`.** Measured via
   `AttachConsole`: the `nohup` path **has** a console, `detach-launch.js` (node's

@@ -16,7 +16,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { routinesAnswer } from '../../test/mockRoutines';
 import { useGallery } from '../../hooks/useGallery';
 import { useLiveSession } from '../../hooks/useLiveSession';
-import { reorderRoutines } from '../../api/routines';
+import { copyRoutine, reorderRoutines } from '../../api/routines';
 import { listLiveRoutineGroups } from '../../api/routineGroups';
 import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
@@ -32,7 +32,7 @@ vi.mock('../../hooks/useGallery', () => ({ useGallery: vi.fn(() => ({ creator: n
 // Whether a workout is under way when a routine starts (the run's freshWorkout).
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
 vi.mock('../../api/programs', async (importOriginal) => ({ ...(await importOriginal()), listPrograms: vi.fn(() => Promise.resolve([])) }));
-vi.mock('../../api/routines', () => ({ removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
+vi.mock('../../api/routines', () => ({ copyRoutine: vi.fn(async () => []), removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
 let mockTimedPlay = null;
 vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
   const real = await importOriginal();
@@ -823,9 +823,13 @@ describe('RoutinesTab and the routine builder', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/1/edit');
   });
 
-  it('offers Copy to… with only one person in the household', () => {
+  // Nate, 2027-01-01: a second one was hidden behind Copy to…, then your own name.
+  it('Duplicate puts a second one in this list; Copy to… is for other people, so not with nobody else', async () => {
     renderTab();
-    expect(openMenu('Push day').getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
+    const menu = openMenu('Push day');
+    expect(menu.queryByRole('button', { name: 'Copy to…' })).toBeNull();
+    fireEvent.click(menu.getByRole('button', { name: 'Duplicate' }));
+    await waitFor(() => expect(copyRoutine).toHaveBeenCalledWith(7, 1, [7]));
   });
 });
 
@@ -906,7 +910,7 @@ describe('RoutinesTab family routines', () => {
     expect(menu.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(menu.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'Set targets' })).toBeInTheDocument();
-    expect(menu.getByRole('button', { name: 'Copy to…' })).toBeInTheDocument();
+    expect(menu.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
     expect(menu.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
     closeSheet();
     menu = openMenu('Legs');
@@ -986,6 +990,22 @@ describe('RoutinesTab Join', () => {
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     await waitFor(() => expect(listLiveRoutineGroups).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+  });
+
+  // Its Start starts the program's own copy, so while that is under way the card goes back to it (2.7's end user test).
+  it('offers Open on a listed routine whose program version is under way', () => {
+    useAppState.mockReturnValue({
+      activePersonId: 7, startRoutine: vi.fn(), setRoutineSort: vi.fn(), activeRoutineId: 40, routineIndex: 0,
+      routineLoggedSteps: [0], routineRun: { startedAt: new Date().toISOString() }, activeRoutinesByPerson: {},
+    });
+    useRoutines.mockReturnValue(routinesAnswer({
+      routines: [routine, { ...routine, id: 2, name: 'Pull day' }],
+      everyRoutine: [routine, { ...routine, id: 40, programId: 3, listedRoutineId: 1 }],
+      loading: false, isFetching: false, refetch: vi.fn(),
+    }));
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(startButtons().map((b) => b.getAttribute('aria-label'))).toEqual(['Start Pull day']);
+    expect(screen.getByText('You’re doing this now').closest('[data-testid="routine-card"]')).toBe(cardNamed('Push day'));
   });
 
   // The routine this phone is already in (joined, or started here): open it, never Join it again or

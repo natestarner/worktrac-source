@@ -65,6 +65,9 @@ const PERSON_DEFAULTS = {
   // Run keys started on the Apple Watch and taken here (APPLY_WATCH_ROUTINE). The Watch goes on reporting
   // its routine until it hears otherwise, so a run that is over here must not start again. The last ten.
   watchRuns: [],
+  // The page that day was opened from in History, for the way back after Done: { dateRange, backTo, backPath }, or null
+  // (HistoryTab's handleEdit). Every edit sets it, so it is only ever read while `editingSession` is set.
+  editingFrom: null,
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
   // object in hand when entering edit mode (History's Edit button / the Past Session modal). Only ever
   // the person on screen's: switching person closes it, as leaving Log or reloading does (AppShell), so
@@ -116,6 +119,7 @@ const PERSON_DEFAULTS = {
   // /app/log) reopens it, as the persisted selection used to. Never the search: only a tap can
   // raise its keyboard.
   lastLogPath: '/app/log',
+  lastLogAt: null, // when that was (epoch ms): a day later Log opens on its list (searchRoute.js#logPathNow)
   // When somebody else was last put on screen in their place (epoch ms): "Working out now" on Log forgets
   // an exercise left open an hour ago (utils/workingOutNow.js).
   leftScreenAt: null,
@@ -258,14 +262,15 @@ function toRoutineStep(slice, index) {
 }
 
 // Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
-// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets, swaps }.
+// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets, swaps,
+// movedAt }, the last for when it was last touched (hooks/usePutAwayOldRuns.js).
 export function selectRoutinePlacesByPerson(byPerson) {
   return Object.fromEntries(
     Object.entries(byPerson)
       .filter(([, slice]) => slice.activeRoutineId != null && slice.routineRun)
       .map(([personId, slice]) => [
         personId,
-        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [], swaps: slice.routineSwaps ?? {} },
+        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [], swaps: slice.routineSwaps ?? {}, movedAt: slice.routineMovedAt ?? null },
       ]),
   );
 }
@@ -302,18 +307,23 @@ export function selectRestTimersByPerson(byPerson) {
   );
 }
 
-// Who is partway through which routine, keyed by personId: { routineId, routineName }. The second
+// Who is partway through which routine, keyed by personId: { routineId, routineName, startedAt, logged }. The second
 // narrow projection across people, for the same reason as the rest timers: "Who's doing this?" has
 // to say that starting a family routine for somebody ends the routine THEY are in (phase 2b), which
-// is a fact about a person who is not the one holding the device. Only those two fields; nothing
-// else about another person's slice is read.
+// is a fact about a person who is not the one holding the device. With `startedAt` and whether anything is
+// logged in it, for whether it is still going (lib/runUnderWay.js); nothing else about another person's slice is read.
 export function selectActiveRoutinesByPerson(byPerson) {
   return Object.fromEntries(
     Object.entries(byPerson)
       .filter(([, slice]) => slice.activeRoutineId != null)
       .map(([personId, slice]) => [
         personId,
-        { routineId: slice.activeRoutineId, routineName: slice.routineRun?.routineName ?? null },
+        {
+          routineId: slice.activeRoutineId,
+          routineName: slice.routineRun?.routineName ?? null,
+          startedAt: slice.routineRun?.startedAt ?? null,
+          logged: slice.routineLoggedSteps?.length > 0,
+        },
       ]),
   );
 }
@@ -390,7 +400,7 @@ export function reducer(state, action) {
     case 'SET_LAST_TAB':
       return updateActive(state, {
         lastTab: action.path,
-        ...(isLogScreenPath(action.path) ? { lastLogPath: action.path } : {}),
+        ...(isLogScreenPath(action.path) ? { lastLogPath: action.path, lastLogAt: action.at ?? null } : {}),
       });
     // Where the Log tab goes next, without going there: the Log page after ending a workout off the
     // Log tab (what clearing the selection used to do), or the tour putting back what it walked over.
@@ -693,7 +703,7 @@ export function reducer(state, action) {
       return sets === (slice.routineSets ?? sets) ? state : updatePerson(state, action.personId, { routineSets: sets });
     }
     case 'START_EDITING_SESSION':
-      return updateActive(state, { editingSession: action.session, lastLogPath: LOG_PATH });
+      return updateActive(state, { editingSession: action.session, editingFrom: action.from ?? null, lastLogPath: LOG_PATH });
     // The server's answer to a time change in the Date and time sheet. It lands a round trip after
     // the tap, by which time Done may have been tapped or another person switched to: so it goes to
     // the person it was asked for (never "whoever is active now"), and only while that person is
@@ -892,7 +902,7 @@ export function AppStateProvider({ children }) {
   const actions = useMemo(
     () => ({
       selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId, at: Date.now() }),
-      setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
+      setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path, at: Date.now() }),
       setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
       setTrendsWeeklyMetric: (metric) => dispatch({ type: 'SET_TRENDS_WEEKLY_METRIC', metric }),
@@ -984,7 +994,7 @@ export function AppStateProvider({ children }) {
       forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),
       markRoutineSet: (id, warmup) => dispatch({ type: 'MARK_ROUTINE_SET', id, warmup }),
       applyWatchRoutineSets: (personId, sets) => dispatch({ type: 'APPLY_WATCH_ROUTINE_SETS', personId, sets }),
-      startEditingSession: (session) => dispatch({ type: 'START_EDITING_SESSION', session }),
+      startEditingSession: (session, from = null) => dispatch({ type: 'START_EDITING_SESSION', session, from }),
       updateEditingSession: (session, personId) => dispatch({ type: 'UPDATE_EDITING_SESSION', session, personId }),
       doneEditingSession: () => dispatch({ type: 'DONE_EDITING_SESSION' }),
       setContactDraft: (draft) => dispatch({ type: 'SET_CONTACT_DRAFT', draft }),

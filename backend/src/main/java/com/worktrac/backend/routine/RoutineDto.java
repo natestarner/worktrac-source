@@ -70,6 +70,7 @@ import java.util.List;
  *
  * <p>{@code programId} (V217): the program this routine lives inside, or null for one on the Routines list.
  * {@code listedRoutineId}: on a program's own copy, the routine on the Routines list it was made from.
+ * {@code editedInProgram}: such a copy has been changed since, in the program (not its original, on the list).
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -80,7 +81,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          boolean canShare, String shareCode, String sourceName,
                          String sourceShareCode, boolean updateAvailable,
                          List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits, Long programId,
-                         CoverDto cover, boolean canAddCover, Long listedRoutineId) {
+                         CoverDto cover, boolean canAddCover, Long listedRoutineId, boolean editedInProgram) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -127,6 +128,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.getProgramId(),
                 cover,
                 canAddCover,
-                routine.isProgramsCopy() ? routine.getSourceRoutineId() : null);
+                routine.isProgramsCopy() ? routine.getSourceRoutineId() : null,
+                routine.isProgramsCopy() && routine.isEditedSinceCopy());
     }
 }

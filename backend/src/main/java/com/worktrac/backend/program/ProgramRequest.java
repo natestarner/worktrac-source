@@ -6,6 +6,7 @@ import com.worktrac.backend.routine.RoutineRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Negative;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -28,16 +29,25 @@ public record ProgramRequest(
         // Each week that has a name or a note (V222). Null leaves them: a build from before them.
         @Size(max = Program.WEEKS_MAX, message = "cannot hold more than 52 weeks")
         List<@NotNull @Valid Week> weeks,
-        // Routines changed while the program was being built, before it had its own copies of them.
+        // Routines changed while the program was being built, before it had its own copies of them, and second copies.
         @Size(max = Program.WORKOUTS_MAX, message = "cannot hold more than 364 routines")
-        List<@NotNull @Valid Edited> routines) {
+        List<@NotNull @Valid Edited> routines,
+        // Making one just like another (Duplicate): that program's id. Its own routines can be named, and are copied.
+        Long copyOf) {
 
     /**
      * @param routineId the routine on the Routines list, as the workouts name it. That one stays as it is: these
      *                  become the program's own copy
-     * @param changes   as for saving a routine. A new step's {@code id} is below 0, for the targets of a workout to name
+     * @param namedAs   what the workouts call this copy, below 0, when the program has another copy of the same routine
+     *                  too: always a new one. Null is the routine's own id, as every older build sends it
+     * @param changes   as for saving a routine. A new step's {@code id} is below 0, for the targets of a workout to
+     *                  name. Null, for a copy that is just like the routine
      */
-    public record Edited(@NotNull Long routineId, @NotNull @Valid RoutineRequest changes) {
+    public record Edited(@NotNull Long routineId, @Negative Long namedAs, @Valid RoutineRequest changes) {
+
+        Long name() {
+            return namedAs != null ? namedAs : routineId;
+        }
     }
 
     /** @param week the number its workouts carry in this request */

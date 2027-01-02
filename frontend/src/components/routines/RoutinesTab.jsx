@@ -7,6 +7,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { alsoInText } from '../../utils/programWords';
 import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
 import ProgramsList from '../programs/ProgramsList';
@@ -24,6 +25,7 @@ import { keepRoutinesView, readRoutinesViews } from '../../lib/routinesView';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
+import { hideBroken } from '../../utils/missingPicture';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
 import { useOpenBuilder } from './useOpenBuilder';
@@ -89,8 +91,6 @@ export default function RoutinesTab() {
   const navigate = useNavigate();
   const location = useLocation();
   const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
-  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
-  const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const { openConfirm, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
@@ -109,6 +109,8 @@ export default function RoutinesTab() {
   const [picks, setPicks] = useState(readRoutinesViews);
   const picked = picks[activePersonId] ?? null;
   const [view, setView] = useState(null);
+  // Sent to Explore while this tab is already the one on screen (programs/ProgramFinish.jsx).
+  useEffect(() => setPicks((held) => ({ ...held, ...readRoutinesViews() })), [location.key]);
   function pickView(next) {
     setPicks(keepRoutinesView(activePersonId, next));
     // Where the other view was scrolled to is not this one's place.
@@ -143,15 +145,20 @@ export default function RoutinesTab() {
   } = usePrograms(activePersonId);
   const { openProgramBuilder, discardUnsavedProgram, unsavedProgram, unsavedProgramName } = useOpenProgramBuilder(programs);
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
+  const joinableByRoutine = useJoinableGroups({ enabled: familyAccess, personId: activePersonId });
+  // Start routine, and "Who's doing this?" for a family routine (phase 2b).
+  const { startRoutine: handleStart, resumeRoutine, isUnderWay, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableByRoutine });
   const familyWord = capitalize(accountVocab(account?.vocab).group);
 
   // Family routines running right now on someone else's phone, joinable on this one (useJoinableGroups).
-  const joinableByRoutine = useJoinableGroups({ enabled: familyAccess, personId: activePersonId });
   // The routine in this phone's player, playing or waiting for its review (one run per device), for
   // the person on screen when they are in it.
   const timedPlay = useTimedPlay();
   const inPlayer = (routine) =>
     timedPlay.run != null && String(timedPlay.run.routineId) === String(routine.id) && timedPlay.includes(activePersonId);
+  // What a card's tap goes back to: this routine, or its program's own copy, which its Start starts (2.7's end user test).
+  const doingNow = (routine) =>
+    [routine, ...everyRoutine.filter((c) => c.listedRoutineId === routine.id && startsVersion(routine, c))].find((r) => inPlayer(r) || isUnderWay(r));
 
   // One list, in this person's own order, family routines wherever they put them (phase 2a, Nate,
   // Dec 6: a Family tag on the card rather than a Family group). The server keeps each person's place
@@ -403,6 +410,8 @@ export default function RoutinesTab() {
           personId={activePersonId}
           onStart={canWritePerson(activePersonId) ? handleStart : null}
           onOpenPlayer={timedPlay.openPlayer}
+          isUnderWay={isUnderWay}
+          onResume={resumeRoutine}
         />
       )}
 
@@ -470,7 +479,7 @@ export default function RoutinesTab() {
         <div className="empty-state routines-empty">
           <div className="routines-empty-fan" aria-hidden="true">
             {EMPTY_FAN.map((imageKey) => (
-              <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" />
+              <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" onError={hideBroken} />
             ))}
           </div>
           <div className="empty-state-title routines-empty-title">{`No ${noun}s yet.`}</div>
@@ -540,15 +549,18 @@ export default function RoutinesTab() {
               personId={activePersonId}
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
-              onStart={inPlayer(r) ? null : () => handleStart(r)}
+              onStart={doingNow(r) ? null : () => handleStart(r)}
               onMenu={() => openMenu(r)}
+              note={alsoInText(activeProgram, everyRoutine, r, (copy) => startsVersion(r, copy))}
               showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
                   way back to it, in place of Join, which could only re-enter it (Duet, Dec 16).
                   Kept on the card above the last line (decided, loop 1). */}
-              {inPlayer(r) ? (
-                <InPlayerRow routineName={r.name} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
+              {doingNow(r) && inPlayer(doingNow(r)) ? (
+                <DoingNowRow label={`Open ${r.name} in the player`} reviewing={timedPlay.inReview} onOpen={timedPlay.openPlayer} />
+              ) : doingNow(r) ? (
+                <DoingNowRow label={`Open ${r.name}`} onOpen={() => resumeRoutine(doingNow(r))} />
               ) : joinableByRoutine.has(String(r.id)) ? (
                 <JoinRow group={joinableByRoutine.get(String(r.id))} personId={activePersonId} />
               ) : null}
@@ -680,12 +692,12 @@ function SortableRoutineRow({ routine, index, total, onMoveByKey }) {
   );
 }
 
-// The routine already in this phone's player: say so, and open it. Not a write, so not gated.
-function InPlayerRow({ routineName, reviewing, onOpen }) {
+// The routine already in this phone's player, or under way on Log: say so, and open it. Not a write, so not gated.
+function DoingNowRow({ label, reviewing = false, onOpen }) {
   return (
     <div className="routine-join">
       <span>{reviewing ? 'Waiting for your review' : 'You’re doing this now'}</span>
-      <Button variant="secondary" size="sm" onClick={onOpen} aria-label={`Open ${routineName} in the player`}>
+      <Button variant="secondary" size="sm" onClick={onOpen} aria-label={label}>
         {reviewing ? 'Review' : 'Open'}
       </Button>
     </div>

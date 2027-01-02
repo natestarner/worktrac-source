@@ -11,6 +11,7 @@
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { countsSets, isCircuit, groupsOf, hasCircuits, needsTime, restAfterCircuit, restOf, roundRestOf, roundTargets, roundsAt, sectionOf } from '../../utils/timedSteps';
+import { convertWeight } from '../../utils/formulas';
 import { repRange } from '../../utils/formatSet';
 import { routineForSlot } from '../../utils/programNumbers';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
@@ -46,13 +47,20 @@ export function routinesDoing(slotOf) {
 }
 
 // `routine` is the starter's copy (the active person's list); `personIds` everyone in the run.
-// `routinesOf(personId)` reads that person's Routines list (the query cache, by default).
+// `routinesOf(personId)` reads that person's Routines list (the query cache, by default). `unit` is the household's.
 export function buildPlaySteps(
   routine,
   personIds,
   routinesOf = (id) => queryClient.getQueryData(queryKeys.routines(id)),
   exerciseOf = (id) => (queryClient.getQueryData(queryKeys.exercises()) ?? []).find((e) => String(e.id) === String(id)),
+  unit = null,
 ) {
+  // A target written before the household changed its units reads in the ones it uses now, as Log's do.
+  const aimOf = (...step) => {
+    const target = targetOf(...step);
+    if (!unit || target?.weight == null || !target.unit || target.unit === unit) return target;
+    return { ...target, weight: convertWeight(Number(target.weight), target.unit, unit), unit };
+  };
   const copies = {};
   for (const personId of personIds) {
     copies[personId] = (routinesOf(personId) ?? []).find((r) => r.id === routine.id) ?? null;
@@ -77,16 +85,16 @@ export function buildPlaySteps(
       for (const { exerciseId } of own?.alternativeTargets ?? []) {
         const exercise = exerciseOf(exerciseId);
         const other = { ...stepAsDone(own, { exerciseId, trackingType: exercise?.trackingType }), exerciseId };
-        const target = targetOf(other, exercise);
-        const sets = roundTargets({ ...other, section: step.section }, rounds)?.map((set) => targetOf(set, exercise, other.planTarget === true)) ?? null;
+        const target = aimOf(other, exercise);
+        const sets = roundTargets({ ...other, section: step.section }, rounds)?.map((set) => aimOf(set, exercise, other.planTarget === true)) ?? null;
         if (target || sets) (otherTargets[personId] ??= {})[other.exerciseId] = { target, sets };
       }
       const exercise = exerciseOf(step.exerciseId);
       const aimed = withPlan(own);
-      const target = targetOf(aimed, exercise);
+      const target = aimOf(aimed, exercise);
       if (target) targets[personId] = target;
       const sets = aimed?.ownTarget === false ? null : roundTargets(aimed, rounds);
-      if (sets) byRound[personId] = sets.map((set) => targetOf(set, exercise, aimed.planTarget === true));
+      if (sets) byRound[personId] = sets.map((set) => aimOf(set, exercise, aimed.planTarget === true));
     }
     return {
       stepId: step.id ?? null,

@@ -40,8 +40,9 @@ export default function ConfirmDialog() {
         {/* Not disabled while pending: a delete tapped offline can sit paused for a long
             time (see logSetMutation's analogous offline-pause handling in ExerciseDetail.jsx),
             and the user must always be able to back out of the dialog, even mid-request. */}
-        <button onClick={closeConfirm} className="pressable" style={cancelButtonStyle}>
-          Cancel
+        {/* `other`: { label, run }, a second answer where Cancel would stand. The X is still the way out. */}
+        <button onClick={() => { closeConfirm(); confirmDialog.other?.run(); }} className="pressable" style={cancelButtonStyle}>
+          {confirmDialog.other?.label ?? 'Cancel'}
         </button>
         <button onClick={handleDelete} disabled={pending} className="pressable" style={{ ...(confirmDialog.destructive === false ? confirmButtonStyle : deleteButtonStyle), position: 'relative' }}>
           <span style={{ visibility: pending ? 'hidden' : undefined }}>

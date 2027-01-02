@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { pickExercise, prCelebration, tapLogSet } from './support/exercises';
+import { pickExercise, prCelebration, tapCelebrationAway, tapLogSet } from './support/exercises';
 import { historyAction, closeHistoryMenu } from './support/history';
 import { openAppSetting } from './support/appSettings';
 import { leaveAccountPages } from './support/accountPages';
@@ -13,7 +13,7 @@ test.describe('CSV export', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true });
+    await tapCelebrationAway(page);
 
     await page.getByRole('link', { name: 'History' }).click();
     const downloadPromise = page.waitForEvent('download');
@@ -44,7 +44,7 @@ test.describe('CSV export', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true });
+    await tapCelebrationAway(page);
 
     await page.getByRole('link', { name: 'History' }).click();
     await expect(await historyAction(page, 'Export data')).toBeEnabled();

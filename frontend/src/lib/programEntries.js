@@ -1,5 +1,5 @@
 import { queryKeys } from '../api/queryKeys';
-import { ENTRY, activeProgram, planOf, withQueuedEntries } from '../utils/programPlan';
+import { DONE, ENTRY, activeProgram, planOf, withQueuedEntries, workoutTogether } from '../utils/programPlan';
 import { newId } from '../utils/id';
 import { byEnqueueOrder } from './outboxSequence';
 import { PROGRAM_ENTRY_MUTATION_KEY, dispatchDurableWrite } from './queryClient';
@@ -59,14 +59,47 @@ export function withQueued(programs, queued) {
   return programs.map((p) => (p.mine ? { ...p, mine: { ...p.mine, entries: withQueuedEntries(p.mine.entries, writes.filter((w) => w.programId === p.id)) } } : p));
 }
 
-// The slot a routine counts as for one person, however it was started: their OWN program's next workout, when this
-// routine is it, or the one on their list that the program's copy was made from, else null. Never a later one, and
-// never somebody else's place.
-export function nextWorkoutAs(client, personId, routineId) {
+// The program somebody is doing and where they are in it, with what is still waiting to sync, or null.
+function doingNow(client, personId) {
   const held = client.getQueryData(queryKeys.programs(personId)) ?? [];
   const program = activeProgram(withQueued(held, client.getMutationCache().findAll(queuedEntriesOf(personId))));
-  const next = program && planOf(program).next;
+  return program && { program, plan: planOf(program) };
+}
+
+const routinesOf = (client, personId) => client.getQueryData(queryKeys.routines(personId)) ?? [];
+
+// The slot a routine counts as for one person, however it was started: their OWN program's next workout, when this
+// routine is it, or the one on their list that the program's copy was made from, else null. Never a later one, and
+// never somebody else's place. `together`: the program workout (runSlot) somebody else started and they do with them. In
+// the same program it counts for them too when they are behind (programPlan.js#workoutTogether).
+export function nextWorkoutAs(client, personId, routineId, together = null) {
+  const { program, plan } = doingNow(client, personId) ?? {};
+  const next = plan?.next;
   if (!next) return null;
-  const copy = (client.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => r.id === next.workout.routineId);
-  return [next.workout.routineId, copy?.listedRoutineId].some((id) => id != null && String(id) === String(routineId)) ? runSlot(program.id, next) : null;
+  const copy = routinesOf(client, personId).find((r) => r.id === next.workout.routineId);
+  const isNext = [next.workout.routineId, copy?.listedRoutineId].some((id) => id != null && String(id) === String(routineId));
+  const slot = isNext ? next : together?.programId === program.id ? workoutTogether(plan, together, routineId) : null;
+  return slot && runSlot(program.id, slot);
+}
+
+// The program workout a run under way was started as, for somebody joining it: the first of its people who has one.
+export const startedFrom = (people) => people?.find((p) => p.program)?.program ?? null;
+
+// What a listed routine starts when their program's next workout is a copy of it: that copy, at its place, as Siri and
+// the Watch start it (Nate, 2027-01-01). `from` is useRoutineStart's. Null for any other routine.
+export function programsVersionOf(client, personId, listedId) {
+  const { program, plan } = doingNow(client, personId) ?? {};
+  const copy = plan?.next && routinesOf(client, personId).find((r) => r.id === plan.next.workout.routineId);
+  if (copy?.listedRoutineId == null || String(copy.listedRoutineId) !== String(listedId)) return null;
+  return { routine: copy, from: { slot: runSlot(program.id, plan.next), people: program.people } };
+}
+
+export const programNamed = (client, personId, programId) =>
+  (client.getQueryData(queryKeys.programs(personId)) ?? []).find((p) => p.id === programId)?.name ?? null;
+
+// Whether they have already done the workout somebody else is starting.
+export function hasDone(client, personId, slot) {
+  const { program, plan } = doingNow(client, personId) ?? {};
+  return program?.id === slot.programId
+    && plan.weeks.some((w) => w.lap === slot.lap && w.slots.some((s) => s.workout.id === slot.workoutId && s.state === DONE));
 }

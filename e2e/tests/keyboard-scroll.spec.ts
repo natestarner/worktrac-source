@@ -63,32 +63,37 @@ async function twoPersonHousehold(page: Page, request: Parameters<typeof registe
 }
 
 test.describe('the keyboard and scrolling', () => {
-  // Scrolling to the top in the tap itself did both at once: the browser had saved the page being left at 0.
-  test('a tab opens at its top, and Back returns to where the last one was', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Nate');
-    await page.setViewportSize({ width: 390, height: 420 });
-    const tabs = page.getByLabel('Sections');
-    const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
-    // Scrolled until it holds: before the exercises load, the page is too short to go that far. Read two frames
-    // later, because the resize above can still be landing: it moved the page from 150 to 72 after the read, and
-    // Back then rightly returned to 72 (lower, three nights in December 2026).
-    await expect
-      .poll(async () => {
-        await page.evaluate(async () => {
-          window.scrollTo(0, 150);
-          for (let frame = 0; frame < 2; frame += 1) await new Promise((done) => requestAnimationFrame(done));
-        });
-        return scrollY();
-      })
-      .toBe(150);
+  // As a phone: with a mouse a row's arrows can wrap its text a frame after the page opens, and Back ends 21 px off.
+  test.describe('on a phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
 
-    // dispatchEvent: a real click would first scroll the tab bar into view.
-    await tabs.getByRole('link', { name: 'Routines' }).dispatchEvent('click');
-    await expect(page).toHaveURL(/\/app\/routines$/);
-    await expect.poll(scrollY).toBe(0);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/app\/log$/);
-    await expect.poll(scrollY).toBe(150);
+    // Scrolling to the top in the tap itself did both at once: the browser had saved the page being left at 0.
+    test('a tab opens at its top, and Back returns to where the last one was', async ({ page, request }) => {
+      await registerHousehold(page, request, 'Nate');
+      await page.setViewportSize({ width: 390, height: 420 });
+      const tabs = page.getByLabel('Sections');
+      const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+      // Scrolled until it holds: before the exercises load, the page is too short to go that far. Read two frames
+      // later, because the resize above can still be landing: it moved the page from 150 to 72 after the read, and
+      // Back then rightly returned to 72 (lower, three nights in December 2026).
+      await expect
+        .poll(async () => {
+          await page.evaluate(async () => {
+            window.scrollTo(0, 150);
+            for (let frame = 0; frame < 2; frame += 1) await new Promise((done) => requestAnimationFrame(done));
+          });
+          return scrollY();
+        })
+        .toBe(150);
+
+      // dispatchEvent: a real click would first scroll the tab bar into view.
+      await tabs.getByRole('link', { name: 'Routines' }).dispatchEvent('click');
+      await expect(page).toHaveURL(/\/app\/routines$/);
+      await expect.poll(scrollY).toBe(0);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/app\/log$/);
+      await expect.poll(scrollY).toBe(150);
+    });
   });
 
   test('a dialog fits above the keyboard in the app, header and first field visible', async ({ page, request }) => {

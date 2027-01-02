@@ -66,4 +66,11 @@ class EmailServiceTrainerReminderTest {
                 .contains("https://app.example.com/app/routines").doesNotContain("<b>Riley</b>");
         assertThat(sent().getBodyPlainText()).startsWith("Legs & Core is ready").doesNotContain("&amp;");
     }
+
+    @Test
+    void aNewProgramLinksToLogWhereItsNextWorkoutIs() {
+        emailService.sendProgramAssigned("casey@example.com", "Riley", "Strong & Fit");
+        assertThat(sent().getSubject()).isEqualTo("New program from Riley");
+        assertThat(sent().getBodyHtml()).contains("Strong &amp; Fit is ready on your Log tab.").contains("https://app.example.com/app/log");
+    }
 }

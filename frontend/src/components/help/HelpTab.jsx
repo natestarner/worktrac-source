@@ -15,6 +15,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import SiriSetupButton from '../routines/SiriSetupButton';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
+import { markWords, searchHelp } from './helpSearch';
 import { APP_BUILD } from '../../lib/appBuild';
 
 // The end-user handbook. Invariants + what invalidates them: `.claude/rules/user-facing-help.md`.
@@ -60,6 +61,7 @@ const SECTIONS = [
   { id: 'trouble', title: 'Getting help', group: 'When things go wrong' },
 ];
 
+const GO_AFTER_MS = 600; // typing has stopped
 const restCeilingMinutes = REST_CEILING_SECONDS / 60;
 
 // Folded sections (Duet loop 5, N18): one open at a time, every section still in the DOM (so the
@@ -89,10 +91,10 @@ export default function HelpTab() {
     if (SECTIONS.some((s) => s.id === section)) setOpenId(section);
   }
   const [query, setQuery] = useState('');
-  // The ids of the sections whose text holds the search, or null while there is no search. Read
-  // from the rendered sections themselves, so the search covers exactly what the page says.
+  // The ids of the sections that answer the search, best first, or null while there is no search.
   const [matches, setMatches] = useState(null);
   const bodyRef = useRef(null);
+  const searchRef = useRef(null);
 
   const toggle = useCallback((id) => {
     setOpenId((current) => (current === id ? null : id));
@@ -103,18 +105,26 @@ export default function HelpTab() {
     });
   }, []);
 
+  // Every word on its own, in any order, and the chapter that is about it first (helpSearch.js). The words are marked,
+  // and once the typing stops the page goes to the line, under the search box, which stays in sight.
   useEffect(() => {
-    const term = query.trim().toLowerCase();
-    if (!term || !bodyRef.current) {
-      setMatches(null);
-      return;
-    }
-    const found = new Set();
-    for (const section of bodyRef.current.querySelectorAll('section.help-section')) {
-      if (section.textContent.toLowerCase().includes(term)) found.add(section.id);
-    }
-    setMatches(found);
+    const result = bodyRef.current ? searchHelp(bodyRef.current, query) : null;
+    setMatches(result?.ids ?? null);
+    markWords(bodyRef.current, result);
+    if (!result?.first) return undefined;
+    const go = setTimeout(() => result.first.scrollIntoView?.(), GO_AFTER_MS);
+    return () => clearTimeout(go);
   }, [query]);
+  useEffect(() => () => markWords(null, null), []);
+
+  // The box is held at the top of the screen only while there is a search. Once the page stands without one, however the
+  // search ended (the ×, or the last letter erased), it is brought back, or the next word is typed out of sight.
+  const searching = matches !== null;
+  const wasSearching = useRef(false);
+  useEffect(() => {
+    if (wasSearching.current && !searching) searchRef.current?.scrollIntoView?.({ block: 'center' });
+    wasSearching.current = searching;
+  }, [searching]);
 
   // An in-page link (the contents, a "see Plans" jump) changes only the hash: open that section,
   // then let the browser's own jump land on it.
@@ -127,6 +137,16 @@ export default function HelpTab() {
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // The same link a second time changes no hash, so nothing above hears it and its section stayed shut.
+  const openLinkedSection = useCallback((event) => {
+    const link = event.target.closest?.('a[href*="#"]');
+    if (!link || link.hash !== window.location.hash) return;
+    const id = sectionFromHash(link.hash);
+    if (!SECTIONS.some((s) => s.id === id)) return;
+    setOpenId(id);
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.());
   }, []);
   const { startTour } = useUI();
   const auth = useAuth();
@@ -181,7 +201,7 @@ export default function HelpTab() {
 
   return (
     <HelpFoldContext.Provider value={{ openId, toggle, matches }}>
-    <div className="help" ref={bodyRef}>
+    <div className={matches ? 'help help--searching' : 'help'} ref={bodyRef} onClick={openLinkedSection}>
       <PageTopbar onBack={goBack} title="Huddle Handbook" />
       <title>Huddle Handbook · Huddle</title>
       <p className="help-standfirst">
@@ -207,8 +227,8 @@ export default function HelpTab() {
         </Button>
       </div>
 
-      {/* Search (N18): sections whose text holds the words stay, opened; the rest step aside. */}
-      <div className="help-search">
+      {/* Search (N18): the sections that answer it stay, opened; the rest step aside. */}
+      <div className="help-search" ref={searchRef}>
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -218,9 +238,9 @@ export default function HelpTab() {
         />
         {matches && (
           <p className="help-search-count" role="status">
-            {matches.size === 0
+            {matches.length === 0
               ? 'Nothing in the handbook mentions that.'
-              : `${matches.size} ${matches.size === 1 ? 'section mentions' : 'sections mention'} it.`}
+              : `${matches.length} ${matches.length === 1 ? 'section mentions' : 'sections mention'} it.`}
           </p>
         )}
       </div>
@@ -497,7 +517,8 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Weight &amp; reps</strong> (a barbell, dumbbells, a machine): the box starts empty
-            and highlighted, and the button reads <T>Enter a weight</T> until you put a number in.
+            and highlighted, and the button reads <T>Enter a weight</T> until you put a number in. With a
+            barbell, count the bar too. With dumbbells, it is the weight of one dumbbell, not the pair.
             If you did it with nothing in your hands, enter <T>0</T>.
           </li>
           <li>
@@ -564,7 +585,7 @@ export default function HelpTab() {
           The bar at the bottom fills toward a <strong>{DEFAULT_REST_TARGET_SECONDS}-second target</strong>.
           When it&rsquo;s full, you&rsquo;re ready. Counting up rather than down is deliberate: a full
           bar is a stable &ldquo;go now&rdquo; that holds, and if you sit for four minutes the timer
-          says so instead of vanishing at zero. Anything past the target is shown in red beside it, as in <T>1:52 · 0:22 over</T>.
+          says so instead of vanishing at zero. Anything past the target is shown in gray, as in <T>1:52 · 0:22 over</T>.
         </p>
         <ul>
           <li>Every person has their own timer, running independently in the background.</li>
@@ -630,8 +651,7 @@ export default function HelpTab() {
           <p>
             A 60-second plank ties another 60-second plank whether or not you wore a weight vest; the
             vest only decides which of the two the board names. Added load is kept as a <strong>separate</strong> record, called &ldquo;heaviest load
-            held,&rdquo; because combining the two would need your bodyweight, which Huddle
-            doesn&rsquo;t store. Put vest weight in the ordinary Weight field; there&rsquo;s no extra
+            held.&rdquo; Put vest weight in the ordinary Weight field; there&rsquo;s no extra
             box for it.
           </p>
         </Note>
@@ -752,9 +772,9 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Targets</h3>
         <p>
-          Targets are optional. Without them, the Log page fills in the weight and reps from last time.
-          To add some, open an exercise in the builder and tap <T>Add</T> beside <T>Your targets</T>.
-          Choose how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
+          Sets, weight and reps are optional in a routine. Without them, the Log page fills in the weight and reps from
+          last time. To aim for something, open an exercise in the builder and fill in{' '}
+          <T>Your targets</T>: how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
           <T>Rep range</T> to aim for 6 to 8 instead of one number, or{' '}
           <T>Different weight and reps each set</T> to give each set its own line. <T>Clear targets</T>{' '}
           takes them off again.
@@ -858,7 +878,8 @@ export default function HelpTab() {
           &ldquo;About 24 min &middot; Timed&rdquo;), and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
-          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The <T>&#8943;</T> on the card, and at the top of the page, holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The <T>&#8943;</T> on the card, and at the top of the page, holds <T>Copy to&hellip;</T>{' '}
+          for other people, <T>Duplicate</T> for a second one to change, <T>Add to a program</T>,{' '}
           <T>Edit</T>, <T>View progress</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.
@@ -1096,7 +1117,8 @@ export default function HelpTab() {
           </p>
           <p>
             Tap someone&rsquo;s name to see their exercise, with <T>Swap</T> to change it, <T>Drop out</T>, or{' '}
-            <T>Add someone</T> partway.
+            <T>Add someone</T> partway. Started it on your own? <T>Add someone</T> is under <T>Routine</T> at the top, and they join at
+            the step on screen.
             Whoever drops out stays on screen, dimmed: tap them to rejoin. The big picture is the exercise most
             of you are doing, and anyone doing another has it by their name. On your own, <T>Swap</T> is
             by the exercise when it has alternatives. A swap here covers the rounds still to come, today only.
@@ -1107,7 +1129,7 @@ export default function HelpTab() {
             follow on their own phone&rdquo; under them) is invited when you start: a notification on their phone if they use Huddle from the App Store (and have allowed
             notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
             Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list,
-            or at the top of the <T>Log</T> page, while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
+            or at the top of the <T>Log</T> page, while it&rsquo;s running; <T>Start</T> offers it too. Whoever started it controls it: the other phones show &ldquo;Dad controls
             this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own last page. Until you
             save, <T>Back to the routine</T> on that page (or the invitation again) rejoins it; the steps you
             missed count as skipped. Each person logs and saves their own sets on their own phone.
@@ -1123,7 +1145,7 @@ export default function HelpTab() {
           </p>
           <p>
             Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
-            page: a slim bar with the step, its time and one button. Tap it or swipe it up to open the player
+            tab: a slim bar with the step, its time and one button. Tap it or swipe it up to open the player
             again. Its button does what the moment needs: pause, <T>Done</T>, <T>Start</T> after a rest
             between rounds, or <T>Next</T>; on a family step it shows how many have checked in, and tapping
             it shows each person&rsquo;s check. The rest timer stays
@@ -1566,8 +1588,8 @@ export default function HelpTab() {
           Your <strong>very first set in Huddle</strong> gets a card of its own, to say you&rsquo;ve
           begun. After that, the <strong>first workout you do an exercise in</strong> sets your
           starting marks, so it stays quiet: when a set beats the ones before it, a line above the button says{' '}
-          <strong>Best so far today</strong> instead. Your best still shows on the exercise and in
-          History, and from the next workout on, beating it is a new PR.
+          <strong>Best so far today</strong> instead. Your best still shows on the exercise. History,
+          the Family page and the card at the end do mark a set that beats the ones before it, and from the next workout on, beating it is a new PR.
         </p>
         <p>
           Huddle stays quiet only once it has checked with the server that you really
@@ -1867,7 +1889,7 @@ export default function HelpTab() {
           muscles are still listed by name; only the drawings are left out.
         </p>
         <p>
-          Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
+          Nearly every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
           beside <T>Note</T>. Tap it and the video opens on its own. You can{' '}
           <a href="#own" className="help-inline-link">add one to your own exercises</a>. When an exercise has no
           video, or its video was taken off YouTube, there&rsquo;s no{' '}
@@ -2037,6 +2059,7 @@ export default function HelpTab() {
             reinterpret last year&rsquo;s numbers as kilos. It only affects what you enter next.
           </p>
         </Note>
+        <h3 className="help-h3">Deleting your account</h3>
         <p>
           The <T>Profile</T> screen holds your account details, the list of people, and account
           deletion. Deleting an account is permanent, so export your data first. The
@@ -2059,6 +2082,7 @@ export default function HelpTab() {
         </p>
         {/* backend EmailChangeService: a code to the NEW address, nothing changes until it is
             entered, the old address is told with a "This wasn't me" link that works for 7 days. */}
+        <h3 className="help-h3">Changing your email or password</h3>
         <p>
           To sign in with a different email, tap <T>Change</T> beside your email on{' '}
           <T>Profile</T>. Enter the new address and your password, and Huddle emails a code to the new
@@ -2067,6 +2091,10 @@ export default function HelpTab() {
           email about the change with a <T>This wasn&rsquo;t me</T> button, which for 7 days puts the
           old address back, sets a new password and signs out every device. Everyone on the account
           changes their own email; nobody can change somebody else&rsquo;s.
+        </p>
+        <p>
+          To change your password, tap <T>Change</T> beside <T>Your password</T> there. Every other device is signed
+          out. To reset a forgotten password, tap <T>Forgot password?</T> on the Sign in screen and Huddle emails you a code.
         </p>
         {signInNames && (
           <p>
@@ -2303,13 +2331,13 @@ export default function HelpTab() {
         <Note title="Notes your client cannot see">
           <p>
             When you write a check-in about a client, <T>Keep this to myself</T> keeps it off their
-            screen entirely. They see everything you leave unticked, plus their own entries. A
+            screen entirely. You and your assistants can read it. They see everything you leave unticked, plus their own entries. A
             client writing their own check-in has no such box &mdash; nobody hides something from
             themselves.
           </p>
           <p>
             Tags have no such box. A client sees the tags on their own routines and exercises, and never the
-            rest of yours, so keep anything only you should read in a check-in instead.
+            rest of yours, so keep anything they shouldn&rsquo;t read in a check-in instead.
           </p>
         </Note>
 
@@ -2498,16 +2526,18 @@ export default function HelpTab() {
         />
         <p>
           Everything else is optional and falls back to a stated default: <strong>Weight</strong>{' '}
-          becomes 0 (bodyweight), <strong>Unit</strong> becomes your account default,{' '}
+          becomes 0 (bodyweight; a column called <strong>Weight (lb)</strong> or <strong>Weight (kg)</strong> is read too), <strong>Unit</strong> becomes your account default,{' '}
           <strong>Time</strong> becomes midday, <strong>Session End</strong> becomes the time of the
           workout&rsquo;s last set, and without a <strong>Session Start</strong> column{' '}
           <strong>everything you did on one date is treated as one workout</strong>. Columns are
-          matched by name, so their order in the file doesn&rsquo;t matter.
+          matched by name, so their order in the file doesn&rsquo;t matter. The preview names any column Huddle
+          doesn&rsquo;t know.
         </p>
         <p>
           <strong>Dates and times are in UTC</strong>, both ways: an export writes them in UTC, and an
           import reads them as UTC. That is what lets an export come back exactly as it left, on any
-          device in any time zone. A file you made yourself in local time lands shifted by your time
+          device in any time zone. <strong>Date</strong> is when a set was saved: for the day of a workout you added or
+          moved afterwards, go by <strong>Session Start</strong>. A file you made yourself in local time lands shifted by your time
           zone&rsquo;s offset, so a late-evening set can show on the next day.
         </p>
         <p>
@@ -2550,8 +2580,8 @@ export default function HelpTab() {
             </li>
             <li>
               <strong>An import can be undone.</strong> <T>App settings</T> &rarr;{' '}
-              <T>Recent imports</T> &rarr; <T>Undo</T> removes exactly what that file added and puts
-              History back as it was.
+              <T>Recent imports</T> &rarr; <T>Undo</T> removes the workouts that file added and puts
+              History back as it was. Exercises, tags and notes that came with it stay.
             </li>
           </ul>
         </Note>
@@ -2671,8 +2701,9 @@ export default function HelpTab() {
         <p>
           A bar at the top says you&rsquo;re offline and counts what&rsquo;s waiting to sync, such as{' '}
           <T>3 waiting</T>. Sets you log while offline appear in your list immediately
-          and can be edited and deleted like any other; they aren&rsquo;t stuck behind a spinner. When
-          the connection returns, everything sends in the order you did it.
+          and can be edited and deleted like any other; they aren&rsquo;t stuck behind a spinner. Your
+          first workouts say <T>Not synced yet</T> on the other pages until they&rsquo;re sent. When the
+          connection returns, everything sends in the order you did it.
         </p>
         <p>
           Tapping that count opens the full list, so you can check nothing you entered was lost. A
@@ -2682,7 +2713,7 @@ export default function HelpTab() {
           mark: those keep retrying for as long as it takes, and they will send.
         </p>
         <p>
-          Every row has a <T>Discard</T>, and there&rsquo;s a <T>Clear all queued changes</T> at the
+          Every row but the end of a workout has a <T>Discard</T>, and there&rsquo;s a <T>Clear all queued changes</T> at the
           bottom. You shouldn&rsquo;t need either &mdash; the queue sends on its own &mdash; but
           they&rsquo;re there so a change you no longer want, or one you believe is stuck, is never
           something you have to sign out to get rid of. Both ask before discarding anything, and what
@@ -2744,7 +2775,7 @@ export default function HelpTab() {
             ],
             [
               'A button is grayed out',
-              "You're offline and it's one of the setup actions. Its tooltip says which.",
+              "You're offline, and it's one of the setup actions that need a connection. It works again once you're back online.",
             ],
             [
               'Forgotten password',
@@ -2911,13 +2942,15 @@ function Section({ id, title, children }) {
   const searching = matches !== null;
   // While searching, every matching section is open and the rest are hidden (still in the DOM, so
   // the next search can read them); otherwise only the one tapped open.
-  const open = searching ? matches.has(id) : openId === id;
+  const place = searching ? matches.indexOf(id) : -1;
+  const open = searching ? place >= 0 : openId === id;
   return (
     <section
       id={id}
       className={['help-section', open && 'is-open'].filter(Boolean).join(' ')}
       aria-labelledby={`${id}-heading`}
-      hidden={searching && !matches.has(id)}
+      hidden={searching && place < 0}
+      style={place >= 0 ? { order: place + 1 } : undefined}
     >
       <h2 id={`${id}-heading`} className="help-h2">
         <button
@@ -2998,7 +3031,8 @@ function ProgramsHelp() {
       <p>
         A program keeps its own copy of every routine in it. Tap a routine there and then <T>Edit</T> to change it in every week
         of that program; the one on your <T>Routines</T> tab stays as it is. Changing that one, or deleting it, leaves the program
-        alone. What you log is one history either way.
+        alone. What you log is one history either way: each time you do it in the program counts on the one on your{' '}
+        <T>Routines</T> tab too, and still does once the program is deleted.
       </p>
       <p>
         Tap a week&rsquo;s name to call it something, such as &ldquo;Easy week&rdquo;, give it a short note, or move, duplicate or remove
@@ -3013,6 +3047,12 @@ function ProgramsHelp() {
         can take longer than a week.
       </p>
       <p>
+        On Huddle Pro, where your clients can&rsquo;t see each other, tick the clients it is for: each gets their own copy, from
+        you, with the sets and reps and not your weights. Change one client&rsquo;s and the others stay as they are. Leave{' '}
+        <T>Let them know</T> on and each client with their own login hears that it is ready. An assistant does the same from your
+        own program&rsquo;s page, with <T>Start for clients</T>.
+      </p>
+      <p>
         Your next workout is the first card on the <T>Log</T> tab, and <T>Start</T> works on any day. It counts once
         you&rsquo;ve logged something in it. On the program&rsquo;s page, tap a workout to do it early, <T>Mark as done</T>,{' '}
         <T>Skip it</T>, or <T>Swap for another routine</T>, just this time or every time. <T>&#8943;</T> holds{' '}
@@ -3022,7 +3062,8 @@ function ProgramsHelp() {
       <p>
         You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
         A routine that is your next workout counts wherever you start it, from your <T>Routines</T> tab or by asking Siri. At any other time
-        it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
+        it&rsquo;s an ordinary workout. Doing one together counts for everyone who has started the program. Somebody who missed the one
+        before it still has that one next.
       </p>
       <p>
         <strong>How it&rsquo;s going:</strong> tap a workout you&rsquo;ve finished to see the sets you did that day. Once you&rsquo;ve done an exercise twice in the program, the program&rsquo;s page lists it under{' '}
@@ -3030,6 +3071,10 @@ function ProgramsHelp() {
         back. Only the program&rsquo;s own workouts count. <T>Trends</T> has the program under its chart, and{' '}
         <T>History</T> names the program and the week under each workout&rsquo;s routine, as they were that day. Workouts
         from before this was added don&rsquo;t say. <ChipGo />
+      </p>
+      <p>
+        <strong>At the end:</strong> after the last workout a page shows the whole program: how many workouts and weeks, the time
+        it took, and the weight you started and finished with. <T>Do it again</T> starts it over from week 1. <ChipGo />
       </p>
       <p>
         <T>Edit</T> and <T>Share</T> are on the program&rsquo;s page, and <T>Delete</T> is behind its <T>&#8943;</T>. Its routines go

@@ -200,10 +200,8 @@ describe('starting a family routine together', () => {
 
     act(() => api.selectPerson(9));
     expect(api.routineRun).toBeNull();
-    expect(api.activeRoutinesByPerson).toEqual({
-      7: { routineId: 4, routineName: 'Family Night' },
-      8: { routineId: 4, routineName: 'Family Night' },
-    });
+    const theirs = { routineId: 4, routineName: 'Family Night', startedAt: mine.startedAt, logged: false };
+    expect(api.activeRoutinesByPerson).toEqual({ 7: theirs, 8: theirs });
     expect(endsQueued()).toEqual([]);
   });
 
@@ -242,7 +240,7 @@ describe('starting a family routine together', () => {
     );
 
     expect(endsQueued()).toEqual([{ personId: 8, key: 'k-8', routineName: 'Legs', endedAt: expect.any(String) }]);
-    expect(api.activeRoutinesByPerson[9]).toEqual({ routineId: 3, routineName: 'Arms' });
+    expect(api.activeRoutinesByPerson[9]).toEqual({ routineId: 3, routineName: 'Arms', startedAt: run9.startedAt, logged: false });
   });
 
   // A run from before 2b has no group key: it hydrates and ends exactly as before.

@@ -9,7 +9,7 @@ import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { getSubscription } from '../../api/billing';
-import { setBodyWeightTracking } from '../../api/bodyWeights';
+import { listBodyWeights, setBodyWeightTracking } from '../../api/bodyWeights';
 import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { createTag, deleteTag } from '../../api/tags';
 import { downloadAllPeopleZip } from '../../api/export';
@@ -21,11 +21,14 @@ import { useOfflinePin } from '../../hooks/useOfflinePin';
 import { householdPairs } from '../../utils/plates';
 import { CLIENTS_SEE_TAGS } from '../../utils/tagWords';
 import HouseholdPlates from './HouseholdPlates';
+import { useAppState } from '../../context/AppStateContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
+import { usePrograms } from '../../hooks/usePrograms';
 import { DEFAULT_DURATION_INCREMENT_SECONDS, DEFAULT_WEIGHT_INCREMENT } from '../../hooks/useStepperIncrements';
 import { pinOffline, unpinOffline } from '../../lib/offlineMode';
 import { flattenHistory } from '../../lib/historySync';
 import Button from '../shared/Button';
+import Facts from '../shared/Facts';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import Switch from '../shared/Switch';
 import { IconChevronRight } from '../shared/icons';
@@ -89,6 +92,8 @@ export default function AppSettingsTab() {
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm, showToast } = useUI();
+  const { activePersonId } = useAppState();
+  const { programs } = usePrograms(activePersonId);
   const offlinePinned = useOfflinePin();
   // Settings writes are Tier-3. They had the online gate but no error path -- a failed unit change
   // or tag delete left the old value on screen with no indication anything went wrong.
@@ -139,7 +144,14 @@ export default function AppSettingsTab() {
       queryFn: () => getHistoryWindow(person.id),
     })),
   });
+  const bodyWeightQueries = useQueries({
+    queries: (isMember ? [] : people.filter((person) => person.bodyWeightOn)).map((person) => ({
+      queryKey: queryKeys.bodyWeights(person.id),
+      queryFn: () => listBodyWeights(person.id),
+    })),
+  });
   const anyoneHasLoggedData =
+    bodyWeightQueries.some((q) => (q.data?.length ?? 0) > 0) ||
     historyQueries.some((q) => (q.data?.length ?? 0) > 0) ||
     historyWindowQueries.some((q) => (q.data?.hiddenSessions ?? 0) > 0);
 
@@ -181,10 +193,11 @@ export default function AppSettingsTab() {
 
   // Says what it removes AND what it leaves, rather than letting "undo" imply more than it means.
   function confirmUndoImport(batch) {
-    const sets = `${batch.setCount} ${batch.setCount === 1 ? 'set' : 'sets'}`;
-    const workouts = `${batch.sessionCount} ${batch.sessionCount === 1 ? 'workout' : 'workouts'}`;
+    const sets = `the ${batch.setCount.toLocaleString('en-US')} ${batch.setCount === 1 ? 'set' : 'sets'}`;
+    // None for a file that only added to workouts already there.
+    const workouts = batch.sessionCount === 0 ? '' : ` and ${batch.sessionCount.toLocaleString('en-US')} ${batch.sessionCount === 1 ? 'workout' : 'workouts'}`;
     openConfirm(
-      `This removes the ${sets} and ${workouts} it added to ${batch.personName}'s history. `
+      `This removes ${sets}${workouts} it added to ${batch.personName}'s history. `
         + 'Exercises, tags and notes it created stay.',
       () => guardedUndoImport(batch),
       { title: 'Undo this import?', confirmLabel: 'Undo import' },
@@ -265,9 +278,19 @@ export default function AppSettingsTab() {
   }
 
   // Sharing asks first, once, and says how many: one tap showed every client to the others (Nate,
-  // 2026-12-26). Going back to Private never asks, since it takes nothing away from anyone's privacy.
+  // 2026-12-26). Going back to Private asks only while a program is shared: that takes it off everybody's screen
+  // (Nate, 2027-01-01).
   function askVisibility(value) {
     const change = () => guardedVisibilitySelect(value, PRIVACY_OPTIONS.find((o) => o.value === value).label);
+    const sharing = new Set(programs.filter((p) => p.family).flatMap((p) => p.people)).size;
+    if (!value && account?.membersSeeEveryone && sharing > 0) {
+      openConfirm(`${sharing === 1 ? '1 person is' : `${sharing} people are`} doing a ${vocab.group} program. It’s hidden while this is Private.`, change, {
+        title: 'Change to Private?',
+        confirmLabel: 'Change to Private',
+        destructive: false,
+      });
+      return;
+    }
     if (!value || account?.membersSeeEveryone === value) {
       change();
       return;
@@ -275,7 +298,7 @@ export default function AppSettingsTab() {
     const count = subscription?.clientCount;
     const who = count > 2 ? `all ${count} ${vocab.member}s` : count === 2 ? `both ${vocab.member}s` : `${vocab.member}s`;
     openConfirm(
-      `Each ${vocab.member} will see everyone’s name, workouts and records, yours included. `
+      `Each ${vocab.member} will see everyone’s name, workouts, records and check-ins, yours included. `
         + 'Turning it back to Private hides them again.',
       change,
       { title: `Let ${who} see each other’s workouts?`, confirmLabel: 'Share', destructive: false },
@@ -680,7 +703,7 @@ export default function AppSettingsTab() {
         <Card size="dense">
           <div style={{ ...explainStyle, marginBottom: 16 }}>
             On an exercise with a bar, How-to shows which plates go on each side for the weight on screen. One
-            list for everyone on the {vocab.account}. Each person sets their own bar in the exercise&rsquo;s
+            list for everyone in the {vocab.account}. Each person sets their own bar in the exercise&rsquo;s
             Customize.
           </div>
           {isOwner ? <HouseholdPlates /> : ownerValue(platesValue)}
@@ -809,12 +832,14 @@ export default function AppSettingsTab() {
             <Button
               onClick={downloadAllPeopleZip}
               disabled={!anyoneHasLoggedData}
-              title={anyoneHasLoggedData ? undefined : 'Nothing to export yet.'}
               fullWidth
             >
               Export all data
             </Button>
           </OfflineDisabledWrap>
+          {!anyoneHasLoggedData && (
+            <div style={{ fontSize: 13, color: 'var(--color-muted)', marginTop: 8 }}>Nothing to export yet.</div>
+          )}
 
           <div style={{ fontSize: 14, color: 'var(--color-muted)', margin: '18px 0 12px' }}>
             Bring workouts in from a CSV or Excel file: one this app exported, or a spreadsheet of your
@@ -845,9 +870,14 @@ export default function AppSettingsTab() {
                       {batch.filename || 'Imported file'}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>
-                      {batch.personName} &middot; {formatDateLabel(toLocalDateStr(batch.createdAt))} &middot;{' '}
-                      {batch.setCount} {batch.setCount === 1 ? 'set' : 'sets'}
-                      {batch.undoneAt ? ' \u00b7 undone' : ''}
+                      <Facts
+                        parts={[
+                          batch.personName,
+                          formatDateLabel(toLocalDateStr(batch.createdAt)),
+                          `${batch.setCount.toLocaleString('en-US')} ${batch.setCount === 1 ? 'set' : 'sets'}`,
+                          batch.undoneAt && 'undone',
+                        ]}
+                      />
                     </div>
                   </div>
                   {!batch.undoneAt && (

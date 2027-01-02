@@ -53,6 +53,7 @@ function baseAppState(overrides = {}) {
     lastLogPath: '/app/log',
     setLastTab: vi.fn(),
     restTimersByPerson: {},
+    routinePlacesByPerson: {},
     setRestTimer: vi.fn(),
     ...overrides,
   };

@@ -62,10 +62,11 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
   const [open, setOpen] = useState(false);
   const [pendingLogoutCount, setPendingLogoutCount] = useState(0);
   const containerRef = useRef(null);
+  const buttonRef = useRef(null);
   const closeMenu = useCallback(() => setOpen(false), []);
   // Shared with the paused-login screen (useHouseholdSwitch's header has the rules): only the OTHER
   // households, a suspension-not-loss confirm when work is unsynced, and no connectivity branch.
-  const { otherAccounts, switching, pendingSwitch, requestSwitch, confirmSwitch, cancelSwitch } =
+  const { otherAccounts, switching, switchError, pendingSwitch, requestSwitch, confirmSwitch, cancelSwitch } =
     useHouseholdSwitch({ onSwitched: closeMenu });
 
   // The VIEWER's own name, not the household's primary -- for a member those are different
@@ -91,7 +92,19 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
       if (containerRef.current && !containerRef.current.contains(e.target)) close();
     }
     function handleKey(e) {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') {
+        close();
+        buttonRef.current?.focus(); // the row the arrow keys were on goes with the menu
+      }
+      // A menu's own keys: up and down walk it, Home and End jump to its ends.
+      const step = { ArrowDown: 1, ArrowUp: -1, Home: 'first', End: 'last' }[e.key];
+      if (!step) return;
+      const items = [...(containerRef.current?.querySelectorAll('[role="menuitem"]:not(:disabled)') ?? [])];
+      if (!items.length) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement);
+      const next = step === 'first' ? 0 : step === 'last' ? items.length - 1 : at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
+      items[next].focus();
     }
     document.addEventListener('mousedown', handleClick);
     document.addEventListener('keydown', handleKey);
@@ -138,6 +151,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
   return (
     <div ref={containerRef} className="account-menu" style={{ position: 'relative', minWidth: 0 }}>
       <button
+        ref={buttonRef}
         onClick={() => setOpen((o) => !o)}
         disabled={booting}
         aria-expanded={open}
@@ -315,6 +329,11 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
                   onClick={() => requestSwitch(other)}
                 />
               ))}
+              {switchError && (
+                <p role="alert" style={{ margin: 0, padding: '0 16px 12px', fontSize: 13, color: 'var(--color-muted)' }}>
+                  {switchError}
+                </p>
+              )}
             </>
           )}
           <div style={{ borderTop: '1px solid var(--color-border)' }} />

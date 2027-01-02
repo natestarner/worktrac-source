@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getHistoryWindow } from '../api/sessions';
 import { queryKeys } from '../api/queryKeys';
+import { windowLabel } from '../components/shared/historyWindowCopy';
 
 // What the Free-tier window is hiding from this person: `{ windowStart, hiddenSessions,
 // earliestHiddenAt }`, or `null` until the server has answered.
@@ -34,4 +35,12 @@ export function useHistoryWindow(personId) {
     updatedAt: query.dataUpdatedAt,
     refetch,
   };
+}
+
+// "the last 90 days" when something that happened `at` is before what Free shows, else null. A screen about that one
+// workout says so, in place of looking empty (2.7's end user test: NUM-F13, SAV-F5, GAP-F1).
+export function useBeforeWindow(personId, at) {
+  const { historyWindow } = useHistoryWindow(at ? personId : null);
+  const start = historyWindow?.windowStart;
+  return start && at && Date.parse(at) < Date.parse(start) ? windowLabel(start) : null;
 }

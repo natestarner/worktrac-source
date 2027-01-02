@@ -144,7 +144,8 @@ export default function SessionBar() {
   function handleClosedAfterEnd({ reviewDue, saveAs }) {
     const sheet = endSheet;
     setEndSheet(null);
-    if (!sheet) return;
+    // `goesOn`: only a routine ended, and nobody is done with their workout.
+    if (!sheet || sheet.goesOn) return;
     if (saveAs) {
       saveAsRoutine(saveAs);
       return;
@@ -163,8 +164,9 @@ export default function SessionBar() {
   // "End routine only": the routine card goes, the workout carries on, and the person stays exactly
   // where they are -- END_ROUTINE leaves the open exercise alone (log-screen.md).
   // The routine's sheet has already shown what was done, so it closes: one sheet (Nate, 2026-12-06).
-  function handleEndRoutineOnly() {
-    setEndSheet(null);
+  // `staysOpen`: it also finished a program, which has a page of its own first (programs/ProgramFinish.jsx).
+  function handleEndRoutineOnly({ staysOpen = false } = {}) {
+    setEndSheet((sheet) => (staysOpen && sheet ? { ...sheet, ended: true, goesOn: true } : null));
     endRoutine();
   }
 

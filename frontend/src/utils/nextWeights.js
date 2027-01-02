@@ -5,6 +5,7 @@ import { formatSetSpaced, sameTarget } from './formatSet';
 import { formatDateLabel, toLocalDateStr } from './datetime';
 import { isWorkingSet, lbE7 } from './formulas';
 import { withPlan } from './planTargets';
+import { count } from './programWords';
 import { carriedTarget, writtenStep } from './stepAlternatives';
 import { DAY_MS, LONG_BREAK_DAYS, suggestTarget } from './suggestedTarget';
 import { editLine, shownReps, shownWeight } from './timedReview';
@@ -64,7 +65,8 @@ function fieldsOf(t) {
 const withoutCarried = ({ carried: _carried, plan: _plan, ...target }) => target;
 
 // The same target with the weights used in it, or null when that changes nothing. A round with no weight of its own
-// (skipped, or left blank) is planned as it was, or like the others where they all agree.
+// (skipped, or left blank) is planned as it was where each round has a weight planned (2.7's end user test, TMR-F1: one
+// round done of 20, 25 and 30 lb made them all 20), or else like the others where they all agree.
 function withWeights(target, line, weightAt) {
   const count = line.rounds.length;
   const from = target.carried ?? {};
@@ -74,7 +76,7 @@ function withWeights(target, line, weightAt) {
   const known = [...new Set(used.filter((w) => w != null))];
   if (known.length === 0) return null;
   const after = before.map((t, i) => {
-    const weight = used[i] ?? (known.length === 1 ? known[0] : null);
+    const weight = used[i] ?? (known.length === 1 && planned?.[i]?.targetWeight == null ? known[0] : null);
     return weight == null ? t : { ...t, targetWeight: weight, targetUnit: line.rounds[i].unit ?? 'lb' };
   });
   if (target.carried == null && after.every((t, i) => sameTarget(t, before[i]))) return null;
@@ -185,7 +187,7 @@ export function takeOffer(run, personId, line, offer) {
 
 // "Try 32.5 lb next time" and, taken, "32.5 lb next time".
 export function offerText({ weight, reps, unit }) {
-  return `${reps == null ? `${weight} ${unit}` : `${reps} reps`} next time`;
+  return `${reps == null ? `${weight} ${unit}` : count(reps, 'rep')} next time`;
 }
 
 // "You did 45 lb × 12 yesterday", or null for an offer that needs no reason: it goes by the sets above it.

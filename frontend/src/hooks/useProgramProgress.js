@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { planOf } from '../utils/programPlan';
-import { sinceTheStart } from '../utils/programResult';
+import { movedTo, sinceTheStart } from '../utils/programResult';
 import { routinesDone } from '../utils/routineTrends';
 import { useRoutines } from './useRoutines';
 import { useStatsFromHistory } from './useStatsFromHistory';
@@ -18,5 +18,17 @@ export function useProgramProgress(personId, program) {
   return useMemo(
     () => (program?.mine && status === 'ready' ? sinceTheStart(planOf(program), routinesDone(history, { live, routines: everyRoutine }), unit) : NONE),
     [program, status, history, live, everyRoutine, unit],
+  );
+}
+
+const STAYED = new Map();
+
+// The day each of its workouts was moved to in History, by the key of what was recorded.
+export function useMovedWorkouts(personId, program) {
+  const { history, live, status } = useStatsFromHistory(personId);
+  const { everyRoutine } = useRoutines(personId);
+  return useMemo(
+    () => (program.mine && status === 'ready' ? movedTo(planOf(program), routinesDone(history, { live, routines: everyRoutine })) : STAYED),
+    [program, status, history, live, everyRoutine],
   );
 }

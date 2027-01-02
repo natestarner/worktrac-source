@@ -66,7 +66,7 @@ public class AuthService {
     // as on a known one. Without it, login answered in about a millisecond for an address with no
     // account and about a hundred for one with -- a timing oracle that, combined with the complete
     // absence of a rate limit, let anyone enumerate the whole user base at speed.
-    private static final String DUMMY_HASH =
+    static final String DUMMY_HASH =
             "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     private final AccountRepository accountRepository;
@@ -451,15 +451,15 @@ public class AuthService {
         if (!loginRateLimiter.tryConsumePerEmail(email)) {
             log.warn("Login blocked by per-email rate limit (ip {})", ipAddress);
             throw new TooManyRequestsException(
-                    "Too many sign-in attempts -- please try again later, or reset your password.");
+                    "Too many sign-in attempts. Please try again later, or reset your password.");
         }
         if (!loginRateLimiter.tryConsumePerIp(ipAddress)) {
             log.warn("Login blocked by per-IP rate limit from ip {}", ipAddress);
-            throw new TooManyRequestsException("Too many sign-in attempts from this address -- please try again later.");
+            throw new TooManyRequestsException("Too many sign-in attempts from this address. Please try again later.");
         }
         if (!loginRateLimiter.tryConsumeGlobal()) {
             log.warn("Login blocked by global rate limit (ip {})", ipAddress);
-            throw new TooManyRequestsException("We're seeing a lot of sign-in attempts right now -- please try again shortly.");
+            throw new TooManyRequestsException("We're seeing a lot of sign-in attempts right now. Please try again shortly.");
         }
     }
 

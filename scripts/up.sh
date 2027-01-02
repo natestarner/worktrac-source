@@ -27,7 +27,11 @@ mkdir -p "$LOG_DIR"
 # SIGHUP -- `nohup ... & disown` blocks SIGHUP but leaves the server in the launching shell's
 # process group, so anything signalling that group takes it down.
 #
-# ⚠️ KNOWN UNRESOLVED: the Vite dev server still dies partway through a long e2e run launched from
+# SOLVED 2026-09-01: the deaths described below were a bug in Node v24.15.0 on Windows
+# (docs/incidents/2026-09-01-vite-dev-server-node-stack-corruption.md; check-node-version.sh warns).
+# The dated blocks are the history, and their conclusions about the cause were wrong. Detaching stays.
+#
+# As first recorded: the Vite dev server dies partway through a long e2e run launched from
 # this script -- silently, nothing in its log, backend unaffected. Ruled out: OOM (7+ GB free
 # throughout a monitored run), the dev proxy (survived 25 forced ECONNREFUSEDs), a spec killing
 # processes (none shell out), and -- since worktree-env.sh started deconflicting ports -- a sibling

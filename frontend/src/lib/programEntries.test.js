@@ -77,4 +77,42 @@ describe('the program workout a routine counts as', () => {
     expect(as(4)).toBeNull();
     expect(as(5)).toMatchObject({ workoutId: 12 });
   });
+
+  // Nate, 2027-01-01: somebody who started the program but missed a workout still gets the one done together.
+  describe('done with somebody else who started it from the program', () => {
+    const started = (workoutId, over) => ({ programId: 3, lap: 1, week: 1, workoutId, ...over });
+    const together = (routineId, slot) => nextWorkoutAs(client, 7, routineId, slot)?.workoutId ?? null;
+    const entry = (kind, workoutId, over) => ({ ...done(workoutId), key: `${kind}${workoutId}`, kind, ...over });
+
+    it('counts though they missed the one before, which stays next', () => {
+      client.setQueryData(queryKeys.programs(7), doing());
+      expect(nextWorkoutAs(client, 7, 5, started(12))).toEqual({ programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 12 });
+      expect(as(4)).toMatchObject({ workoutId: 11 });
+      expect(together(5, null)).toBeNull();
+    });
+
+    it('is their first one of it not done yet, never one later than the other’s', () => {
+      client.setQueryData(queryKeys.programs(7), doing([done(12)]));
+      expect(together(4, started(13, { week: 2 }))).toBe(11);
+      client.setQueryData(queryKeys.programs(7), doing([done(11)]));
+      expect(together(4, started(13, { week: 2 }))).toBe(13);
+      expect(together(4, started(11))).toBeNull();
+    });
+
+    it('is not one in a week they jumped over, but is the same one they had skipped', () => {
+      client.setQueryData(queryKeys.programs(7), doing([entry('GO_TO', null, { week: 2 })]));
+      expect(together(5, started(12))).toBeNull();
+      client.setQueryData(queryKeys.programs(7), doing([entry('SKIPPED', 12)]));
+      expect(together(5, started(12))).toBe(12);
+    });
+
+    it('is nothing in another program, or for somebody who hasn’t started it or has stopped', () => {
+      client.setQueryData(queryKeys.programs(7), doing());
+      expect(together(5, started(12, { programId: 4 }))).toBeNull();
+      client.setQueryData(queryKeys.programs(7), [{ ...doing()[0], mine: null }]);
+      expect(together(5, started(12))).toBeNull();
+      client.setQueryData(queryKeys.programs(7), doing([], { endedAt: '2026-12-22T10:00:00Z' }));
+      expect(together(5, started(12))).toBeNull();
+    });
+  });
 });

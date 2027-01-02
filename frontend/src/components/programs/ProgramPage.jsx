@@ -17,7 +17,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import { DONE, nextDay, planOf } from '../../utils/programPlan';
-import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
+import { dayAhead, doneText, finishText, lengthText, programWho, sharedNames, slotName, slotStateText, startedText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -47,10 +47,13 @@ import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { freshlyDone } from './tickMotion';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
+import StartFor from './StartFor';
 import StartProgram from './StartProgram';
 import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useOpenWeek } from './useOpenWeek';
+import { useMovedWorkouts } from '../../hooks/useProgramProgress';
+import { programPath } from './programRoutes';
 import { useProgramActions } from './useProgramActions';
 
 // A program's own page: where this person is in it, this week's workouts, and every week one tap away.
@@ -111,22 +114,28 @@ export default function ProgramPage() {
 function Program({ program, programs, backTo, goBack, notices }) {
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
-  const { activePersonId, programDraft, clearProgramDraft } = useAppState();
+  const { activePersonId, programDraft, clearProgramDraft, activeRoutineId } = useAppState();
   const { account, people } = useAuth();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, hasPrivateClients, selfPersonId } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openProgramBuilder } = useOpenProgramBuilder(programs);
   const { exercises } = useExercises();
   const exerciseById = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
-  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
   const { login, reminders } = useProgramReminders();
   const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'share' | a slot | { swap: slot }
 
   const canWrite = canWritePerson(activePersonId);
+  // Its workouts somebody is doing now on their own phone. As on Log, a program of one's own asks nothing.
+  const joinableGroups = useJoinableGroups({
+    enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
+    personId: activePersonId,
+  });
+  const { startRoutine, runUnderWay, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableGroups });
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
+  const movedDays = useMovedWorkouts(activePersonId, program);
   const home = plan.current ?? plan.weeks[0];
   const openWeek = useOpenWeek(`${activePersonId}:${program.id}`, home.number);
   const week = plan.weeks.find((w) => w.number === openWeek.opened) ?? home;
@@ -135,33 +144,52 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const finish = doing ? finishText(program, plan) : null;
   const name = (id) => (people ?? []).find((p) => p.id === id)?.name;
   // What was done there can have been another routine: it is pictured by its name, the one thing kept of it.
-  const routineOf = (slot) =>
-    everyRoutine.find(slotName(slot) === slot.workout.name ? (r) => r.id === slot.workout.routineId : (r) => r.name === slotName(slot));
+  // The program's own first: one of the same name on the Routines tab is another routine.
+  const routineOf = (slot) => {
+    if (slotName(slot) === slot.workout.name) return everyRoutine.find((r) => r.id === slot.workout.routineId);
+    const named = everyRoutine.filter((r) => r.name === slotName(slot));
+    return named.find((r) => r.programId === program.id) ?? named[0];
+  };
   const canChange = canWrite && program.editable;
   const choicesFor = (slot) =>
     routineChoices({
-      inProgram: program.workouts.map((w) => w.routineId),
+      uses: program.workouts,
       routineById: new Map(everyRoutine.map((r) => [r.id, r])),
       routines,
       except: slot.workout.routineId,
     });
-  // Its workouts somebody is doing now on their own phone. As on Log, a program of one's own asks nothing.
-  const joinableGroups = useJoinableGroups({
-    enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
-    personId: activePersonId,
-  });
   const joinable = everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id) && joinableGroups.has(String(r.id)));
   const close = () => setOpen(null);
+  // Somebody it can still be started for.
+  const canAdd = doing && (people ?? []).some((p) => canWritePerson(p.id) && p.id !== activePersonId && !program.people.includes(p.id));
 
-  function start(slot, routine = routineOf(slot)) {
-    startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people });
+  // Start is at the foot of the page, and what comes next is at the top of the weeks. A frame later: they are still
+  // being drawn as under way.
+  function showWeeks() {
+    requestAnimationFrame(() => openWeek.weeks.current?.scrollIntoView?.({ block: 'start' }));
+  }
+
+  // Partway through it: Start opens it where they are (useRoutineStart.jsx), so it says so (Nate, 2027-01-01).
+  const at = runUnderWay?.program;
+  const isUnderWay = (slot) => at?.programId === program.id && at.lap === slot.lap && at.workoutId === slot.workout.id;
+
+  function start(slot, routine = (isUnderWay(slot) && everyRoutine.find((r) => r.id === activeRoutineId)) || routineOf(slot)) {
+    startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people }, { resume: isUnderWay(slot) });
   }
 
   async function remove() {
     if (!(await actions.remove())) return;
     if (programDraft?.programId === program.id) clearProgramDraft(); // changes to it have nowhere to go
+    keepRoutinesView(activePersonId, 'programs'); // the list it was in
     openWeek.leaveFor(ROUTINES_PATH);
     actions.refresh();
+  }
+
+  async function duplicate() {
+    const made = await actions.duplicate(programs);
+    if (!made) return;
+    keepRoutinesView(activePersonId, 'programs');
+    navigate(programPath(made.id), { state: { from: 'programs' } });
   }
 
   // As it is that week, with the week's own targets.
@@ -184,10 +212,16 @@ function Program({ program, programs, backTo, goBack, notices }) {
       <Button style={{ flex: 1 }} onClick={() => openProgramBuilder(program.id)}>Edit</Button>
     </OfflineDisabledWrap>
   );
-  const starts = canWrite && (doing ? (
-    plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
+  // An assistant, on the trainer's own page: they change nothing here, and give it to the clients (Nate, 2027-01-01).
+  const givesToClients = !canWrite && hasPrivateClients && (people ?? []).some((p) => canWritePerson(p.id) && p.id !== selfPersonId);
+  const starts = givesToClients ? (
+    <OfflineDisabledWrap explain message="Starting a program needs a connection.">
+      <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('add')}>{`Start for ${accountVocab(account?.vocab).member}s`}</Button>
+    </OfflineDisabledWrap>
+  ) : canWrite && (doing ? (
+    plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.startOver()}>Do it again</Button>
   ) : (
-    <StartProgram program={program} personId={activePersonId} />
+    <StartProgram program={program} personId={activePersonId} onStarted={showWeeks} />
   ));
 
   // What went up is the news once it is finished, and comes after this week until then.
@@ -198,7 +232,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       <BackLink
         onClick={goBack}
         aside={
-          ((doing && canWrite) || canChange) && (
+          canWrite && (
             <div className="routine-page-tools">
               {program.canShare === true && (
                 <OfflineDisabledWrap message="Sharing a program needs a connection.">
@@ -255,9 +289,10 @@ function Program({ program, programs, backTo, goBack, notices }) {
               exerciseById={exerciseById}
               isNext={program.mine ? doing && slot === plan.next : null}
               justDone={slot === justDone}
-              text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
+              text={slot.state ? slotStateText(slot, week, undefined, movedDays.get(slot.entry.key)) : isUnderWay(slot) ? 'Under way' : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
               onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
-              onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
+              underWay={isUnderWay(slot)}
+              onStart={doing && canWrite && (slot === plan.next || (isUnderWay(slot) && !slot.state)) && routineOf(slot) ? () => start(slot) : null}
               quietStart={joinableGroups.has(String(routineOf(slot)?.id))}
             />
           ))}
@@ -278,24 +313,29 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onClose={close}
           remindedAt={reminders[activePersonId]}
           onDays={() => setOpen('days')}
-          onRepeat={() => actions.goTo(plan.current)}
+          onRepeat={() => actions.repeat(plan.current)}
           onGoTo={() => setOpen('week')}
-          onStartOver={() =>
-            openConfirm('You go back to week 1. Your workouts stay in History.', actions.startOver, {
-              title: `Start ${program.name} over?`,
-              confirmLabel: 'Start over',
-              destructive: false,
-            })
-          }
+          onStartOver={() => actions.startOver()}
+          onAddSomeone={canAdd ? () => setOpen('add') : null}
           onStop={() => actions.stop(`${program.name} stopped. Your place is kept.`)}
           onShare={program.canShare === true ? () => setOpen('share') : null}
           onCover={program.canAddCover === true ? () => setOpen('cover') : null}
           onEdit={canChange ? () => openProgramBuilder(program.id) : null}
+          onDuplicate={duplicate}
           onDelete={
             canChange
               ? () => openConfirm(deleteText(program, accountVocab(account?.vocab)), remove, { title: `Delete "${program.name}"?` })
               : null
           }
+        />
+      )}
+      {open === 'add' && (
+        <StartFor
+          program={program}
+          onClose={close}
+          onStart={async (request) => {
+            if (await actions.start(request, startedText(program, request.personIds, activePersonId, people))) close();
+          }}
         />
       )}
       {open === 'share' && (
@@ -351,7 +391,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           personId={activePersonId}
           program={program}
           slot={open}
-          day={slotStateText(open, plan.weeks.find((w) => w.number === open.weekNumber))}
+          day={slotStateText(open, plan.weeks.find((w) => w.number === open.weekNumber), undefined, movedDays.get(open.entry.key))}
           exerciseById={exerciseById}
           onClose={close}
           onSee={routineOf(open) ? seeDone : null}
@@ -361,7 +401,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {open?.workout && open.state !== DONE && (
         <WorkoutSheet
           slot={open}
-          nextName={plan.next && plan.next.workout.id !== open.workout.id ? plan.next.workout.name : null}
+          nextName={plan.next && plan.next.workout.name !== slotName(open) ? plan.next.workout.name : null}
           onClose={close}
           onStart={routineOf(open) ? start : null}
           onMarkDone={actions.markDone}
@@ -377,6 +417,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           choices={choicesFor(open.swap)}
           onClose={close}
           weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && (w.targets?.length > 0 || w.plan?.length > 0))}
+          sharedBy={sharedNames(program, people)}
           onOnce={(routine) => start(open.swap, routine)}
           onEvery={canChange ? (routine) => actions.swapEvery(open.swap, routine) : null}
         />

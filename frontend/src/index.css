@@ -1544,6 +1544,16 @@ button:is(.routine-card-open, .program-row-open, .muscle-map-name):active:not(:d
   background: var(--color-accent-strong);
 }
 
+/* Ticked and not theirs to change here: somebody doing this program already. */
+.pick-circle:disabled,
+.who-picker-person:has(:disabled) {
+  cursor: default;
+}
+
+.pick-circle:disabled {
+  opacity: 0.45;
+}
+
 /* The check, from two borders of a turned box: no picture to load. */
 .pick-circle:checked::before {
   content: '';
@@ -2596,6 +2606,8 @@ p.routine-round-rest .routine-round-rest-value {
   font-weight: var(--weight-semibold);
 }
 
+/* Only Done is held at the sheet's foot (.when-foot): with the number boxes open from the start it was below the edge
+   (2.7's end user test, LOOK-F8), and held with these two it covered a third of a phone with the keyboard up. */
 .step-editor-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -2606,6 +2618,10 @@ p.routine-round-rest .routine-round-rest-value {
 .step-editor-buttons .step-editor-done {
   flex: 1;
   min-width: 120px;
+}
+
+.when-foot > .step-editor-done {
+  width: 100%;
 }
 
 .step-editor-remove {
@@ -2713,6 +2729,11 @@ p.routine-round-rest .routine-round-rest-value {
   pointer-events: none;
 }
 
+/* Under a builder's own bar, whose Cancel and Save it would cover for as long as Undo is offered. */
+body:has(.routine-builder-topbar) .toast {
+  top: calc(var(--safe-top) + 60px);
+}
+
 .toast--error {
   border-color: var(--color-danger-border);
   background: var(--color-danger-bg);
@@ -2802,24 +2823,62 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-faint);
 }
 
-/* More than one line where it has to: each thing stays whole, with the "·" at its end. */
+/* More than one line where it has to: each thing stays whole, with the "·" in front of it. The one that starts a
+   line stands left of the edge, cut off, so none hangs at an end or a start (as .facts below). */
+.type-line--wrap {
+  --dot: 0.8em;
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
 .type-line--wrap > * {
-  display: inline-block;
+  position: relative;
   max-width: 100%;
+  margin: 0 var(--dot) 0 calc(-1 * var(--dot));
+  padding-left: var(--dot);
   overflow-wrap: anywhere;
 }
 
-.type-line--wrap > :not(:last-child)::after {
-  content: '\a0·';
-  margin-right: 5px;
+.type-line--wrap > :not(.type-line-more)::before {
+  content: '·';
+  position: absolute;
+  left: 0;
+  width: var(--dot);
   color: var(--color-faint);
   font-weight: var(--weight-normal);
+  text-align: center;
 }
 
 .type-line--wrap > .type-line-lead {
   display: inline-flex;
-  vertical-align: bottom;
   white-space: nowrap;
+}
+
+/* A line of facts, "About 8 min · Timed" (shared/Facts.jsx). */
+.facts {
+  --dot: 0.8em;
+  display: block;
+  overflow: hidden;
+}
+
+.facts-line {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--dot));
+}
+
+.fact {
+  position: relative;
+  max-width: 100%;
+  padding-left: var(--dot);
+}
+
+.fact-dot {
+  position: absolute;
+  left: 0;
+  width: var(--dot);
+  text-align: center;
 }
 
 .type-line-lead > .type-line-type {
@@ -2938,7 +2997,12 @@ p.routine-round-rest .routine-round-rest-value {
 /* The hand-off's rhythm: a note hugs the name, the drawings sit a little apart, the last line
    a little below them (Duet, round 1: the card was ~207px tall at 390px, the target ~150). */
 .routine-card-note {
+  display: -webkit-box;
   margin-top: 2px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* "Also in" a program with a long name */
 }
 
 .routine-card .routine-drawings,
@@ -3558,6 +3622,135 @@ p.routine-round-rest .routine-round-rest-value {
   text-wrap: balance;
 }
 
+.first-week li[data-trained] b {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent, #fff);
+}
+
+/* Workouts still only on this device (WaitingWorkouts.jsx): a sand band over what is waiting. */
+.waiting-workouts {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-top: var(--space-2);
+}
+
+.waiting-workouts h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.family .waiting-workouts {
+  padding-top: 0;
+}
+
+.family .waiting-workouts h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.waiting-workouts-card {
+  padding: 0 var(--space-4);
+}
+
+.not-synced {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 14px var(--space-4);
+  border-bottom: 1px solid var(--color-warning-border);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  background: var(--color-warning-bg);
+  text-align: left;
+}
+
+.not-synced-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-warning-text);
+}
+
+.not-synced b {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+}
+
+.not-synced div > span {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-warning-text);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.first-week .first-week-waiting {
+  padding-top: 0;
+}
+
+.first-week .not-synced {
+  margin: 0 calc(-1 * var(--space-5)) var(--space-2);
+  padding-inline: var(--space-5);
+}
+
+.waiting-workouts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waiting-workouts li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 14px 0;
+}
+
+.waiting-workouts li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.waiting-workouts-pictures {
+  display: flex;
+  flex: none;
+}
+
+.waiting-workouts-pictures > * + * {
+  margin-left: -16px;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.waiting-workouts li > div {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.waiting-workouts li strong {
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.waiting-workouts li div > span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 /* A phone on its side: all six in one row, so the page needs no scrolling. */
 @media (orientation: landscape) and (max-height: 500px) {
   .first-pick {
@@ -4124,7 +4317,13 @@ p.routine-round-rest .routine-round-rest-value {
   }
 }
 
+/* Its button goes under the question when a long name leaves no room beside it, never over it. */
 .shared-routine-bar-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--space-1);
   margin: 0;
   color: var(--color-muted);
   font-size: var(--text-sm);
@@ -4471,8 +4670,9 @@ p.routine-round-rest .routine-round-rest-value {
 /* "Already have Huddle? Sign in": a text link with a 44px target. */
 .shared-routine-signin {
   min-height: 44px;
-  margin: -12px 0;
-  padding: 0 var(--space-1);
+  margin: -8px 0;
+  padding: var(--space-2) var(--space-1);
+  text-wrap: balance;
   border: none;
   background: none;
   color: var(--color-accent-text);
@@ -4639,8 +4839,9 @@ p.routine-round-rest .routine-round-rest-value {
   flex-shrink: 0;
 }
 
-/* The cards scroll sideways with no scrollbar (as a card's drawings do), and the frame fades the
-   right edge while there is more to see. */
+/* The cards scroll sideways with no scrollbar (as a card's drawings do). On a phone they run to the screen's edge, as
+   "Start a routine" does (.picker-routines): a fade veiled the second card in white haze (2.7's end user test, LOOK-F7).
+   Wider, the row stops at the content's edge, and the frame fades it while there is more to see. */
 .explore-row-frame {
   position: relative;
   margin-top: var(--space-3);
@@ -4658,8 +4859,11 @@ p.routine-round-rest .routine-round-rest-value {
 .explore-row {
   display: flex;
   gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-6));
+  padding: 0 var(--space-6);
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-6);
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
@@ -4668,15 +4872,23 @@ p.routine-round-rest .routine-round-rest-value {
   display: none;
 }
 
-.explore-row-frame--fade::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 40px;
-  background: linear-gradient(to right, transparent, var(--color-bg));
-  pointer-events: none;
+@media (min-width: 900px) {
+  .explore-row {
+    margin-inline: 0;
+    padding-inline: 0;
+    scroll-padding-inline: 0;
+  }
+
+  .explore-row-frame--fade::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 40px;
+    background: linear-gradient(to right, transparent, var(--color-bg));
+    pointer-events: none;
+  }
 }
 
 /* The Log page's shelf (log/ReadyMadeShelf.jsx): Explore's cards under a heading of their own, with a way to close
@@ -4817,8 +5029,59 @@ p.routine-round-rest .routine-round-rest-value {
   border-bottom: 1px solid var(--color-border);
 }
 
+/* The circle, the name, the line under it, and the number on the right. */
+.roster-row-open {
+  display: grid;
+  grid-template: 'who name count' auto 'who words count' auto / 36px minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+}
+
+.roster-row-open > .person-circle {
+  grid-area: who;
+}
+
+.roster-row-name {
+  grid-area: name;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.roster-row-words {
+  grid-area: words;
+  display: grid;
+  gap: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* On a phone the name has the whole line: beside the number it broke in the middle of a word. */
+@media (max-width: 480px) {
+  .roster-row-open {
+    grid-template: 'who name name' auto 'who words count' auto / 36px minmax(0, 1fr) auto;
+  }
+}
+
+/* And on the smallest the words under it, which stood five lines tall beside the number. */
+@media (max-width: 350px) {
+  .roster-row-open {
+    grid-template: 'who name' auto 'who words' auto 'who count' auto / 36px minmax(0, 1fr);
+  }
+
+  .roster-row-open .roster-row-count {
+    text-align: left;
+  }
+
+  .roster-row-open .roster-row-count span {
+    display: inline;
+  }
+}
+
 .roster-row-count {
-  flex: none;
+  grid-area: count;
   color: var(--color-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -4884,6 +5147,19 @@ p.routine-round-rest .routine-round-rest-value {
   line-height: 1.4;
 }
 
+/* As wide as their words on the smallest phones, where two equal halves pushed "Send reminder" to the edge. */
+.reminder-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.reminder-buttons > .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+
 .reminder-note {
   margin: var(--space-4) 0 var(--space-5);
   font-size: var(--text-sm);
@@ -4897,13 +5173,6 @@ p.routine-round-rest .routine-round-rest-value {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-}
-
-/* A phone on its side has room for a row or two of them over Start. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .who-picker-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .who-picker-person {
@@ -4931,6 +5200,11 @@ p.routine-round-rest .routine-round-rest-value {
 
 .who-picker-stack > .person-circle + .person-circle {
   margin-left: -14px;
+}
+
+.who-picker-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .who-picker-hint {
@@ -5216,6 +5490,7 @@ button.search-trigger:active {
    painted by html alone. */
 :root {
   --auth-scene-bg: #f2ede1;
+  --auth-ground: var(--auth-scene-bg);
   --auth-scene-ink: #1c1b19;
   --auth-scene-accent: #a8532c;
 }
@@ -5736,7 +6011,7 @@ button.search-trigger:active {
   html:has(.auth-page),
   body:has(.auth-page),
   .auth-page {
-    background: var(--auth-scene-bg);
+    background: var(--auth-ground);
   }
 
   .auth-card {
@@ -5785,10 +6060,10 @@ button.search-trigger:active {
     padding: var(--space-8) var(--space-6) var(--space-8) calc(var(--auth-scene-width) + var(--space-6));
   }
 
-  html:has(.auth-page),
-  body:has(.auth-page),
-  .auth-page {
-    background: var(--color-surface);
+  /* Through the variable, never the three selectors a second time: the build drops the repeated :has() ones, and the
+     page's strip for the scroll bar stayed cream (2.7's end user test, LOOK-F4). */
+  :root {
+    --auth-ground: var(--color-surface);
   }
 
   .auth-card {
@@ -6080,17 +6355,43 @@ button.search-trigger:active {
     padding-bottom: 0;
   }
 
+  .auth-page--you.code-screen .auth-form-title {
+    margin-bottom: 0;
+    font-size: var(--text-lg);
+  }
+
   .auth-page--you.code-screen .you-pill-place {
-    padding: 4px 0 10px;
+    padding: 0 0 4px;
   }
 
-  .code-sent-to {
-    margin-bottom: var(--space-3);
+  .auth-page--you .code-letter {
+    margin-block: 6px 8px;
+    padding-block: 4px;
   }
 
-  .code-links {
+  .auth-page--you .code-stamp {
+    top: 8px;
+  }
+
+  .auth-page--you .code-box {
+    --code-h: 46px;
+  }
+
+  .auth-page--you .code-note {
+    min-height: 26px;
+  }
+
+  .auth-sheet .code-confirm {
+    min-height: 46px;
+    padding-block: 0;
+  }
+
+  .code-foot {
     display: flex;
-    margin-top: 0;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-4);
+    margin-top: var(--space-1);
   }
 
   .auth-page--welcome {
@@ -6253,12 +6554,277 @@ button.search-trigger:active {
   align-items: flex-start;
 }
 
-.code-sent-to {
-  margin-bottom: var(--space-6);
+/* Six boxes, and the one real field over them (CodeInput.jsx): its own text, caret and selection are unseen, so what is
+   drawn is the boxes'. 16px in the field, or iOS zooms the page. */
+.code-box {
+  --code-h: 58px;
+  position: relative;
 }
 
-.code-links {
-  margin-top: var(--space-2);
+.code-cells {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.code-cell {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  height: var(--code-h);
+  /* The mix needs Safari 16.2, and an older iPhone would draw no box at all. */
+  border: 1.5px solid var(--color-muted);
+  border-color: color-mix(in srgb, var(--color-muted) 72%, var(--color-surface));
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  /* Outside the type scale, as the code always was: reading it back off a phone is the whole job of these screens. */
+  font-size: 26px;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.code-cell b {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  animation: code-digit-in var(--dur-base) var(--ease-out);
+}
+
+@keyframes code-digit-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+
+.code-cell--in {
+  border-color: var(--color-muted);
+}
+
+.code-box:focus-within .code-cell--next {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.code-box:focus-within .code-cell--next:empty::after {
+  content: '';
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+
+.code-box--invalid .code-cell,
+.code-box--invalid:focus-within .code-cell--next {
+  border-color: var(--color-danger);
+}
+
+.code-box .code-field,
+.code-box .code-field:focus {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--code-h);
+  margin: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  caret-color: transparent;
+}
+
+/* A code put in by iOS or the browser gets their own background and dark text, which no page can turn off: it covered the
+   boxes, which show the digits already. */
+.code-box .code-field:-webkit-autofill {
+  opacity: 0;
+}
+
+.code-field::selection {
+  background: transparent;
+}
+
+/* The page that confirms a new account: the letter, the boxes, one button, and what to do when nothing came. */
+.auth-page--you.code-screen .auth-sheet > * {
+  max-width: 400px;
+  margin-inline: auto;
+}
+
+.code-letter {
+  position: relative;
+  margin-block: var(--space-3) 18px;
+  padding: 13px 16px 13px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--code-letter-bg, #f2ede1);
+  text-align: left;
+  animation: code-letter-in var(--dur-slow) var(--ease-out);
+}
+
+@media (prefers-color-scheme: dark) {
+  .code-letter {
+    --code-letter-bg: #3a332d;
+  }
+}
+
+@keyframes code-letter-in {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+
+.code-letter small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.code-letter strong {
+  display: block;
+  margin-top: 2px;
+  padding-right: 88px;
+  font-size: var(--text-md);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.code-letter-address span {
+  display: block;
+}
+
+.code-stamp {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 91px;
+  height: 56px;
+  overflow: visible;
+}
+
+.code-stamp-waves {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.32;
+  animation: code-waves-in var(--dur-slow) 420ms var(--ease-out) backwards;
+}
+
+@keyframes code-waves-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.code-stamp-paper {
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 1px 1.5px rgb(28 27 25 / 0.18));
+  animation: code-stamp-in var(--dur-slow) 180ms var(--ease-out) backwards;
+}
+
+@keyframes code-stamp-in {
+  from {
+    transform: scale(1.35) rotate(-9deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .code-stamp-paper {
+    filter: brightness(0.86) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
+  }
+}
+
+.code-link {
+  padding: 12px 10px;
+  border: none;
+  background: none;
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.code-link:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.code-letter-change {
+  margin: -8px -10px -13px;
+}
+
+.code-note {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding-bottom: 5px; /* two lines fill the rest, and Confirm is right under them */
+  line-height: 1.25;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
+.code-note--quiet {
+  color: var(--color-muted);
+}
+
+.auth-sheet .code-confirm {
+  display: flex;
+  gap: 10px;
+}
+
+/* Saying what it is doing, not switched off. */
+.auth-sheet .code-confirm:disabled {
+  opacity: 1;
+}
+
+/* Quiet until there is a code to confirm, and still a button: tapped early it says what is missing. */
+.auth-sheet .btn.code-confirm--early {
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+  box-shadow: none;
+}
+
+.code-foot {
+  margin-top: 18px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.code-foot p {
+  margin: 0;
+}
+
+.code-again {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-again-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-success);
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 359px) {
+  .code-cells {
+    gap: 6px;
+  }
+
+  .code-letter strong {
+    padding-right: 52px;
+    font-size: 15px;
+  }
+
+  .code-stamp-waves {
+    display: none;
+  }
 }
 
 @media (min-width: 600px) and (pointer: fine) {
@@ -6511,7 +7077,8 @@ button.search-trigger:active {
   flex-basis: min(100%, 480px);
 }
 
-/* Favorites as a two-column grid (Duet loop 4): picture, name (two lines at most) and the last
+/* Favorites as a two-column grid (Duet loop 4): picture, name (three lines at most, so two exercises that
+   start alike can be told apart; Nate, 2026-12-31) and the last
    line from History on the device. Every cell is the same height, so FAVORITE_ROWS is exact. */
 .favorite-grid {
   display: grid;
@@ -6529,9 +7096,9 @@ button.search-trigger:active {
 .favorite-tile {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px;
   min-width: 0;
-  padding: 0 var(--space-3) 0 var(--space-2);
+  padding: 0 var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -6542,8 +7109,8 @@ button.search-trigger:active {
 
 .favorite-tile .exercise-thumb {
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-md);
 }
 
@@ -6555,7 +7122,7 @@ button.search-trigger:active {
 
 .favorite-tile-name {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: var(--text-sm);
@@ -6570,18 +7137,35 @@ button.search-trigger:active {
   line-height: 16px;
 }
 
-/* The add tile (Duet loop 5, N8): solid like its neighbors, a 52px soft orange square with + where the
+/* The add tile (Duet loop 5, N8): solid like its neighbors, a 48px soft orange square with + where the
    drawing goes. */
 .favorite-tile-plus {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-md);
   background: var(--color-highlight-bg);
   color: var(--color-accent-text);
+}
+
+/* The smallest phones: smaller pictures, and "New exercise" without its second line, which spilled out. */
+@media (max-width: 350px) {
+  .favorite-tile {
+    gap: var(--space-2);
+  }
+
+  .favorite-tile .exercise-thumb,
+  .favorite-tile-plus {
+    width: 40px;
+    height: 40px;
+  }
+
+  .favorite-tile-sub {
+    display: none;
+  }
 }
 
 /* n rows of chips plus the n-1 gaps between them. Purely visual and correct on the FIRST paint --
@@ -6594,6 +7178,60 @@ button.search-trigger:active {
       (var(--picker-chip-rows) - 1) * var(--picker-chip-gap)
   );
   overflow: hidden;
+}
+
+/* Huddle can't be reached, or can't go on (CantReach.jsx): the still mark, what happened, and one thing to do. */
+.cant-reach {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 70dvh;
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+
+.cant-reach-title {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-xl);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.cant-reach-body {
+  max-width: 300px;
+  margin: 0 0 var(--space-6);
+  color: var(--color-muted);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.cant-reach-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 260px;
+}
+
+/* A form that couldn't reach Huddle (FormError.jsx). */
+.form-note {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.form-note b {
+  display: block;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
 }
 
 .empty-state {
@@ -7186,6 +7824,11 @@ button.person-row {
   gap: var(--space-1) var(--space-2);
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
+}
+
+.person-row__who {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .person-row__detail {
@@ -7874,8 +8517,9 @@ button.person-row {
   padding-top: 0;
 }
 
+/* In line with the other cards' titles, 20px in. */
 .trends-list > .trends-card-head {
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-5);
 }
 
 .trends-rows {
@@ -7891,10 +8535,10 @@ button.person-row {
 .trends-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2); /* so a name has the width it had before the rows moved in line with the titles */
   width: 100%;
   min-height: 60px;
-  padding: 10px var(--space-4);
+  padding: 10px var(--space-5);
   border: none;
   background: none;
   color: inherit;
@@ -8039,13 +8683,13 @@ button.person-row {
 }
 
 .trends-list-note {
-  padding: 2px var(--space-4) var(--space-2);
+  padding: 2px var(--space-5) var(--space-2);
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
 
 .trends-list-heading {
-  padding: var(--space-3) var(--space-4) 0;
+  padding: var(--space-3) var(--space-5) 0;
   border-top: 1px solid var(--color-subtle-bg);
 }
 
@@ -8124,7 +8768,7 @@ button.person-row {
 
 .who-has-it ul {
   margin: 0;
-  padding: var(--space-1) var(--space-4) var(--space-2);
+  padding: var(--space-1) var(--space-5) var(--space-2);
   list-style: none;
 }
 
@@ -8141,7 +8785,7 @@ button.person-row {
 }
 
 .who-has-it .trends-sheet-note {
-  padding: var(--space-1) var(--space-4) var(--space-4);
+  padding: var(--space-1) var(--space-5) var(--space-4);
 }
 
 .trends-none.card {
@@ -8545,7 +9189,7 @@ button.person-row {
   gap: var(--space-3);
   width: 100%;
   min-height: 52px;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  padding: 0 var(--space-3) 0 var(--space-5);
   border: none;
   background: none;
   color: inherit;
@@ -8569,7 +9213,7 @@ button.person-row {
 
 /* The last workouts of an exercise: the day, its note and its sets. */
 .recent-workouts .trends-rows > li {
-  padding: 6px var(--space-4) 14px;
+  padding: 6px var(--space-5) 14px;
 }
 
 .recent-workouts .trends-links {
@@ -9020,9 +9664,16 @@ button.person-row {
   outline-color: #fff;
 }
 
+/* "Add set to 11:06 AM" has no room for "workout" on any phone, and can't be smaller: white on orange needs 18.7px or
+   more (2.7's end user test, NEW-F9). */
+@media (max-width: 420px) {
+  .log-set-label-last {
+    display: none;
+  }
+}
+
 /* The smallest phones: the day needs the pencil's room, and a workout of today ("Editing Dec 30, 10:30 PM") smaller
-   type. The button leaves out its last word and comes closer to its edges instead: white on orange needs
-   18.7px or more. */
+   type. The button comes closer to its edges. */
 @media (max-width: 350px) {
   .editing-bar-icon {
     display: none;
@@ -9030,10 +9681,6 @@ button.person-row {
 
   .editing-bar-title {
     font-size: 15px;
-  }
-
-  .log-set-label-last {
-    display: none;
   }
 
   .app-shell:has(.editing-bar) .log-set-button {
@@ -9447,6 +10094,12 @@ button.person-row {
 
 .hold-timer-button > span {
   min-width: 0;
+}
+
+/* At the time the routine asks for (Nate, 2027-01-01). It runs on: longer is a better hold. */
+.hold-timer-button--reached {
+  background: #147038; /* both themes, as .tick's: --color-success is a text green, too light in dark for white */
+  color: #fff;
 }
 
 /* Level with the words' middle, which sits a pixel above their line's. */
@@ -10132,18 +10785,25 @@ button.person-row {
   margin: 0;
 }
 
-/* On the narrowest phones the button takes a line of its own, rather than breaking the number's. */
+/* The day and the number, with the button beside them on every day: a button that moves takes the chart with it. Where
+   the chart has a day from another year, which is longer, every day keeps the room the longest one needs, so on a phone
+   the button is under them on all of them (2.7's end user test, ACC-F15: it ran off the phone in January). */
 .body-weight-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
   white-space: nowrap;
 }
 
-.body-weight-head > .btn {
-  flex: 0 1 auto;
+.body-weight-head > h2 {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 350px) {
+  .body-weight-head > .btn {
+    padding-inline: var(--space-3);
+  }
 }
 
 .body-weight-change,
@@ -10206,6 +10866,13 @@ button.person-row {
 
 .weigh-in-value {
   padding: var(--space-3) 0 var(--space-2);
+}
+
+.weigh-in-refused {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  text-align: center;
 }
 
 /* The Family page (components/family/): Trends' cards and figures, History's rows-in-a-card, one column on a
@@ -10456,6 +11123,14 @@ button.person-row {
   }
 }
 
+/* Smaller marks on a narrow phone, so a name keeps more than two letters. */
+@media (max-width: 379px) {
+  .family-board {
+    --family-day: 20px;
+    column-gap: 4px;
+  }
+}
+
 @media (max-width: 359px) {
   .family-board {
     --family-day: 22px;
@@ -10565,8 +11240,8 @@ button.family-row {
   font-weight: var(--weight-medium);
 }
 
-/* The narrowest phones have no room for the numbers beside the name: they go under it. */
-@media (max-width: 359px) {
+/* Narrow phones have no room for the numbers beside the name: they go under it. */
+@media (max-width: 379px) {
   .family-row--since {
     flex-wrap: wrap;
     row-gap: 2px;
@@ -10578,6 +11253,12 @@ button.family-row {
     padding-left: 56px;
     text-align: left;
     white-space: normal;
+  }
+
+  .family-row--since .family-row-value > small {
+    display: inline;
+    margin-left: var(--space-2);
+    font-size: var(--text-sm);
   }
 }
 
@@ -11560,7 +12241,7 @@ p.household-plates-note + .household-plates {
   background: var(--color-border);
 }
 
-.summary-record-label > span {
+.summary-card-label > div {
   white-space: nowrap;
 }
 
@@ -11760,6 +12441,11 @@ p.household-plates-note + .household-plates {
   font-size: var(--text-sm);
 }
 
+/* Clear of the sheet's title, which stays while the rest scrolls under it. */
+.import-found {
+  scroll-margin-top: 72px;
+}
+
 .import-progress > :last-child {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -11815,6 +12501,18 @@ p.household-plates-note + .household-plates {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* One under the other there is room for the date beside its heading, on a line of their own: the card is as tall with
+     a date as without (see CardLabel). */
+  .summary-card-label {
+    display: flex;
+    flex: 1 0 100%;
+    gap: var(--space-2);
+  }
+
+  .summary-card-date-room {
+    display: none;
+  }
+
   .summary-card--record {
     display: flex;
     flex-wrap: wrap;
@@ -11842,6 +12540,16 @@ p.household-plates-note + .household-plates {
 @container (max-width: 320px) {
   .summary-cards-grid:has(.distance-records) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-cards-grid:has(.distance-records) .summary-card-label {
+    display: flex;
+    flex: 1 0 100%;
+    gap: var(--space-2);
+  }
+
+  .summary-cards-grid:has(.distance-records) .summary-card-date-room {
+    display: none;
   }
 
   .summary-cards-grid:has(.distance-records) .summary-card--record {
@@ -12274,6 +12982,16 @@ p.household-plates-note + .household-plates {
   display: none;
 }
 
+.log-sets-need-signal {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
 /* --- The session bar (SessionBar.jsx) --------------------------------------
    ONE fixed box at the bottom whose CONTENTS vary, never a stack of fixed siblings. That is
    .app-chrome's rule pointed the other way: siblings cannot know each other's height, and no CSS
@@ -12495,8 +13213,8 @@ p.household-plates-note + .household-plates {
        ("2,000", "1:52:30"), as `.stepper-pair--distance` does everywhere. The wider number gets the
        wider share. */
     .stepper-pair.stepper-pair--distance {
-      --pair-size: 28px;
-      --distance-share: 0.42;
+      --pair-size: 23px;
+      --distance-share: 0.44;
     }
 
     .stepper-pair.stepper-pair--distance.has-long {
@@ -12515,9 +13233,15 @@ p.household-plates-note + .household-plates {
       --distance-share: 0.49;
     }
 
-    /* A note under one of the two ("Up to 999,999") leaves them level. */
-    .stepper-pair--distance {
+    /* A note under one of the two ("Up to 999,999", "Numbers only") leaves them level, and wraps
+       inside its own half: it used to widen it and push the other box out of the card. */
+    .stepper-pair {
       align-items: flex-start;
+    }
+
+    .stepper-pair > .stepper-row > .stepper-cap-note {
+      width: 0;
+      min-width: 100%;
     }
 
     .stepper-pair--distance > .stepper-row {
@@ -12532,6 +13256,14 @@ p.household-plates-note + .household-plates {
   @container log-entry (min-width: 326px) {
     .stepper-pair {
       --stepper-btn: 44px;
+    }
+  }
+
+  /* The widest phones have room for "42.2" beside "10:00" at the full size. */
+  @container log-entry (min-width: 350px) {
+    .stepper-pair.stepper-pair--distance:not(.has-long, .has-hours, .has-longest) {
+      --pair-size: 28px;
+      --distance-share: 0.42;
     }
   }
 }
@@ -14952,6 +15684,36 @@ html:has(.unlocks) {
   margin-bottom: var(--space-6);
 }
 
+/* A search puts the chapter that is about it first, and the page goes to the line that says it (helpSearch.js): the
+   box stays in sight above it, so the next word can be typed. */
+.help--searching {
+  display: flex;
+  flex-direction: column;
+}
+
+.help--searching > .help-section ~ :not(.help-section) {
+  order: 100;
+}
+
+.help--searching > .help-search {
+  position: sticky;
+  top: calc(var(--page-topbar-height) + var(--safe-top));
+  z-index: 1;
+  margin-bottom: 0;
+  padding-block: var(--space-2);
+  background: var(--color-bg);
+}
+
+.help--searching .help-section,
+.help--searching .help-section :is(h3, p, li, dt, dd, th, td, summary) {
+  scroll-margin-top: calc(var(--sticky-chrome-clearance) + 92px);
+}
+
+::highlight(help-found) {
+  background-color: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+}
+
 .help-search-count {
   margin: var(--space-2) 0 0;
   color: var(--color-muted);
@@ -15633,6 +16395,20 @@ button.history-group-label--program {
   border-radius: var(--radius-sm);
 }
 
+/* One exercise of the workout: picture, record badge and name in a line, its sets under them, and Edit and Remove
+   on the right. */
+.session-exercise {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.session-exercise-main {
+  min-width: 0;
+}
+
 .session-exercise-head {
   display: flex;
   align-items: center;
@@ -15640,7 +16416,63 @@ button.history-group-label--program {
   margin-bottom: 6px;
 }
 
+.session-exercise-name {
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.session-exercise-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+}
+
+/* The smallest phones: the badge moves down beside the sets, so the name has room for a whole word. */
+@media (max-width: 350px) {
+  .session-exercise {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2) 10px;
+  }
+
+  /* Within the row only: a program's finished workout uses the head by itself (PRG-F10). */
+  .session-exercise-main,
+  .session-exercise .session-exercise-head {
+    display: contents;
+  }
+
+  .session-exercise-head > .exercise-thumb {
+    grid-area: 1 / 1;
+  }
+
+  .session-exercise-name {
+    grid-area: 1 / 2;
+    line-height: 1.3;
+  }
+
+  .session-exercise-actions {
+    grid-area: 1 / 3;
+  }
+
+  .session-exercise-badge {
+    grid-area: 2 / 1;
+    justify-self: center;
+  }
+
+  .session-exercise-head + * {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .session-exercise-head:has(.session-exercise-badge) + * {
+    grid-column-start: 2;
+  }
+}
+
 /* So a long exercise name wraps around the session-record badge instead of squeezing it. */
+.session-exercise-badge,
 .history-entry-badge {
   flex-shrink: 0;
 }
@@ -15868,6 +16700,16 @@ button.history-group-label--program {
 .brand-card__program .program-bar > span {
   transform-origin: left;
   background: var(--brand-card-highlight);
+}
+
+.brand-card__program-week {
+  margin: var(--space-2) 0 0;
+  color: var(--brand-card-muted);
+  font-size: var(--text-sm);
+}
+.brand-card__program-week strong {
+  color: var(--brand-card-highlight);
+  font-weight: var(--weight-semibold);
 }
 
 /* ─── The AI connector: app tiles, the consent page, Settings' app rows ───────────────────────────
@@ -16267,8 +17109,24 @@ button.history-group-label--program {
   text-wrap: balance;
 }
 
+.player-step-count {
+  max-width: 100%;
+}
+
 .player-step-count > span {
   white-space: nowrap;
+}
+
+.player-step-place {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.player-step-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 599px) {
@@ -18084,6 +18942,13 @@ button.history-group-label--program {
   }
 }
 
+/* Somebody else's workout, still being logged: said before it is ended (EndWorkoutSheet.jsx). */
+.end-sheet-last-set {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
 /* "Beat these next time", under a finished workout's card (BeatNextTime.jsx). */
 .end-sheet-card {
   margin-bottom: var(--space-4);
@@ -18174,6 +19039,8 @@ button.history-group-label--program {
   .end-sheet-wide {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    /* The card beside up to five things, and the last row takes what it is taller by. */
+    grid-template-rows: repeat(5, auto) 1fr;
     align-items: start;
     column-gap: var(--space-5);
   }
@@ -18183,13 +19050,15 @@ button.history-group-label--program {
     top: 72px;
   }
 
+  .end-sheet-wide > *,
   .end-sheet-wide .beat-next,
   .end-sheet-wide .when-foot {
     grid-column: 2;
   }
 
-  .end-sheet-wide .end-sheet-card {
-    grid-row: 1 / span 2;
+  .end-sheet-wide > .end-sheet-card {
+    grid-row: 1 / span 6;
+    grid-column: 1;
   }
 
   .end-sheet-wide .when-foot {
@@ -18212,6 +19081,11 @@ button.history-group-label--program {
     align-self: end;
     position: sticky;
     bottom: calc(env(safe-area-inset-bottom) + 124px);
+  }
+
+  /* What still needs a number is over the button there: two lines of it, for a long name. */
+  .player-finish--asks > .finish-head {
+    bottom: calc(env(safe-area-inset-bottom) + 180px);
   }
 
   .player-finish > .finish-actions {
@@ -18407,6 +19281,13 @@ button.history-group-label--program {
   flex: 1;
   min-width: 0;
   font-weight: var(--weight-semibold);
+}
+
+.playing-bar-checks-who small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
 }
 
 .playing-bar-checks-target {
@@ -18848,6 +19729,16 @@ button.history-group-label--program {
 /* Voice cues: a line under the name, and room before what follows (the routine's list, in the player). */
 .spoken-switch {
   margin-bottom: var(--space-4);
+}
+
+/* Who is in a family routine, in the player's list, when that is one person: "Add someone" ends at the switch's edge. */
+.plan-who {
+  margin-bottom: var(--space-4);
+}
+
+.plan-who > .btn {
+  flex: none;
+  margin-right: calc(-1 * var(--space-3));
 }
 
 .spoken-switch-line {
@@ -20794,6 +21685,11 @@ button.player-lane-open:active,
   white-space: pre-line;
 }
 
+/* In the builder it is inside the week's box, in line with the week's name. */
+.program-week .program-week-note {
+  margin: var(--space-3) var(--space-4);
+}
+
 /* Jumped to when another week is opened, on a program's own page and a shared one. */
 .program-weeks {
   scroll-margin-top: var(--sticky-chrome-clearance);
@@ -20865,6 +21761,24 @@ button.program-row {
   inset: 0;
 }
 
+/* To the card's own edges (.card.program-list's padding), as every other card opens. */
+.program-list .program-row-open::after {
+  inset-inline: calc(-1 * var(--space-4));
+}
+
+/* What carrying on stops, over the button that does it. */
+.program-stops {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.routine-page-bar:has(> .program-stops) {
+  flex-wrap: wrap;
+}
+
 .program-row-open:focus-visible {
   outline: none;
 }
@@ -20901,13 +21815,17 @@ button.program-row {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid transparent;
   border-radius: var(--radius-full);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .program-mark--next {
   border-width: 2px;
   border-color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .program-mark--done {
@@ -21150,6 +22068,10 @@ button.program-row {
 .circuit-between + .program-week {
   margin-top: 0;
 }
+/* Nothing in any week yet: under the first one, and clear of the second. */
+.program-builder-error {
+  margin: var(--space-2) var(--space-1) var(--space-5);
+}
 /* What a closed week holds: one line, however many routines. */
 .program-week-names {
   display: block;
@@ -21226,6 +22148,10 @@ button.program-row {
   color: var(--color-muted);
   font-size: var(--text-sm);
 }
+/* Right under the last person's box. */
+.program-people + .program-copy-note {
+  margin-top: var(--space-3);
+}
 /* Duplicate, Remove and Done on the smallest phones. */
 @media (max-width: 374px) {
   .step-editor-buttons > * {
@@ -21258,31 +22184,6 @@ button.program-row {
 .routine-list .exercise-result {
   padding: 0 var(--space-4);
 }
-.program-finished-kicker {
-  color: var(--brand-card-highlight);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.program-finished-name {
-  margin-top: var(--space-1);
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-
-.program-finished-facts {
-  margin: var(--space-3) 0 0;
-  color: var(--brand-card-muted);
-  font-size: var(--text-base);
-}
-
-.program-finished-facts strong {
-  color: var(--brand-card-highlight);
-  font-weight: var(--weight-semibold);
-}
-
 .program-finished-label {
   margin-top: var(--space-4);
   color: var(--brand-card-muted);
@@ -21296,6 +22197,7 @@ button.program-row {
 }
 
 .program-finished-lifts li {
+  position: relative;
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
@@ -21307,6 +22209,171 @@ button.program-row {
   flex-shrink: 0;
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+.program-finished .brand-card__stat {
+  flex: 1 1 auto;
+}
+
+.program-finished .brand-card__value,
+.program-finished .brand-card__label {
+  white-space: nowrap;
+}
+
+.program-finished-to {
+  display: inline-block;
+}
+
+/* The page after the last workout of a program (programs/ProgramFinish.jsx): a timed routine's finish, over the app. */
+.program-finish {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--color-bg);
+  outline: none;
+}
+
+.player.program-finish-page {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 512px;
+  /* The whole screen is the page's own, so nothing that moves is cut off below the status bar. */
+  min-height: 100dvh;
+  padding: calc(var(--safe-top) + var(--space-2)) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  /* What comes in from outside never makes the page longer. */
+  overflow: clip;
+}
+
+/* Nothing shows under the button as the card comes up behind it. */
+.program-finish-page .finish-actions {
+  box-shadow: 0 var(--space-8) 0 var(--color-bg);
+}
+
+.program-finish-page .finish-title {
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.program-finish-next {
+  width: 100%;
+  min-height: 60px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.program-finish-next .settings-row-sub {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+}
+
+/* What the moment itself brings along (programs/programFinishMotion.js). */
+.program-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.program-fx-held {
+  position: absolute;
+  inset: 0;
+}
+
+.program-fx-week {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: 0 6px 18px rgba(28, 27, 25, 0.1);
+  will-change: transform;
+}
+
+.program-fx-words {
+  flex: 1;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.program-fx-week img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: #f1ece0;
+  object-fit: contain;
+}
+
+.program-fx-tick {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: var(--color-surface);
+}
+
+/* As wide as a phone, in the middle of anything wider. */
+.program-fx-bar {
+  position: absolute;
+  inset-inline: max(0px, 50% - 200px);
+  height: 150px;
+  will-change: transform;
+}
+
+.program-fx-rod {
+  position: absolute;
+  inset-inline: 10px;
+  top: 71px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(#b9b3a8, #7d776c);
+}
+
+.program-fx-stop {
+  position: absolute;
+  top: 63px;
+  width: 10px;
+  height: 24px;
+  border-radius: 3px;
+  background: #8d877b;
+}
+
+.program-fx-plate {
+  position: absolute;
+  width: 18px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), inset -5px 0 8px rgba(0, 0, 0, 0.14);
+  will-change: transform;
+}
+
+.program-fx-say {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  font-size: 30px;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.program-fx-line {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--brand-card-highlight);
+  transform-origin: 0 50%;
 }
 
 /* A Plus feature's own control, resting (components/shared/PlusLock.jsx). As tall as the field or button it stands

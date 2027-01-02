@@ -260,7 +260,8 @@ What each scene does:
   first, with programs switched on for it (`/api/auth/test/early-access`). Run those AFTER every other scene
   and the clip, since the added workouts change everybody's counts in Trends. Both read only, so give them
   `NOW` and `TIMEZONE=America/New_York`. `NOW=2026-11-22T20:00:00Z` with `--as-of 2026-12-30` is a week whose
-  dots add up to its number, with nobody's own workouts on one day looking like a day together.
+  dots add up to its number, with nobody's own workouts on one day looking like a day together. The program's:
+  `NOW=2026-12-25T14:41:00Z` with `--as-of 2026-12-30`, the day after its last workout, or the tick is caught growing.
 - **`phone`** retakes `device-iphone.jpg` alone, with the same care for Alex's workout. This picture is also
   the phone on the app's sign-in page, so this scene and `workout` save it to `frontend/src/assets/` as
   well, and `check-marketing.sh` check 17 fails when the two files differ. Commit both.
@@ -380,6 +381,8 @@ ENCODE_ONLY=1 node tools/marketing-demo-clip.mjs <workDir> ../marketing/assets/s
 - **A soft ring marks each tap**, like iOS's "Show touches". It is the only thing drawn over the
   app. It fades within about a third of a second, because "Nice" sits exactly where "Log set" was
   tapped, and a lingering ring read as a tap on Nice.
+- **The status bar is painted into the video**, the whole 62pt of it (101 of 1564 pixels), so the app is recorded
+  894 high, not 956. At 44 pixels the names sat under the Dynamic Island (2026-12-30).
 - **Recorded from Chrome's screencast**, frame by frame with timestamps, not Playwright's
   `recordVideo` (a fixed 1 Mbit/s that blurs text).
 - **On a machine without Edge**, `ENCODER=<path to Chrome>` encodes there instead (Chrome 159 on

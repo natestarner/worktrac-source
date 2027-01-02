@@ -12,6 +12,7 @@ import com.worktrac.backend.membership.SharedResourceMessages;
 import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.routine.RoutineVersions;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -22,6 +23,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -48,6 +50,7 @@ public class ExerciseService {
     private final ExerciseVisibility visibility;
     private final ExerciseSourceRepository sources;
     private final RoutineVersions routineVersions;
+    private final RoutineRepository routineRepository;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
 
@@ -64,6 +67,7 @@ public class ExerciseService {
                             ExerciseVisibility visibility,
                             ExerciseSourceRepository sources,
                             RoutineVersions routineVersions,
+                            RoutineRepository routineRepository,
                             PlatformTransactionManager transactionManager) {
         this.exerciseRepository = exerciseRepository;
         this.accountRepository = accountRepository;
@@ -80,6 +84,7 @@ public class ExerciseService {
         this.visibility = visibility;
         this.sources = sources;
         this.routineVersions = routineVersions;
+        this.routineRepository = routineRepository;
         this.writeTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction.setReadOnly(true);
@@ -239,7 +244,7 @@ public class ExerciseService {
         if (!Exercise.isValidTrackingType(trackingType)) {
             throw new IllegalArgumentException("Unknown tracking type: " + trackingType);
         }
-        String name = request.name().trim();
+        String name = oneSpaced(request.name());
 
         // Same name AND same measure already visible to this account -> return that exercise rather
         // than inserting a second one. The client (utils/exerciseDuplicates.js) applies the same
@@ -383,7 +388,7 @@ public class ExerciseService {
         // would confirm to a private client that another client's exercise exists (Duet loop 3, P1).
         Exercise exercise = visibility.requireUsable(access, access.selfPersonId(), exerciseId);
         if (exercise.isGlobal()) {
-            throw new ForbiddenException("Preloaded exercises can't be edited -- favorite it, or add your own");
+            throw new ForbiddenException("Preloaded exercises can't be edited. Favorite it, or add your own.");
         }
 
         // ⚠️ THIS IS THE ONLY THING STOPPING A MEMBER RENAMING THE WHOLE HOUSEHOLD'S CATALOG.
@@ -437,7 +442,7 @@ public class ExerciseService {
         // name, which must not stop a household saving the exercise it already had. Scoped to what
         // this login can see, like create's lookup. A 409 is safe here for the same reason as the
         // one above: rename is gated.
-        String newName = request.name().trim();
+        String newName = oneSpaced(request.name());
         Exercise taken = newName.equalsIgnoreCase(exercise.getName()) ? null
                 : dedupCandidates(access, newName, exercise.getTrackingType()).stream()
                         .filter(other -> !other.getId().equals(exercise.getId()))
@@ -463,9 +468,27 @@ public class ExerciseService {
     public void remove(Long accountId, Long exerciseId) {
         Exercise exercise = requireVisibleExercise(accountId, exerciseId);
         if (exercise.isGlobal()) {
-            throw new ForbiddenException("Preloaded exercises can't be deleted -- unfavorite it to remove it from your picker");
+            throw new ForbiddenException("Preloaded exercises can't be deleted. Unfavorite it to remove it from your picker.");
         }
+        requireInNoRoutine(accountId, exercise);
         exercise.setDeleted(true);
+    }
+
+    // Its step would stay behind with no boxes, no Swap and no word why (2.7's end user test, GAP-F4). Refused, like a
+    // routine that is in a program, in place of support for a missing exercise (Nate's rule for rare cases).
+    private void requireInNoRoutine(Long accountId, Exercise exercise) {
+        List<String> in = routineRepository.findNamesUsing(accountId, exercise.getId()).stream()
+                .sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        if (in.isEmpty()) {
+            return;
+        }
+        List<String> named = new ArrayList<>(in.size() > 4 ? in.subList(0, 3) : in);
+        if (in.size() > 4) {
+            named.add((in.size() - 3) + " more");
+        }
+        String last = named.removeLast();
+        throw new ConflictException(exercise.getName() + " is in "
+                + (named.isEmpty() ? last : String.join(", ", named) + " and " + last) + ". Take it out there first.");
     }
 
     private Exercise requireVisibleExercise(Long accountId, Long exerciseId) {
@@ -476,5 +499,10 @@ public class ExerciseService {
             throw new NotFoundException("We couldn't find that exercise.");
         }
         return exercise;
+    }
+
+    // "My  hip machine" and "My hip machine" look the same on every screen, so they are the same name.
+    private static String oneSpaced(String name) {
+        return name.trim().replaceAll("\\s+", " ");
     }
 }

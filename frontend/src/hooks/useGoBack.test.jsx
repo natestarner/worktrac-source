@@ -56,4 +56,14 @@ describe('useGoBack', () => {
 
     expect(path()).toBe('/app/history');
   });
+
+  // One step back was the last person's page, opened as this one's (Duet, 2027-01-01, R20).
+  it('goes to its own home after a switch to somebody else', () => {
+    renderAt('/app/history');
+    act(() => goTo('/app/profile', { state: { switchedTo: true } }));
+
+    act(() => goBack());
+
+    expect(path()).toBe('/app/log');
+  });
 });

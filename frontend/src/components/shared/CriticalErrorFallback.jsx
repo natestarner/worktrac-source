@@ -19,32 +19,17 @@
 // and it is a real <a>, not a client-side navigate(). If the thing that threw is upstream of the
 // router itself, there may be no router to hand a client-side navigation to; a plain anchor doesn't
 // need one to work.
+import CantReach from './CantReach';
+
 export default function CriticalErrorFallback({ title, retry }) {
   return (
-    <div
-      role="alert"
-      style={{
-        padding: 'var(--space-4)',
-        margin: 'var(--space-4) auto',
-        maxWidth: 480,
-        background: 'var(--color-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        textAlign: 'center',
-      }}
-    >
-      <div style={{ fontSize: 'var(--text-lg)', marginBottom: 'var(--space-2)' }}>{title}</div>
-      <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-4)' }}>
-        Anything you&rsquo;ve logged is still saved on this device and will sync. Nothing is lost.
-      </div>
-      <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
-        <a href="/login" className="btn btn-primary btn-lg pressable">
-          Go to sign in
-        </a>
-        <button onClick={retry} className="btn btn-secondary btn-lg pressable">
-          Try again
-        </button>
-      </div>
-    </div>
+    <CantReach title={title} body="Anything you’ve logged is still saved on this device and will sync. Nothing is lost.">
+      <a href="/login" className="btn btn-primary btn-lg btn-full pressable">
+        Go to sign in
+      </a>
+      <button onClick={retry} className="btn btn-secondary btn-lg btn-full pressable">
+        Try again
+      </button>
+    </CantReach>
   );
 }

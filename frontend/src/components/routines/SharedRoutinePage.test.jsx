@@ -151,8 +151,14 @@ describe('SharedRoutinePage', () => {
     it('says it needs a connection when never read here, never a spinner', () => {
       useSharedRoutine.mockReturnValue(read({ routine: null, unavailable: true }));
       renderAt('/r/AbCdE12345');
-      expect(screen.getByText('Opening a shared routine needs a connection')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn’t reach Huddle.*This shared routine needs a connection the first time/);
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
+  });
+
+  it('goes back to Explore by name when it was opened there', () => {
+    renderAt({ pathname: '/app/shared/AbCdE12345', state: { from: 'explore' } });
+    expect(screen.getByRole('button', { name: '← Explore' })).toBeInTheDocument();
   });
 
   it("signed in, a link that isn't active leads back to your routines, with nothing to sign up for", () => {

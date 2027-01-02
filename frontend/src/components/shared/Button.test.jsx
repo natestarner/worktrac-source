@@ -130,6 +130,19 @@ describe('Button while pending', () => {
   });
 });
 
+// Save in the program builder, working on after a question of its own (2.7's review, N3).
+it('shows it is busy with something its own click no longer waits for', () => {
+  const onClick = vi.fn();
+  const { rerender } = render(<Button onClick={onClick} busy>Save</Button>);
+  const button = screen.getByRole('button', { name: 'Save' });
+  expect(button).toHaveAttribute('aria-busy', 'true');
+  act(() => button.click());
+  expect(onClick).not.toHaveBeenCalled();
+  rerender(<Button onClick={onClick}>Save</Button>);
+  act(() => button.click());
+  expect(onClick).toHaveBeenCalledTimes(1);
+});
+
 // An explicit `visibility: visible` on the label overrides a hidden ancestor: "End workout" showed
 // over the page while the SessionBar around it was hidden (2026-11-27). The label may only ever say
 // `hidden`, and otherwise inherits.

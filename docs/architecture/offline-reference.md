@@ -177,6 +177,10 @@ state is already reached — and a 404 needs the server to have *answered*); or 
 action (deleting the set whose create it targeted, Discard, Clear all, logout). **Never because it
 failed.**
 
+One change has no Discard, and Clear all leaves it: **the end of a workout that is still on its way**
+(`offlineSetEdits.js#staysQueued`; 2.7's end user test, number 25). The device has put that workout away already, so
+without its End the next sets went to one nothing here showed or could end. Once the server has refused it, it can go.
+
 An edit that ends that way was lost, and the banner used to go on to "All caught up." over it. The person
 is told once, in a toast (`useLostEditNotice`, mounted in `AppShell`; Duet, 2026-12-25). It reads the
 write's own outcome, never connectivity. A delete says nothing: gone is what was asked for.

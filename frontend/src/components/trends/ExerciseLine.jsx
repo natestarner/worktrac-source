@@ -56,7 +56,8 @@ export default function ExerciseLine({ points, view, picked, onPick, byDate = fa
   if (points[picked].note) marks.set(picked, 'icon');
   // By date, the middle one can sit right beside an end, so only the ends are named.
   const dated = [...new Set(last === 0 ? [0] : byDate ? [0, last] : [0, Math.round(last / 2), last])];
-  const manyYears = points[0].date.slice(0, 4) !== points[last].date.slice(0, 4);
+  // Years only where a month could be either of two: over New Year, two weeks read "Dec 2026, Jan 2027, Jan 2027".
+  const manyYears = Date.parse(points[last].date) - Date.parse(points[0].date) > 300 * 86_400_000;
 
   function pickNearest(event) {
     const { left, width } = plotRef.current.getBoundingClientRect();

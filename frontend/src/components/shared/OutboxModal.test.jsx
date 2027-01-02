@@ -66,6 +66,18 @@ describe('OutboxModal', () => {
       expect(screen.getAllByRole('button', { name: /^Discard/ })).toHaveLength(2);
     });
 
+    // 2.7's end user test, SAV-F3: discarded, the next sets went to a workout nothing showed or could end.
+    it('offers none for the end of a workout on its way, and nothing to clear when that is all there is', () => {
+      const end = { id: 3, personName: 'Sam', exerciseName: null, detail: 'ended the workout', stays: true };
+      const { unmount } = render(<OutboxModal items={[items[0], end]} onClose={vi.fn()} onDiscard={vi.fn()} onClearAll={vi.fn()} />);
+      expect(screen.getAllByRole('button', { name: /^Discard/ })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Clear all queued changes' })).toBeInTheDocument();
+      unmount();
+      render(<OutboxModal items={[end]} onClose={vi.fn()} onDiscard={vi.fn()} onClearAll={vi.fn()} />);
+      expect(screen.getByText('ended the workout')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^(Discard|Clear all)/ })).toBeNull();
+    });
+
     it('hands the tapped item back to onDiscard', () => {
       const onDiscard = vi.fn();
       render(<OutboxModal items={items} onClose={vi.fn()} onDiscard={onDiscard} onClearAll={vi.fn()} />);

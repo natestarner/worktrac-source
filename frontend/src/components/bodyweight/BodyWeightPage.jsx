@@ -191,20 +191,19 @@ function WeightChart({ entries, unit, today, action }) {
 
   return (
     <Card ref={ref} as="section" size="dense" className="body-weight-chart" data-testid="body-weight-chart">
+      {/* The day has the line to itself: beside the button a longer one pushed the button down, and the chart with it. */}
       <div className="body-weight-head">
-        <div>
-          <h2 className="trends-card-title">
-            {latest ? 'Latest · ' : ''}
-            {formatDayHeading(point.date)}
-          </h2>
-          <p className="trends-figure" data-testid="body-weight-figure">
-            {weightText(point.value)}
-            <small> {unit}</small>
-          </p>
-          <p className="body-weight-change">{changeText(points, at, unit)}</p>
-        </div>
+        <h2 className="trends-card-title">
+          {latest ? 'Latest · ' : ''}
+          {formatDayHeading(point.date)}
+        </h2>
+        <p className="trends-figure" data-testid="body-weight-figure">
+          {weightText(point.value)}
+          <small> {unit}</small>
+        </p>
         {action}
       </div>
+      <p className="body-weight-change">{changeText(points, at, unit)}</p>
       {points.length > 1 && (
         <ExerciseLine
           key={`${span} ${points.length}`}

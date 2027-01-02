@@ -9,6 +9,7 @@ import Button from '../shared/Button';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { allSearchableExercises, searchExercises } from '../../utils/exerciseSearch';
+import { showListFromTop } from '../../utils/listFromTop';
 import { exerciseMuscles, MUSCLE_GROUPS } from '../../utils/muscles';
 import { EQUIPMENT, exerciseEquipment } from '../../utils/exerciseEquipment';
 import { recentExerciseIds } from '../../utils/recentExercises';
@@ -46,17 +47,17 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
   const [muscleGroup, setMuscleGroup] = useState(null);
   const [equipment, setEquipment] = useState(null);
   const [selected, setSelected] = useState([]);
+  const [tickedIn, setTickedIn] = useState({}); // each one's section: the one shown when it was ticked
   // Which section the ticked exercises go into (the builder hand-off), and which circuit of the Workout. The
   // screen's own state: it opens where its button was, else on Workout (Nate's pick), so nothing remembers it.
   const [section, setSection] = useState(startIn?.section ?? MAIN);
   const [circuitId, setCircuitId] = useState(
     circuits && !circuits.some((c) => c.id === startIn?.circuitId) ? circuits[circuits.length - 1].id : (startIn?.circuitId ?? null),
   );
-  const circuit = section === MAIN ? circuits?.find((c) => c.id === circuitId) : null;
+  const mainCircuit = circuits?.find((c) => c.id === circuitId);
   // The empty circuit the builder has. Asked for at its own button, there is nowhere else to choose.
   const makesGroup = section === MAIN && circuitId === NEW_CIRCUIT;
   const onlyHere = makesGroup && startIn?.circuitId === NEW_CIRCUIT;
-  const into = !circuit || circuit.own ? '' : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
   const { showToast } = useUI();
@@ -98,6 +99,11 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
 
   const leadingRecent = !searching && chip == null ? recentIds.slice(0, RECENT_SHOWN).map((id) => byId.get(id)).filter(Boolean) : [];
 
+  function search(value) {
+    setTerm(value);
+    showListFromTop();
+  }
+
   function toggleChip(id) {
     setChip((current) => (current === id ? null : id));
   }
@@ -107,6 +113,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
       showToast(routineFullMessage());
       return;
     }
+    if (!selected.includes(id)) setTickedIn((at) => ({ ...at, [id]: section }));
     setSelected((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   }
 
@@ -125,7 +132,8 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
   async function handleCreated(created) {
     setCreating(false);
     if (full) showToast(routineFullMessage());
-    else setSelected((list) => [...list, created.id]);
+    else if (!selected.includes(created.id)) setTickedIn((at) => ({ ...at, [created.id]: section }));
+    if (!full) setSelected((list) => (list.includes(created.id) ? list : [...list, created.id])); // "Open …" one already ticked
     if (onExerciseCreated) await onExerciseCreated(created);
   }
 
@@ -135,6 +143,15 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
     selected,
     onPreview: (ex) => setPreview({ id: ex.id, name: ex.name }),
   };
+
+  // Where the ticked ones go, a section at a time. All in one place says where. With more than one the button says only how
+  // many, since a list of places ran off both its ends (2.7's end user test, RTN-F6): the sections say what goes where.
+  const adding = SECTIONS.map((s) => ({ section: s, ids: selected.filter((id) => tickedIn[id] === s) })).filter((g) => g.ids.length > 0);
+  const only = adding.length === 1 ? adding[0].section : null;
+  const intoMain = (n) => (!mainCircuit || mainCircuit.own ? '' : circuitId !== NEW_CIRCUIT ? ` to ${mainCircuit.name}` : (['', '', ' as a superset'][n] ?? ' as a circuit'));
+  const places = adding.map((g) => `${g.ids.length} to ${SECTION_NAMES[g.section].toLowerCase()}`).join(', ');
+  const addWords = only === MAIN ? `Add ${selected.length}${intoMain(selected.length)}` : only == null ? `Add ${selected.length} exercises` : `Add ${places}`;
+  const addLabel = only == null ? `${addWords}: ${places}` : only !== MAIN ? `Add ${selected.length} to the ${SECTION_NAMES[only].toLowerCase()}` : intoMain(selected.length) ? undefined : `Add ${selected.length} to the routine`;
 
   const pills = section === MAIN && circuits && (
     <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label="Add to superset or circuit">
@@ -175,8 +192,8 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
         <div className="routine-picker-field">
           <SearchInput
             value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            onClear={() => setTerm('')}
+            onChange={(e) => search(e.target.value)}
+            onClear={() => search('')}
             onKeyDown={handleKeyDown}
             placeholder="Search all exercises"
             enterKeyHint="search"
@@ -284,10 +301,10 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
           <Button
             variant="primary"
             fullWidth
-            onClick={() => onAdd(selected, section, circuitId)}
-            aria-label={section !== MAIN ? `Add ${selected.length} to the ${SECTION_NAMES[section].toLowerCase()}` : into ? undefined : `Add ${selected.length} to the routine`}
+            onClick={() => onAdd(adding, circuitId)}
+            aria-label={addLabel}
           >
-            {`Add ${selected.length}${section === MAIN ? into : ` to ${SECTION_NAMES[section].toLowerCase()}`}`}
+            {addWords}
           </Button>
         </div>
       )}

@@ -71,6 +71,8 @@ public class MembershipInviteService {
 
     // Mirrors RegistrationService's ceilings, and for the same reasons.
     private static final int MAX_ATTEMPTS = 5;
+    private static final String ADDRESS_TAKEN =
+            "Somebody here already uses that email. Each person needs their own.";
     private static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
     private static final int MAX_RESENDS = 5;
 
@@ -361,6 +363,7 @@ public class MembershipInviteService {
         if (membershipRepository.findByAccount_IdAndPerson_Id(access.accountId(), personId).isPresent()) {
             throw new ConflictException(person.getName() + " already has a login.");
         }
+        requireOwnAddress(access.accountId(), personId, email);
 
         Optional<MembershipInvite> existing = inviteRepository.findPendingFor(access.accountId(), personId);
         IssuedInvite issued;
@@ -382,6 +385,22 @@ public class MembershipInviteService {
         // controller cannot.
         announce(issued, access.accountId());
         return issued;
+    }
+
+    /**
+     * One address, one person in a household (UX_account_memberships_account_user). A parent's address for two children
+     * was accepted twice, and the second link then failed as "trouble reaching your data". Only this household's own
+     * logins and invitations are looked at, which its owner can already see: nothing is said about any other.
+     */
+    private void requireOwnAddress(Long accountId, Long personId, String email) {
+        boolean hasLogin = userRepository.findByEmail(email)
+                .flatMap(user -> membershipRepository.findByAccount_IdAndUser_Id(accountId, user.getId())).isPresent();
+        boolean invited = inviteRepository.findPendingForAccount(accountId).stream()
+                .filter(other -> other.getExpiresAt().isAfter(clock.instant()))
+                .anyMatch(other -> !other.getPerson().getId().equals(personId) && other.getEmail().equalsIgnoreCase(email));
+        if (hasLogin || invited) {
+            throw new ConflictException(ADDRESS_TAKEN);
+        }
     }
 
     /**
@@ -567,6 +586,10 @@ public class MembershipInviteService {
         if (already.isPresent()) {
             invite.accept(now);
             return already.get();
+        }
+        // An invitation from before requireOwnAddress, or one whose address joined as somebody else since.
+        if (membershipRepository.findByAccount_IdAndUser_Id(accountId, user.getId()).isPresent()) {
+            throw new ConflictException(ADDRESS_TAKEN);
         }
 
         AccountMembership membership = membershipRepository.save(new AccountMembership(

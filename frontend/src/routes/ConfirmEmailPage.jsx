@@ -2,20 +2,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
+import { CANT_REACH } from '../api/client';
 import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
-import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
+import { formatRestTime } from '../utils/datetime';
 import { CODE_LENGTH } from '../utils/verificationCode';
 import CodeInput from '../components/auth/CodeInput';
+import CodeLetter from '../components/auth/CodeLetter';
 import AuthScene from '../components/auth/AuthScene';
 import YouPill from '../components/auth/YouPill';
 import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
 import { clearPendingSignUp, keepPendingSignUp, pendingSignUp } from '../lib/pendingSignUp';
+import { IconCheck } from '../components/shared/icons';
 
-const RESEND_COOLDOWN_SECONDS = 60;
+const RESEND_COOLDOWN_SECONDS = 60; // the server's own (RegistrationService)
+const SAY_SENT_SECONDS = 5;
 
 export default function ConfirmEmailPage() {
   const { confirmEmail, resendCode } = useAuth();
@@ -33,7 +37,7 @@ export default function ConfirmEmailPage() {
   // which one -- the billing screen already carries a card for each.
   const wantsPlan = signUp.wantsPlan ?? null;
 
-  // "Use a different email": back to sign-up with what was typed, so a mistyped address is a
+  // "Change email": back to sign-up with what was typed, so a mistyped address is a
   // one-letter fix rather than a dead end. Before this the screen offered only Confirm and Resend,
   // and in the App Store app there is no browser Back button to find. Nothing needs undoing on the
   // server: no account exists until a code is confirmed, and the pending sign-up for the wrong
@@ -59,13 +63,19 @@ export default function ConfirmEmailPage() {
 
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState(false);
-  const [error, setError] = useState('');
+  // `code`: it is about the code itself, so the boxes say so too and typing starts the next one.
+  const [error, setError] = useState(null); // { message, code }
   // Tapping Confirm creates the account AND signs in, so it gets the same full-screen overlay an
   // Apple / Google sign-up's "Create" does, in the same words (SigningInOverlay.jsx).
   const { busy: submitting, begin, abandon: abandonAttempt } = useSigningIn();
   const [resending, setResending] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
-  const [justSent, setJustSent] = useState(false);
+  const [resent, setResent] = useState(false);
+  // The first code left a moment ago too, so the page opens counting. By the clock, not by ticks: a phone stops those
+  // while the person is in their mail.
+  const [sentAt, setSentAt] = useState(() => pendingSignUp()?.at ?? Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const since = Math.max(0, Math.floor((now - sentAt) / 1000));
+  const wait = Math.max(0, RESEND_COOLDOWN_SECONDS - since);
   const codeInputRef = useRef(null);
   const formRef = useRef(null);
   // Not autoFocus, which scrolls to the box at once: a page left scrolled goes to its top smoothly (pillIntoApp.js). In
@@ -85,10 +95,10 @@ export default function ConfirmEmailPage() {
   }, [code]);
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setInterval(() => setCooldown((s) => Math.max(0, s - 1)), 1000);
+    if (wait === 0) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [cooldown]);
+  }, [wait === 0, sentAt]); // eslint-disable-line react-hooks/exhaustive-deps -- one timer for each wait, not each second
 
   // This page can't function without knowing which email to confirm, so with nothing kept (the link opened
   // on another device, or long after) start registration again rather than show a dead form.
@@ -98,7 +108,7 @@ export default function ConfirmEmailPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setError('');
+    setError(null);
 
     const trimmedCode = code.trim();
     if (!/^\d{6}$/.test(trimmedCode)) {
@@ -118,7 +128,10 @@ export default function ConfirmEmailPage() {
     } catch (err) {
       if (isCurrent()) await attempt.settled();
       if (!isCurrent()) return;
-      setError(err.message || "Couldn't confirm this code");
+      setError({
+        message: err.status === 401 ? 'That code isn’t right. Try the newest email.' : err.message || "Couldn't confirm this code",
+        code: err.message !== CANT_REACH,
+      });
     } finally {
       attempt.end();
     }
@@ -150,25 +163,26 @@ export default function ConfirmEmailPage() {
   // handleSubmit says above.
   function abandon() {
     abandonAttempt();
-    setError("That's taking longer than it should. Please try again.");
+    setError({ message: "That's taking longer than it should. Please try again." });
   }
 
   async function handleResend() {
-    setError('');
-    setJustSent(false);
+    setError(null);
+    setResent(false);
     setResending(true);
     try {
       await resendCode({ email });
       keepPendingSignUp({ ...signUp, email, color }); // the new code starts its 15 minutes now
-      setCooldown(RESEND_COOLDOWN_SECONDS);
-      setJustSent(true);
+      setSentAt(Date.now());
+      setNow(Date.now());
+      setResent(true);
       // The old code stops working the moment a new one is sent -- clear it so a leftover
       // stale code can't be submitted against the new one.
       setCode('');
       setCodeError(false);
       codeInputRef.current?.focus();
     } catch (err) {
-      setError(err.message || "Couldn't resend the code");
+      setError({ message: err.message || "Couldn't resend the code" });
     } finally {
       setResending(false);
     }
@@ -189,107 +203,52 @@ export default function ConfirmEmailPage() {
       <form ref={formRef} onSubmit={handleSubmit} className="auth-sheet">
         <h1 className="auth-form-title">Check your email</h1>
         <title>Check your email · Huddle</title>
-        <div className="code-sent-to" style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', textAlign: 'center' }}>
-          Enter the 6-digit code we sent to {email}. Not there? Check your spam or junk folder.
-        </div>
+        <CodeLetter email={email} onChangeEmail={startOver} disabled={submitting} />
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
-
-        <label htmlFor="verification-code" style={labelStyle}>Verification code</label>
         <CodeInput
           ref={codeInputRef}
           id="verification-code"
+          aria-label="Verification code"
+          aria-describedby="verification-code-note"
           value={code}
           onChange={(next) => {
             setCode(next);
-            if (codeError) setCodeError(false);
+            setCodeError(false);
+            setError(null);
           }}
-          invalid={codeError}
-          style={inputStyle}
+          invalid={codeError || !!error?.code}
         />
-        {codeError && <div style={fieldErrorStyle}>Enter the 6-digit code.</div>}
+        {/* Always there and always as high, so nothing below it moves when it has something to say. */}
+        <div role="alert" id="verification-code-note" className={`code-note${error?.message === CANT_REACH ? ' code-note--quiet' : ''}`}>
+          {error?.message ?? (codeError ? 'Enter the 6-digit code.' : '')}
+        </div>
 
-        <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-full pressable" style={primaryButtonStyle}>
+        <button type="submit" disabled={submitting} className={`btn btn-primary btn-lg btn-full pressable code-confirm${code.length < CODE_LENGTH ? ' code-confirm--early' : ''}`}>
+          {submitting && <Spinner color="currentColor" />}
           {submitting ? 'Creating your account…' : 'Confirm'}
         </button>
 
-        <div className="code-links">
-        <button
-          type="button"
-          onClick={handleResend}
-          disabled={resending || cooldown > 0}
-          style={{
-            position: 'relative',
-            width: '100%',
-            minHeight: 44,
-            padding: 'var(--space-3)',
-            background: 'transparent',
-            color: resending || cooldown > 0 ? 'var(--color-muted)' : 'var(--color-accent-text)',
-            border: 'none',
-            fontSize: 'var(--text-sm)',
-            fontWeight: 'var(--weight-semibold)',
-            cursor: resending || cooldown > 0 ? 'default' : 'pointer',
-          }}
-        >
-          <span style={{ visibility: resending ? 'hidden' : undefined }}>
-            {cooldown > 0 ? `Resend code (${cooldown}s)` : 'Resend code'}
-          </span>
-          {resending && (
-            <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Spinner color="var(--color-muted)" />
+        <div className="code-foot">
+          <p>No email? Look in spam or junk.</p>
+          <div className="code-again">
+            <span role="status">
+              {resent && since < SAY_SENT_SECONDS && (
+                <span className="code-again-sent">
+                  <IconCheck size={16} /> New code sent. Use the newest one.
+                </span>
+              )}
             </span>
-          )}
-        </button>
-
-        {/* Quieter than Resend: most people typed the address right. Muted text, not accent, so
-            the two actions read as "the usual fix" and "the other one". */}
-        <button
-          type="button"
-          onClick={startOver}
-          disabled={submitting}
-          className="pressable"
-          style={{
-            width: '100%',
-            minHeight: 44,
-            padding: 'var(--space-3)',
-            background: 'transparent',
-            color: 'var(--color-muted)',
-            border: 'none',
-            fontSize: 'var(--text-sm)',
-            cursor: 'pointer',
-          }}
-        >
-          Use a different email
-        </button>
-        </div>
-        {justSent && cooldown > 0 && (
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', textAlign: 'center', marginTop: 'var(--space-2)' }}>
-            New code sent.
+            {wait > 0 ? (
+              !(resent && since < SAY_SENT_SECONDS) && <span>Send a new code in {formatRestTime(wait)}</span>
+            ) : (
+              <button type="button" className="code-link pressable" onClick={handleResend} disabled={resending}>
+                {resending ? 'Sending a new code…' : 'Send a new code'}
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </form>
       </div>
     </main>
   );
 }
-
-const labelStyle = {
-  display: 'block',
-  fontSize: 'var(--text-xs)',
-  fontWeight: 'var(--weight-semibold)',
-  color: 'var(--color-muted)',
-  textTransform: 'uppercase',
-  letterSpacing: 'var(--tracking-label)',
-  marginBottom: 'var(--space-1)',
-};
-
-const fieldErrorStyle = {
-  fontSize: 'var(--text-xs)',
-  fontWeight: 'var(--weight-semibold)',
-  color: 'var(--color-danger)',
-  marginBottom: 'var(--space-4)',
-};

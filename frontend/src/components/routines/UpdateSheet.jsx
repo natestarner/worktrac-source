@@ -33,7 +33,7 @@ export function UpdateLine({ sourceName, name, thing, onOpen }) {
 // writes (useGatedMutation): the server matches the steps and checks the version the person was
 // shown, so a list that changed under them is read again rather than taken unseen.
 //
-// `inUse`: this device is in the middle of it, so Update waits. Its steps would change under the workout.
+// `inUse`: who on this device is in the middle of it, in words (useDoingIt), so Update waits. Else null.
 //
 // What the caller has: how to read the changes (`queryKey`, `read`) and put them in words (`groupsOf`, `kept`,
 // and `warning` for changes of the person's own that go), and the two answers, `onTake` and `onKeep`, which are
@@ -136,7 +136,7 @@ export function UpdateSheet({ name, sourceName, thing, personId, queryKey, read,
         {groups.length > 0 && (
           <p className="routine-update-kept">{kept}</p>
         )}
-        {inUse && groups.length > 0 && <p>Update waits until the workout is finished.</p>}
+        {inUse && groups.length > 0 && <p>{inUse}</p>}
         <p className="routine-update-status" role="status" aria-live="polite">
           {note}
         </p>
@@ -161,7 +161,7 @@ export function UpdateSheet({ name, sourceName, thing, personId, queryKey, read,
             </OfflineDisabledWrap>
             <OfflineDisabledWrap message={`Updating a ${thing} needs a connection.`}>
               <ReadOnlyWrap personId={personId}>
-                <Button variant="primary" onClick={answer(take)} disabled={pending || inUse}>
+                <Button variant="primary" onClick={answer(take)} disabled={pending || inUse != null}>
                   Update my copy
                 </Button>
               </ReadOnlyWrap>

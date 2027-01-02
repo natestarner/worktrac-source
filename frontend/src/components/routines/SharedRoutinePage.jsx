@@ -52,14 +52,15 @@ export default function SharedRoutinePage({ inApp = false }) {
 
 function InAppSharedRoutine({ code }) {
   // Opened from the Log page's shelf (log/ReadyMadeShelf.jsx), or from Explore or a link.
-  const fromLog = useLocation().state?.from === 'log';
+  const from = useLocation().state?.from;
+  const fromLog = from === 'log';
   const goBack = useGoBack(fromLog ? LOG_PATH : ROUTINES_PATH);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [code]);
   return (
     <div className="routine-page">
-      <BackLink onClick={goBack}>&larr; {fromLog ? 'Log' : 'Routines'}</BackLink>
+      <BackLink onClick={goBack}>&larr; {{ log: 'Log', explore: 'Explore' }[from] ?? 'Routines'}</BackLink>
       <SharedRoutine code={code} signedIn />
     </div>
   );

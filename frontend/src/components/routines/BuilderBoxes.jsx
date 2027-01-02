@@ -16,6 +16,7 @@ import {
 } from '../../utils/timedSteps';
 import { timingText } from '../../utils/circuitTiming';
 import Button from '../shared/Button';
+import Facts from '../shared/Facts';
 import IconButton from '../shared/IconButton';
 import SectionLabel from '../shared/SectionLabel';
 import { IconChevronRight, IconMinus, IconPencil, IconPlus } from '../shared/icons';
@@ -167,7 +168,8 @@ function BoxHead({ group, onOpen, onRounds }) {
   const words = (
     <>
       <strong>
-        <span className="circuit-head-name">{title}</span>
+        {/* Too narrow for it, it breaks after the slash, not inside "circuit". */}
+        <span className="circuit-head-name">{title === SUPERSET_OR_CIRCUIT ? <>Superset/<wbr />circuit</> : title}</span>
         {onOpen && <IconPencil size={14} />}
       </strong>
       <span>{detail}</span>
@@ -205,7 +207,7 @@ function Timing({ group, onOpen }) {
   const words = (
     <span>
       <strong>Timing</strong>
-      <span>{text}</span>
+      <Facts parts={text} />
     </span>
   );
   if (!onOpen) return <p className="circuit-timing">{words}</p>;

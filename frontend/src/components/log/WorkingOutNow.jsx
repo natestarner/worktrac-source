@@ -17,10 +17,13 @@ const SHOWN = 2;
  * "Working out now" on the Log page (Nate, 2026-12-29): what the others on this phone have open, so whoever it is
  * handed to starts on the same exercise in one tap. "Join in" opens their OWN screen for it; no numbers are copied.
  *
+ * `joinable`: who is in a routine on their own phone that can be joined, by name (useJoinableGroups). They have a Join
+ * of their own on this page, and what they had open here is not what they are doing (Nate, 2027-01-01).
+ *
  * Shown only on the Log page of somebody with nothing open (LogTab): while they have an exercise open nothing here
  * can move under their thumb, whatever the others do.
  */
-export default function WorkingOutNow({ personId, catalogById, logged, onJoin }) {
+export default function WorkingOutNow({ personId, catalogById, logged, joinable = [], onJoin }) {
   const { people = [], account } = useAuth();
   const { openExercisesByPerson: open = {} } = useAppState();
   const timedPlay = useTimedPlay();
@@ -30,7 +33,7 @@ export default function WorkingOutNow({ personId, catalogById, logged, onJoin })
   const [now, setNow] = useState(() => Date.now());
 
   // Not where people can't see each other (a Pro practice on Private): a client is never told who else trains.
-  const others = account?.membersSeeEveryone === false ? [] : people.map((p) => p.id).filter((id) => id !== personId && open[id]);
+  const others = account?.membersSeeEveryone === false ? [] : people.filter((p) => p.id !== personId && open[p.id] && !joinable.includes(p.name)).map((p) => p.id);
   const live = useLivePeople(others);
   const rows = workingOutNow({
     people: others,

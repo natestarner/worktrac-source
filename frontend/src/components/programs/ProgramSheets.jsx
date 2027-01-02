@@ -1,37 +1,21 @@
 import { useId, useState } from 'react';
 import Button from '../shared/Button';
+import LetThemKnow from '../shared/LetThemKnow';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import PersonCircle from '../shared/PersonCircle';
-import { IconCheck, IconChevronRight } from '../shared/icons';
+import { IconArrowRight, IconCalendar, IconChevronRight, IconCopy, IconImage, IconLink, IconPencil, IconRepeat, IconShare, IconSkipBack, IconStop, IconTrash, IconUsers } from '../shared/icons';
 import { COVER_HINT, canChooseCover } from '../covers/coverMenu';
+import { useCanBeTold } from '../../hooks/useCanBeTold';
 import { hasReminders } from '../../lib/native';
 import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
 import RemindMe from './RemindMe';
+import MenuRow from './MenuRow';
 import RoutinePickList from './RoutinePickList';
+import { namesText } from '../../utils/groupRun';
 import { daysMeaning, slotName, slotText, trainingDaysHint, trainingDaysText, weekLine } from '../../utils/programWords';
 
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
-
-// `opens`: it goes to another page.
-export function MenuRow({ label, hint, onClick, disabled, title, danger = false, checked = null, opens = false }) {
-  return (
-    <button
-      type="button"
-      className={`routine-menu-item pressable${danger ? ' routine-menu-item--danger' : ''}`}
-      onClick={onClick}
-      disabled={disabled}
-      aria-current={checked ? 'true' : undefined}
-    >
-      <span className={checked ? 'program-menu-checked' : opens ? 'program-menu-opens' : undefined}>
-        {label}
-        {checked && <IconCheck size={18} />}
-        {opens && <IconChevronRight size={18} />}
-      </span>
-      {(disabled && title ? title : hint) && <small>{disabled && title ? title : hint}</small>}
-    </button>
-  );
-}
 
 // One workout still to do, or skipped: do it now, or say it is done, or leave it. `nextName` is what stays next when this one is done early.
 export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSwap, onUndo, onSee, onClose }) {
@@ -62,8 +46,9 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
 
 // Another routine in place of this workout: which one, then for how long. `onEvery` is left out where the program
 // is somebody else's to change. `weekTargets`: a week has its own targets for this routine, which are for its
-// exercises and can't go to another's. `choices`: routineChoices.js, without this one.
-export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery, onClose }) {
+// exercises and can't go to another's. `sharedBy`: whose program it is besides (programWords.js#sharedNames).
+// `choices`: routineChoices.js, without this one.
+export function SwapSheet({ slot, choices, weekTargets = false, sharedBy = [], onOnce, onEvery, onClose }) {
   const [routine, setRoutine] = useState(null);
   const { name } = slot.workout;
   if (!routine) {
@@ -86,7 +71,7 @@ export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery,
           <OfflineDisabledWrap message="Changing a program needs a connection.">
             <MenuRow
               label="Every time it comes up"
-              hint={`Changes the program. What you’ve done stays as it was.${weekTargets ? ` Targets set for one week of ${name} are removed.` : ''}`}
+              hint={`Changes the program${sharedBy.length > 0 ? ` for ${namesText(sharedBy)}` : ''}. What you’ve done stays as it was.${weekTargets ? ` Targets set for one week of ${name} are removed.` : ''}`}
               onClick={pick(onEvery)}
             />
           </OfflineDisabledWrap>
@@ -98,7 +83,7 @@ export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery,
 
 // Everything about the whole program, in one place. `plan` only while they are doing it; onEdit and onDelete only
 // for whoever may change it, onShare for whoever it is to share.
-export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onShare, onCover, onEdit, onDelete, onClose }) {
+export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onAddSomeone, onShare, onCover, onEdit, onDuplicate, onDelete, onClose }) {
   const pick = (action) => () => {
     onClose();
     action();
@@ -109,33 +94,47 @@ export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, 
       <div className="routine-menu" role="group" aria-label={`Options for ${program.name}`}>
         {plan && (
           <OfflineDisabledWrap message="Training days need a connection.">
-            <MenuRow label="Training days" hint={trainingDaysHint(program.mine.trainingDays, remindedAt)} onClick={pick(onDays)} />
+            <MenuRow icon={IconCalendar} label="Training days" hint={trainingDaysHint(program.mine.trainingDays, remindedAt)} onClick={pick(onDays)} />
           </OfflineDisabledWrap>
         )}
         {week && week.slots.some((s) => s.state) && (
-          <MenuRow label={`Repeat week ${week.number}`} hint="Starts it again from workout 1." onClick={pick(onRepeat)} />
+          <MenuRow icon={IconRepeat} label={`Repeat week ${week.number}`} hint="Starts it again from workout 1." onClick={pick(onRepeat)} />
         )}
-        {plan?.weeks.length > 1 && <MenuRow label="Go to another week" hint="Back or ahead." onClick={pick(onGoTo)} />}
-        {plan && <MenuRow label="Start over" hint="Your workouts stay in History." onClick={pick(onStartOver)} />}
-        {onShare && (
-          <OfflineDisabledWrap message="Sharing a program needs a connection.">
-            <MenuRow label={program.shareCode ? 'Share link' : 'Share'} hint="Anyone with the link can add their own copy." onClick={pick(onShare)} />
+        {plan?.weeks.length > 1 && <MenuRow icon={IconArrowRight} label="Go to another week" hint="Back or ahead." onClick={pick(onGoTo)} />}
+        {plan && <MenuRow icon={IconSkipBack} label="Start over" hint="Your workouts stay in History." onClick={pick(onStartOver)} />}
+        {onAddSomeone && (
+          <OfflineDisabledWrap message="Starting a program needs a connection.">
+            <MenuRow icon={IconUsers} label="Add someone" hint="They start at the beginning. Your place stays." onClick={pick(onAddSomeone)} />
           </OfflineDisabledWrap>
         )}
-        {onEdit && <MenuRow label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />}
+        {onShare && (
+          <OfflineDisabledWrap message="Sharing a program needs a connection.">
+            <MenuRow icon={program.shareCode ? IconLink : IconShare} label={program.shareCode ? 'Share link' : 'Share'} hint="Anyone with the link can add their own copy." onClick={pick(onShare)} />
+          </OfflineDisabledWrap>
+        )}
+        {onEdit && (
+          <OfflineDisabledWrap message="Editing a program needs a connection.">
+            <MenuRow icon={IconPencil} label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />
+          </OfflineDisabledWrap>
+        )}
+        {onDuplicate && (
+          <OfflineDisabledWrap message="Duplicating a program needs a connection.">
+            <MenuRow icon={IconCopy} label="Duplicate" hint="A second one to change, with nothing done yet." onClick={pick(onDuplicate)} />
+          </OfflineDisabledWrap>
+        )}
         {onCover && canChooseCover() && (
           <OfflineDisabledWrap message="Changing a cover photo needs a connection.">
-            <MenuRow label="Cover photo" hint={COVER_HINT} onClick={pick(onCover)} />
+            <MenuRow icon={IconImage} label="Cover photo" hint={COVER_HINT} onClick={pick(onCover)} />
           </OfflineDisabledWrap>
         )}
         {plan && (
           <OfflineDisabledWrap message="Stopping a program needs a connection.">
-            <MenuRow label="Stop this program" hint="It keeps your place if you come back." onClick={pick(onStop)} />
+            <MenuRow icon={IconStop} label="Stop this program" hint="It keeps your place if you come back." onClick={pick(onStop)} />
           </OfflineDisabledWrap>
         )}
         {onDelete && (
           <OfflineDisabledWrap message="Deleting a program needs a connection.">
-            <MenuRow label="Delete program" danger onClick={pick(onDelete)} />
+            <MenuRow icon={IconTrash} label="Delete program" danger onClick={pick(onDelete)} />
           </OfflineDisabledWrap>
         )}
       </div>
@@ -209,16 +208,30 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 }
 
 // Who, from where, and on which days: one sheet with everything already answered. `doing` names the program each
-// person is doing now, which this one stops (keeping their place). `reminder` goes back only if the days were opened.
-export function StartProgramSheet({ program, people, activePersonId, doing, reminder = null, onStart, onClose }) {
-  const [picked, setPicked] = useState(() => new Set([activePersonId]));
+// person is doing now, which this one stops (keeping their place). `inThis`: who is
+// in this very program already. They can't be picked, since starting it would put them back at its beginning; with the
+// person on screen among them it is for adding somebody. Each with why, in words (StartFor.jsx). `reminder` goes back only if the days were opened.
+// `each`: what one of them is called ("client"), where they can't see each other and each gets their own copy (Nate,
+// 2027-01-01); null where it is the one program for everybody.
+export function StartProgramSheet({ program, people, activePersonId, selfPersonId = null, doing, inThis, reminder = null, each = null, onStart, onClose }) {
+  const adding = inThis?.has(activePersonId) === true;
+  // From the page of somebody it can't be started for: an assistant on the trainer's. Never ticked by
+  // itself: the assistant, when they are the only one left.
+  const forOthers = !people.some((p) => p.id === activePersonId);
+  const free = people.filter((p) => !inThis?.has(p.id));
+  const onlyOne = free.length === 1 && !(forOthers && free[0].id === selfPersonId) ? free[0] : null;
+  const [picked, setPicked] = useState(() => new Set(!adding && !forOthers ? [activePersonId] : onlyOne ? [onlyOne.id] : []));
   const [week, setWeek] = useState(null);
-  const [days, setDays] = useState(null);
+  const [days, setDays] = useState(adding || forOthers ? null : (program.mine?.trainingDays ?? null)); // started again, it is on the days it was
   const [remindAt, setRemindAt] = useState(undefined);
   const [asking, setAsking] = useState(null); // 'week' | 'days'
+  const [letThemKnow, setLetThemKnow] = useState(true);
   const hintId = useId();
+  const asksWho = people.length > 1 || forOthers;
   const plan = planOf({ ...program, mine: null });
   const at = week ?? plan.weeks[0];
+  const chosen = people.filter((p) => picked.has(p.id) && !inThis?.has(p.id));
+  const canBeTold = useCanBeTold(chosen.map((p) => p.id));
 
   if (asking === 'week') {
     return (
@@ -258,44 +271,53 @@ export function StartProgramSheet({ program, people, activePersonId, doing, remi
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const chosen = people.filter((p) => picked.has(p.id));
+  const givesIt = chosen.some((p) => p.id !== activePersonId);
   return (
-    <Modal title={`Start ${program.name}`} onClose={onClose} align="bottom" width={480}>
-      {people.length > 1 && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
-      {people.length > 1 && (
+    // The first thing that takes the focus is a tick, which would be scrolled to and leave the question out of sight.
+    <Modal title={adding ? 'Add someone' : `Start ${program.name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
+      {asksWho && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
+      {asksWho && (
         <div className="program-people" role="group" aria-label="People starting this program">
           {people.map((p) => (
             <label key={p.id} className="who-picker-person pressable">
               <input
                 type="checkbox"
                 className="pick-circle"
-                checked={picked.has(p.id)}
+                checked={picked.has(p.id) || inThis?.has(p.id) === true}
+                disabled={inThis?.has(p.id)}
                 onChange={() => toggle(p.id)}
                 aria-label={p.name}
-                aria-describedby={doing[p.id] ? `${hintId}-${p.id}` : undefined}
+                aria-describedby={doing[p.id] || inThis?.has(p.id) ? `${hintId}-${p.id}` : undefined}
               />
               <PersonCircle personId={p.id} size={30} />
               <span>
                 {p.name}
-                {doing[p.id] && <span id={`${hintId}-${p.id}`} className="who-picker-hint">Doing {doing[p.id]} now. It keeps their place.</span>}
+                {doing[p.id] && <span id={`${hintId}-${p.id}`} className="who-picker-hint">This stops {doing[p.id]}. It keeps their place.</span>}
+                {inThis?.has(p.id) && <span id={`${hintId}-${p.id}`} className="who-picker-hint">{inThis.get(p.id)}</span>}
               </span>
             </label>
           ))}
         </div>
       )}
-      {people.length === 1 && doing[people[0].id] && (
+      {!asksWho && doing[people[0].id] && (
         <p className="program-sheet-sub">This stops {doing[people[0].id]}. It keeps your place.</p>
+      )}
+      {givesIt && each && <p className="program-copy-note">Each {each} gets their own copy and can’t see the others.</p>}
+      {givesIt && !each && !program.family && <p className="program-copy-note">It goes on everybody’s Programs list.</p>}
+      {program.mine?.entries.length > 0 && picked.has(activePersonId) && !adding && (
+        <p className="program-copy-note">You start again from week {at.number}. Your workouts stay in History.</p>
       )}
       <div className="program-choices">
         <Choice label="Start at" value={`Week ${at.number}`} onClick={() => setAsking('week')} />
-        <Choice label="Training days" hint="Optional" value={trainingDaysText(days) ?? 'Not set'} onClick={() => setAsking('days')} />
+        <Choice label="Training days" hint={each && chosen.length > 1 ? 'Optional. The same days for everyone ticked.' : 'Optional'} value={trainingDaysText(days) ?? 'Not\u00a0set'} onClick={() => setAsking('days')} />
       </div>
+      {canBeTold && <LetThemKnow checked={letThemKnow} onChange={setLetThemKnow} />}
       <Button
         variant="primary"
         size="lg"
         fullWidth
         disabled={chosen.length === 0}
-        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, reminder: remindAt })}
+        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, reminder: remindAt, ...(canBeTold && { letThemKnow }) })}
       >
         Start program
       </Button>

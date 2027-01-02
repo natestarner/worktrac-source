@@ -9,7 +9,8 @@ import { MAIN, isTimedRoutine, roundsAt, sectionOf } from './timedSteps';
 // Read off the same History every other number there is. Each workout is cut down to the sets done in the routine
 // (HistorySessionDto.runs), in the shape a workout has, so the folds Trends and an exercise's page use work on a
 // routine unchanged. One cut is one TIME the routine was done: twice in a workout is two times, and two routines
-// in a workout are one time each, with their own sets.
+// in a workout are one time each, with their own sets. A second start that only carried on, with exercises the first
+// hadn't done (a trainer began it on the iPad, the client went on with it on their phone), is the same time.
 //
 // A routine is its ID. It shows the name it has now, so renaming it keeps its history; one since deleted shows
 // the last name it had. Nothing from before runs were kept (2.2) can be tied to a routine, and neither can a set
@@ -21,7 +22,7 @@ const partsOf = (run, session) =>
 
 // [{ routineId, name, time }], the first done first.
 function timesIn(session) {
-  return (session.runs ?? []).map((run, nth) => {
+  return carriedOn((session.runs ?? []).map((run, nth) => {
     const byExercise = new Map(session.entries.map((e) => [e.exerciseId, e]));
     const entries = partsOf(run, session)
       .map(({ exerciseId, sets }) => {
@@ -37,10 +38,25 @@ function timesIn(session) {
         sessionId: session.id,
         startedAt: session.startedAt,
         seconds: run.seconds ?? null,
+        ...(run.program && { program: run.program }),
         entries,
       },
     };
-  });
+  }));
+}
+
+function carriedOn(done) {
+  const times = [];
+  for (const next of done) {
+    // Its last time so far. (Not findLastIndex, which iOS has only since 15.4; the app supports 15.0.)
+    const at = times.map((t) => t.routineId).lastIndexOf(next.routineId);
+    const { time } = times[at] ?? {};
+    if (time && !next.time.entries.some((e) => time.entries.some((had) => had.exerciseId === e.exerciseId))) {
+      const seconds = (time.seconds ?? 0) + (next.time.seconds ?? 0) || null;
+      times[at] = { ...times[at], time: { ...next.time, ...time, seconds, entries: [...time.entries, ...next.time.entries] } };
+    } else times.push(next);
+  }
+  return times;
 }
 
 // { routineId: { name, times } } for a run of workouts, newest first as History is.
@@ -118,17 +134,21 @@ export function stoppedEarly(routine, time) {
   const swappedIn = time.entries.filter((e) => !known.has(e.exerciseId)).length;
   const done = steps.filter((step) => setsAt(step) > 0).length + swappedIn;
   const last = steps[steps.length - 1];
-  // The same exercise can come up more than once on the way to the end.
+  // The same exercise can come up more than once on the way to the end. Its own, not the alternatives: two that both
+  // offer Bird Dog are still two exercises, and counting them as one asked for more sets than the routine has.
+  const own = (step) => [step.exerciseId, writtenStep(step).exerciseId];
   const plays = steps
-    .filter((step) => idsAt(step).some((id) => idsAt(last).includes(id)))
+    .filter((step) => own(step).some((id) => own(last).includes(id)))
     .reduce((sum, step) => sum + (isTimedRoutine(routine) ? roundsAt(routine, step) : 1), 0);
   if (setsAt(last) === 0) return done < steps.length;
   return setsAt(last) < plays || done < steps.length / 2;
 }
 
+const doneToday = (times, now = new Date()) => times.filter((t) => new Date(t.startedAt).toDateString() === now.toDateString());
+
 // Whether every time these were done today stopped early. False when none is here to judge by.
 export function onlyStartedToday(routine, times, now = new Date()) {
-  const today = times.filter((t) => new Date(t.startedAt).toDateString() === now.toDateString());
+  const today = doneToday(times, now);
   return today.length > 0 && today.every((t) => stoppedEarly(routine, t));
 }
 
@@ -166,6 +186,37 @@ export function routinesDone(history, { live = null, routines = [] } = {}) {
     }
   }
   return done;
+}
+
+// The routine's own id, or for a program's copy of a listed routine that one's, while it is on the list.
+export function countedAs(routineId, routines) {
+  const listed = routines.find((r) => r.id === routineId)?.listedRoutineId;
+  return listed != null && routines.some((r) => r.id === listed) ? listed : routineId;
+}
+
+// A listed routine and the copies programs made of it as one, however a copy was changed (Nate, 2027-01-01: twice on its
+// own and once in a program is 3 times), as the server counts them (RoutineRunService.tallies). `done` is routinesDone's.
+// Trends only: a program's own screens match by the copy.
+export function withProgramCopies(done, routines) {
+  const all = new Map();
+  for (const entry of done.values()) {
+    const id = countedAs(entry.routineId, routines);
+    all.set(id, [...(all.get(id) ?? []), entry]);
+  }
+  return new Map([...all].map(([id, entries]) => {
+    if (entries.length === 1 && entries[0].routineId === id) return [id, entries[0]];
+    const routine = routines.find((r) => r.id === id);
+    const times = entries.flatMap((e) => e.times).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+    return [id, { routineId: id, routine, name: routine.name, times, digests: [digestSessions(times)] }];
+  }));
+}
+
+// Whether everything they did of a routine today, in a program too, stopped early, each judged by the version done.
+export function onlyStartedAnyToday(routine, routines, history, live) {
+  const versions = [routine, ...routines.filter((r) => r.listedRoutineId === routine.id)];
+  const done = routinesDone(history, { live, routines: versions });
+  const today = versions.filter((v) => doneToday(done.get(v.id)?.times ?? []).length > 0);
+  return today.length > 0 && today.every((v) => onlyStartedToday(v, done.get(v.id).times));
 }
 
 export const setCount = (time) => time.entries.reduce((sum, e) => sum + e.sets.filter(isWorkingSet).length, 0);

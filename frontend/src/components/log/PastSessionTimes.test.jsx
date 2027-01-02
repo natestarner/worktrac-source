@@ -5,6 +5,10 @@ import PastSessionTimes from './PastSessionTimes';
 import { editSession } from '../../api/sessions';
 import { queryKeys } from '../../api/queryKeys';
 
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: { plan: 'FREE' } }) }));
+const historyWindow = vi.hoisted(() => ({ current: null }));
+vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: () => ({ historyWindow: historyWindow.current }) }));
+vi.mock('../shared/PlusUpsell', () => ({ default: ({ children }) => <p>{children}</p> }));
 vi.mock('../../api/sessions', () => ({ editSession: vi.fn(), getHistory: vi.fn().mockResolvedValue([]) }));
 // The gate's own offline toast is useGatedMutation's and offline-gating.spec.ts's to prove. Here it
 // is online, and a failed write resolves undefined exactly as the real gate's catch does.
@@ -50,6 +54,17 @@ const pickDay = (name) => {
 describe('PastSessionTimes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('says before saving that a day outside what Free shows goes out of sight', () => {
+    historyWindow.current = { windowStart: at(2026, 6, 1, 0, 0) };
+    renderTimes(HOUR);
+    expect(screen.queryByText(/That’s outside/)).toBeNull();
+    openDay();
+    fireEvent.click(screen.getByRole('button', { name: /Previous month/ }));
+    fireEvent.click(within(screen.getByRole('grid')).getAllByRole('button').find((b) => /May 12/.test(b.getAttribute('aria-label') ?? b.textContent)));
+    expect(screen.getByText(/That’s outside/)).toBeInTheDocument();
+    historyWindow.current = null;
   });
 
   it('opens on the saved day, start and end', () => {

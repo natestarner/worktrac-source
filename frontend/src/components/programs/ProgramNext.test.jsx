@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ProgramNext from './ProgramNext';
 
-const actions = { goTo: vi.fn(), startOver: vi.fn(), stop: vi.fn() };
+const actions = { repeat: vi.fn(), startOver: vi.fn(), stop: vi.fn() };
 vi.mock('./useProgramActions', () => ({ useProgramActions: () => actions }));
 vi.mock('../routines/JoinRow', () => ({ default: ({ group }) => <p>{`${group.starterName} is doing this now`}</p> }));
 vi.mock('../routines/RoutineCard', () => ({
@@ -65,9 +65,20 @@ it('offers the week again after two weeks away', () => {
   show([done(11, 13)]);
   expect(screen.queryByRole('button', { name: /^Repeat/ })).toBeNull();
   show([done(11, 15)]);
-  expect(screen.getByText('Two weeks away')).toBeInTheDocument();
+  expect(screen.getByText('It’s been two weeks.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Repeat week 1' }));
-  expect(actions.goTo).toHaveBeenCalledWith(expect.objectContaining({ lap: 1, week: 1 }));
+  expect(actions.repeat).toHaveBeenCalledWith(expect.objectContaining({ lap: 1, week: 1, number: 1 }));
+});
+
+it('offers the week they were in, not the one they haven’t begun', () => {
+  const workouts = [1, 2, 3].map((week) => ({ id: week, week, routineId: 1, name: 'Legs' }));
+  const at = (...entries) => render(
+    <ProgramNext program={{ id: 3, name: 'Strong at Home', timesAround: 1, people: [7], workouts, mine: { trainingDays: null, entries } }} routines={routines} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} />,
+  );
+  at(done(1, 22), done(2, 15));
+  expect(screen.getByRole('button', { name: /^Repeat/ })).toHaveTextContent('Repeat week 2');
+  fireEvent.click(screen.getByRole('button', { name: /^Repeat/ }));
+  expect(actions.repeat).toHaveBeenCalledWith(expect.objectContaining({ week: 2, number: 2 }));
 });
 
 it('says it is finished until it is done again or closed', () => {

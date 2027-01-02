@@ -32,6 +32,7 @@ pin, after `probeReachability()`.
 - **⚠️ Taking a write back goes through `takeBack`**, never `getMutationCache().remove()`, which leaves the
   record: it is back at the next opening. For another login taking over that is the point
   (`clearOutboxMutations`).
+- A workout's End still on its way can't be discarded (`staysQueued`): the device has put that workout away already.
 - A record stays under the login that made it, even if the pointer moves. The older one-list queue is still
   read and moved over; that is tombstoned, and must stay as long as an older app can be updated.
 - **⚠️ A write nobody tapped waits for `outboxRestored()`** (`WatchSync.jsx`), or it goes out ahead of older ones.

@@ -13,9 +13,9 @@ phantom regressions, which has happened. Raw playwright:
 `scripts/e2e.sh` resolves this worktree's own ports, starts-or-reuses a readiness-gated stack,
 and **after the run tells you if the stack didn't outlive it**.
 
-**Use two separate tool calls.** The Vite dev server has a known, still-unresolved habit of dying
-partway through a long suite, and the one surviving correlation is `up.sh` sharing a shell
-invocation with the run (see the `KNOWN UNRESOLVED` block in `scripts/up.sh`):
+**Use two separate tool calls.** (The dev server used to die partway through long runs. That was a bug in
+Node v24.15.0, found 2026-09-01; `up.sh` warns if a bad version is running. See
+`.claude/rules/dev-stack.md`.)
 
 ```bash
 bash scripts/up.sh      # call 1: starts this worktree's stack, waits until both answer

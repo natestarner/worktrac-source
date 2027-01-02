@@ -21,6 +21,7 @@ import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useCutText } from '../../hooks/useCutText';
 import TargetField from '../routines/TargetField';
+import { MOST_BODY_WEIGHT } from '../../utils/bodyWeight';
 
 /**
  * Check-ins for the ACTIVE person: a weigh-in, a note, or both.
@@ -41,9 +42,10 @@ export default function CheckInsTab() {
   const queryClient = useQueryClient();
   const { account, people } = useAuth();
   const { activePersonId, checkInDraft, setCheckInDraft, clearCheckInDraft } = useAppState();
-  const { canWritePerson, isMember, isOwner, selfPersonId } = useAccountAccess();
+  const { canWritePerson, isMember, isManager, isOwner, ownerName, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
   const { openConfirm, showToast } = useUI();
+  const [weightError, setWeightError] = useState(null);
 
   const vocab = accountVocab(account?.vocab);
   const person = people.find((p) => String(p.id) === String(activePersonId));
@@ -81,6 +83,10 @@ export default function CheckInsTab() {
   const save = run(
     async () => {
       const weight = draft.bodyWeight === '' ? null : Number(draft.bodyWeight);
+      if (weight !== null && (weight <= 0 || weight > MOST_BODY_WEIGHT[account?.defaultUnit || 'lb'])) {
+        setWeightError('That can’t be a body weight. Check the number.');
+        return;
+      }
       await addCheckIn(activePersonId, {
         bodyWeight: Number.isNaN(weight) ? null : weight,
         bodyWeightUnit: account?.defaultUnit || 'lb',
@@ -145,8 +151,13 @@ export default function CheckInsTab() {
             id="check-in-weight"
             decimal
             value={draft.bodyWeight === '' ? null : Number(draft.bodyWeight)}
-            onCommit={(weight) => setCheckInDraft({ bodyWeight: weight == null ? '' : String(weight) })}
+            invalid={Boolean(weightError)}
+            onCommit={(weight) => {
+              setCheckInDraft({ bodyWeight: weight == null ? '' : String(weight) });
+              setWeightError(null);
+            }}
           />
+          {weightError && <div role="alert" className="field-error">{weightError}</div>}
 
           <label htmlFor="check-in-body" style={{ ...fieldLabelStyle, marginTop: 'var(--space-3)' }}>
             How did it go?
@@ -226,7 +237,7 @@ export default function CheckInsTab() {
                   {/* ⚠️ The trainer's own signal that this one is private. Without it a trainer
                       cannot tell, while reading, which entries their client can see -- and would
                       eventually write a private observation into the visible slot. */}
-                  {!entry.visibleToPerson && ' · only you'}
+                  {!entry.visibleToPerson && ` · ${isManager ? `${ownerName ?? 'the trainer'} and assistants` : 'you and your assistants'}`}
                 </div>
                 {entry.bodyWeight != null && (
                   <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)', marginTop: 2 }}>

@@ -41,7 +41,7 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   saves on their own phone" (said as what happens: this phone stops hearing the group once its
   review is published).
 - **The starter drops out.** After 10s with nothing from the starter's phone, a joined phone says
-  "Can't reach Dad's phone right now. Your timer is still going." (just the first sentence while
+  "Can’t reach Dad’s phone right now. Your timer is still going." (just the first sentence while
   the run is paused: the timer is not going; Duet, Dec 17). After 60s it offers
   "Continue on your own": the run becomes this phone's, its own clock, its own review. Reaching the
   end that way checks in as left with `finished: true` (`routine_group_members.finished_at`, V151),

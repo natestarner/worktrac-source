@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { inUnit, WEIGH_STEP } from '../../utils/bodyWeight';
-import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { inUnit, MOST_BODY_WEIGHT, WEIGH_STEP } from '../../utils/bodyWeight';
 import { leaveNumberBox } from '../../utils/typedNumber';
 import WeightRepsStepper from '../log/WeightRepsStepper';
 import WorkoutWhen from '../log/WorkoutWhen';
@@ -18,8 +17,11 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
   const [toType] = useState(() => !(weight > 0));
   const existing = entries.find((entry) => entry.date === date);
   const missing = typing === 'empty' || (typing == null && !(weight > 0));
+  // Asked about, never saved as the most there is: 1776 for 177.6 went in as 1,500 (2.7's end user test, NUM-F8).
+  const most = MOST_BODY_WEIGHT[unit];
+  const tooMuch = typing == null && weight > most;
   const step = WEIGH_STEP[unit];
-  const moved = (by) => (now) => Math.min(FIELD_LIMITS.maxWeight, Math.max(0, Math.round(((now ?? 0) + by) * 100) / 100));
+  const moved = (by) => (now) => Math.min(most, Math.max(0, Math.round(((now ?? 0) + by) * 100) / 100));
 
   function changeDay(day) {
     setDate(day);
@@ -28,7 +30,7 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
   }
 
   function save() {
-    if (leaveNumberBox()) return;
+    if (leaveNumberBox() || tooMuch) return;
     onSave(date, weight);
   }
 
@@ -41,19 +43,23 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
           hideLabel
           startHere={toType}
           value={weight}
-          max={FIELD_LIMITS.maxWeight}
           atMin={!(weight > 0)}
-          highlight={missing}
+          highlight={missing || tooMuch}
           onDec={() => setWeight(moved(-step))}
           onInc={() => setWeight(moved(step))}
           onChange={setWeight}
           onTypingChange={setTyping}
         />
+        {tooMuch && (
+          <p className="weigh-in-refused" role="alert">
+            That can&rsquo;t be a body weight. Check the number.
+          </p>
+        )}
       </div>
       <WorkoutWhen date={date} onDateChange={changeDay} />
       <div className="when-foot">
-        <Button variant="primary" fullWidth disabled={missing} onClick={save}>
-          {missing ? 'Enter a weight' : 'Save'}
+        <Button variant="primary" fullWidth disabled={missing || tooMuch} onClick={save}>
+          {missing ? 'Enter a weight' : tooMuch ? 'Check the weight' : 'Save'}
         </Button>
         {existing && (
           <Button variant="ghost" fullWidth onClick={() => onRemove(date)}>

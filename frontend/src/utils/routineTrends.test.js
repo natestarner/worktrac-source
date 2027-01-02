@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOW, ZONE, dayAgo, digestsOf, hold, lift, routineRun, sessionsOf } from '../test/trendsHistory';
-import { averageSeconds, onlyStartedToday, routineExercises, routinesDone, routinesInPeriod, setCount, stoppedEarly } from './routineTrends';
+import { averageSeconds, onlyStartedToday, routineExercises, routinesDone, onlyStartedAnyToday, routinesInPeriod, setCount, stoppedEarly, withProgramCopies } from './routineTrends';
 import { stepAsDone } from './stepAlternatives';
 import { COOLDOWN, ROUTINE_TIMED } from './timedSteps';
 import { trendsPeriod } from './trendsPeriod';
@@ -29,6 +29,13 @@ describe('routinesDone', () => {
     const { times } = routinesDone(sessionsOf({ 1: { 1: [lift(135, 5), lift(140, 5)] } }, { 1: [half([0]), half([1])] })).get(3);
     expect(times.map((t) => t.entries[0].sets[0].weight)).toEqual([140, 135]);
     expect(new Set(times.map((t) => t.id)).size).toBe(2);
+  });
+
+  it('counts a second start that only did what was left as the same time', () => {
+    const part = (exerciseId, over) => push({ parts: [{ exerciseId, sets: [0] }], ...over });
+    const log = { 1: { 1: [lift(135, 5)], 3: [lift(0, 9)] } };
+    const { times } = routinesDone(sessionsOf(log, { 1: [part(1, { seconds: 600 }), part(3, { seconds: null })] })).get(3);
+    expect(times.map((t) => [t.entries.map((e) => e.exerciseId), t.seconds])).toEqual([[[1, 3], 600]]);
   });
 
   it('keeps two routines with one name apart, and gives one the name it has now', () => {
@@ -171,6 +178,11 @@ describe('stopped early', () => {
     expect(stoppedEarly(routine([step(1), step(2), step(1)]), time({ 1: 1, 2: 1 }))).toBe(true);
   });
 
+  it('counts two exercises that offer the same alternative as two', () => {
+    const alt = { alternatives: [{ exerciseId: 9 }] };
+    expect(stoppedEarly(routine([step(1, alt), step(2, alt)]), time({ 1: 3, 2: 1 }))).toBe(false);
+  });
+
   it('is over for the day once one of today’s got there', () => {
     const now = new Date(NOW);
     const yesterday = new Date(NOW - 864e5).toISOString();
@@ -183,4 +195,36 @@ describe('stopped early', () => {
 it('averages the length over the times that were measured, or has none', () => {
   expect(averageSeconds([{ seconds: 600 }, { seconds: null }, { seconds: 1200 }])).toBe(900);
   expect(averageSeconds([{ seconds: null }])).toBeNull();
+});
+
+// Nate, 2027-01-01: "You do it as a routine twice ... You do that routine through the program ... you've done it 3 times".
+describe('a routine and the copies programs made of it', () => {
+  const COPY = { id: 50, name: 'Push Day', programId: 9, listedRoutineId: 3, exercises: [...PUSH.exercises, { id: 53, exerciseId: 5, exerciseName: 'Dip' }] };
+  const log = { 1: { 1: [lift(145, 5)], 5: [lift(0, 8)] }, 4: { 1: [lift(140, 5)] }, 8: { 1: [lift(135, 5)] } };
+  const runs = { 1: [routineRun(50, 'Push Day')], 4: [push()], 8: [push()] };
+  const counted = (routines) => withProgramCopies(routinesDone(sessionsOf(log, runs), { routines }), routines);
+
+  it('are one, each workout counted once, though the program’s version has another exercise', () => {
+    const done = counted([PUSH, COPY]);
+    expect([...done.keys()]).toEqual([3]);
+    expect(done.get(3)).toMatchObject({ routineId: 3, routine: PUSH, name: 'Push Day' });
+    expect(done.get(3).times.map((t) => t.entries[0].sets[0].weight)).toEqual([145, 140, 135]);
+    const bench = routineExercises(done.get(3), RANGE).find((e) => e.exerciseId === 1);
+    expect(bench.points).toHaveLength(3);
+  });
+
+  it('are still apart where a program matches by its own copy', () => {
+    expect([...routinesDone(sessionsOf(log, runs), { routines: [PUSH, COPY] }).keys()].sort()).toEqual([3, 50]);
+  });
+
+  it('stay the copy’s own when the routine isn’t on this person’s list', () => {
+    expect([...counted([COPY]).keys()].sort()).toEqual([3, 50]);
+  });
+
+  it('say "Started today" by the version done, not the one on the list', () => {
+    const today = (exerciseIds) => sessionsOf({ 0: Object.fromEntries(exerciseIds.map((id) => [id, [lift(50, 8)]])) }, { 0: [routineRun(50, 'Push Day')] }).map((s) => ({ ...s, startedAt: new Date().toISOString() }));
+    expect(onlyStartedAnyToday(PUSH, [PUSH, COPY], today([1, 3]), null)).toBe(true);
+    expect(onlyStartedAnyToday(PUSH, [PUSH, COPY], today([1, 3, 5]), null)).toBe(false);
+    expect(onlyStartedAnyToday(PUSH, [PUSH, COPY], [], null)).toBe(false);
+  });
 });

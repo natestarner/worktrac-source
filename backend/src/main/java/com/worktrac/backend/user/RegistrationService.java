@@ -158,13 +158,13 @@ public class RegistrationService {
         if (pending.getExpiresAt().isBefore(clock.instant())) {
             log.warn("Confirm-email failed for {}: code expired", email);
             auditService.record(email, RegistrationEventType.CONFIRM_EXPIRED, null);
-            throw new ExpiredException("This code has expired -- request a new one");
+            throw new ExpiredException("This code has expired. Request a new one.");
         }
         if (pending.getAttemptCount() >= MAX_ATTEMPTS) {
             log.warn("Confirm-email failed for {}: locked out after {} incorrect attempts", email, MAX_ATTEMPTS);
             auditService.record(email, RegistrationEventType.CONFIRM_LOCKED,
                     "Locked out after " + MAX_ATTEMPTS + " incorrect attempts");
-            throw new LockedException("Too many incorrect attempts -- request a new code");
+            throw new LockedException("Too many incorrect attempts. Request a new code.");
         }
         if (!passwordEncoder.matches(request.code(), pending.getCodeHash())) {
             pending.incrementAttemptCount();
@@ -228,7 +228,7 @@ public class RegistrationService {
             auditService.record(email, RegistrationEventType.RESEND_THROTTLED,
                     "Resend window limit reached (" + MAX_RESENDS_PER_WINDOW + " per " + RESEND_WINDOW.toMinutes()
                             + " min)", ipAddress);
-            throw new TooManyRequestsException("Too many code requests -- please try again later");
+            throw new TooManyRequestsException("Too many code requests. Please try again later.");
         }
         checkIpAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
         checkGlobalAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
@@ -258,7 +258,7 @@ public class RegistrationService {
             log.warn("Registration email send blocked by global rate limit for {} from ip {}", email, ipAddress);
             auditService.record(email, eventType, "Global email send rate limit exceeded", ipAddress);
             throw new TooManyRequestsException(
-                    "Too many verification emails sent recently -- please try again later");
+                    "Too many verification emails sent recently. Please try again later.");
         }
     }
 
@@ -266,7 +266,7 @@ public class RegistrationService {
         if (!rateLimiter.tryConsumePerIp(ipAddress)) {
             log.warn("Registration email send blocked by per-IP rate limit for {} from ip {}", email, ipAddress);
             auditService.record(email, eventType, "Per-IP rate limit exceeded (ip " + ipAddress + ")", ipAddress);
-            throw new TooManyRequestsException("Too many requests from this address -- please try again later");
+            throw new TooManyRequestsException("Too many requests from this address. Please try again later.");
         }
     }
 
@@ -301,7 +301,7 @@ public class RegistrationService {
         if (!rateLimiter.tryConsumePerIp(ipAddress) || !rateLimiter.tryConsumeGlobal()) {
             auditService.record(email, RegistrationEventType.REGISTER_RATE_LIMITED,
                     "Sign-up with " + providerName + " rate limited", ipAddress);
-            throw new TooManyRequestsException("Too many new accounts from here right now -- please try again later.");
+            throw new TooManyRequestsException("Too many new accounts from here right now. Please try again later.");
         }
         if (userRepository.existsByEmail(email)) {
             auditService.record(email, RegistrationEventType.REGISTER_DUPLICATE_EMAIL,

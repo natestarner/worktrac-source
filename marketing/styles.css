@@ -390,6 +390,11 @@ img {
   line-height: 1.08;
 }
 
+/* A page of words, with the heading right above its first line. */
+.section__title--page {
+  margin-bottom: var(--space-3);
+}
+
 .section__head {
   display: flex;
   flex-direction: column;
@@ -489,6 +494,10 @@ img {
 
 .btn--full {
   width: 100%;
+}
+
+.btn--after-words {
+  margin-top: 22px;
 }
 
 /* On the one inverse band. Same fill as every other primary CTA: white on
@@ -1403,8 +1412,8 @@ img {
 
 /* No screen padding under the clip's status bar: its band is painted into the video itself, in
    the colour of the app's header in each frame, so it dims with the app when the PR celebration's
-   backdrop comes up. A CSS band stayed white over a dimmed screen. The video's band is shorter
-   than the 62pt bar, and the island and the time still clear the app's logo and Go Plus. */
+   backdrop comes up. A CSS band stayed white over a dimmed screen. It is the whole 62pt, so the
+   app begins where it does on the other phones. */
 .device--iphone.device--clip .device__screen {
   padding-top: 0;
 }
@@ -1985,6 +1994,7 @@ img {
 
 .compare-wrap {
   overflow-x: auto;
+  overflow-y: hidden; /* or the caption's and last row's corners stick out of the rounded ones */
   border-radius: var(--radius-xl);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -2079,7 +2089,13 @@ img {
    wider screens isn't lost here, it's just carried differently. */
 @media (max-width: 620px) {
   .compare-wrap {
-    overflow-x: visible;
+    overflow: hidden;
+  }
+
+  /* The card is the highlight here (below), not each line in it. */
+  .compare .is-highlight th,
+  .compare .is-highlight td {
+    background: transparent;
   }
 
   .compare {

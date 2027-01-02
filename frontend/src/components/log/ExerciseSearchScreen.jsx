@@ -5,6 +5,7 @@ import Skeleton from '../shared/Skeleton';
 import SearchInput from '../shared/SearchInput';
 import Button from '../shared/Button';
 import { allSearchableExercises, searchExercises } from '../../utils/exerciseSearch';
+import { showListFromTop } from '../../utils/listFromTop';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 
 // The Log tab's exercise search, as an ordinary SCREEN: the field at the top with Cancel beside
@@ -80,6 +81,7 @@ export default function ExerciseSearchScreen({
   function setSearchTerm(value) {
     setExerciseSearch(value);
     onTermChange?.(value);
+    showListFromTop();
   }
 
   function handleChange(event) {
@@ -133,7 +135,7 @@ export default function ExerciseSearchScreen({
           // not answering). Waiting would be a spinner over a request that may never succeed, and an
           // empty list would claim there are no exercises. Your own exercise can still be added.
           <p className="exercise-search-hint" style={sectionSpacing}>
-            The exercise library needs a connection the first time. You can still add your own exercise.
+            The exercise library needs a connection the first time.{onAddExercise && ' You can still add your own exercise.'}
           </p>
         ) : listShown ? (
           <>
@@ -149,15 +151,15 @@ export default function ExerciseSearchScreen({
                 onPreview={(ex) => setPreview({ id: ex.id, name: ex.name })}
                 emptyMessage={
                   searching
-                    ? `No exercises match "${term}". Try a shorter word, or add it as your own below.`
-                    : 'No exercises yet. Add your own below.'
+                    ? `No exercises match "${term}". Try a shorter word${onAddExercise ? ', or add it as your own below' : ''}.`
+                    : `No exercises yet.${onAddExercise ? ' Add your own below.' : ''}`
                 }
               />
             </div>
           </>
         ) : null}
         {/* With the list, so it does not draw at the top and then jump below it. */}
-        {!loading && (listShown || unavailable) && (
+        {!loading && onAddExercise && (listShown || unavailable) && (
           <Button onClick={() => onAddExercise(exerciseSearch)} fullWidth>
             + Add your own exercise
           </Button>

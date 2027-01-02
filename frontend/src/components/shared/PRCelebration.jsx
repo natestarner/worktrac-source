@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useUI } from '../../context/UIContext';
 import { useBackCloses } from '../../hooks/useBackCloses';
+import { useSettled } from '../../hooks/useSettled';
 import { installFocusTrap } from '../../lib/focusTrap';
 import { playMotion } from '../../lib/motion';
 import { leadRecord } from '../../utils/prCard';
@@ -40,6 +41,7 @@ import { FIRST_SET_PACE, firstSetIn } from './huddleMotion';
 // place, "Nice" and four exits, but quieter: plain rather than NewPrCard's dark keepsake, the Huddle
 // mark, the set itself, why no more cards are coming today, no confetti, and a lighter haptic
 // (UIContext#showCelebration). Words: Nate, 2026-12-27.
+
 export default function PRCelebration() {
   const { celebration, dismissCelebration } = useUI();
   const panelRef = useRef(null);
@@ -48,6 +50,12 @@ export default function PRCelebration() {
   dismissRef.current = dismissCelebration;
   const open = !!celebration;
   useBackCloses(dismissCelebration, open);
+  const tooSoon = useSettled(celebration);
+  const tapAway = (event) => {
+    event.stopPropagation();
+    if (tooSoon(event)) return;
+    dismissCelebration();
+  };
 
   // Escape, the focus trap, and moving focus INTO the panel. The trap only owns Tab/Shift+Tab
   // wraparound by design (lib/focusTrap.js), so Escape and autofocus are wired here -- the same
@@ -92,7 +100,7 @@ export default function PRCelebration() {
   const firstTime = !!celebration.firstTime;
 
   return (
-    <div ref={scrimRef} className="celebration-scrim" onClick={dismissCelebration}>
+    <div ref={scrimRef} className="celebration-scrim" onClick={tapAway}>
       <div
         ref={panelRef}
         role="dialog"
@@ -121,11 +129,11 @@ export default function PRCelebration() {
             string -- and because a congratulation should not be dismissed by a filing verb.
             On the dark card it is soft, never a solid orange block (Nate, 2026-12-26). */}
         {firstTime ? (
-          <Button variant="primary" fullWidth onClick={dismissCelebration} style={{ marginTop: 'var(--space-5)' }} data-dismiss>
+          <Button variant="primary" fullWidth onClick={tapAway} style={{ marginTop: 'var(--space-5)' }} data-dismiss>
             Nice
           </Button>
         ) : (
-          <button type="button" className="pr-card-nice pressable" onClick={dismissCelebration} data-dismiss>
+          <button type="button" className="pr-card-nice pressable" onClick={tapAway} data-dismiss>
             Nice
           </button>
         )}

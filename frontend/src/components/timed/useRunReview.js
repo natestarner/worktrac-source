@@ -116,7 +116,9 @@ export function workoutEndOf(queryClient, run, person) {
 
 // `save({ end, setCount })`: Done ends the workout of everyone whose workout holds the run, Keep logging leaves them
 // open. Someone whose workout ended since, or who began a newer one, is left alone: their sets go to History either way.
-// `beforeLeaving` runs the moment before the page is left, for the card that flies into History.
+// `beforeLeaving` runs the moment before the page is left, for the card that flies into History. `finishers`: whoever
+// finished a whole program with this, for the page that says so (programs/ProgramFinish.jsx), which then stands in for
+// the toast, and waits with the rating ask and the update until it closes (SessionBar).
 export function useSaveRun({ here, rowsByPerson, missing, keepPlanned }) {
   const play = useTimedPlay();
   const { run } = play;
@@ -124,13 +126,13 @@ export function useSaveRun({ here, rowsByPerson, missing, keepPlanned }) {
   const queryClient = useQueryClient();
   const { canWritePerson } = useAccountAccess();
   const { endRoutineFor, setRestTimer } = useAppState();
-  const { clearRestTimer, showToast } = useUI();
+  const { clearRestTimer, showToast, setEndSheet } = useUI();
   // Once. Taps that land before the page leaves would dispatch every set again: the server keeps one (each write's
   // idempotency key is its review key), but until then the queued copies showed on the Log page (Duet, Dec 11: three
   // taps, "13 sets").
   const savedRef = useRef(false);
 
-  return function save({ end, setCount = 0, beforeLeaving }) {
+  return function save({ end, setCount = 0, beforeLeaving, finishers = [] }) {
     if (savedRef.current) return;
     savedRef.current = true;
     const live = [];
@@ -196,12 +198,22 @@ export function useSaveRun({ here, rowsByPerson, missing, keepPlanned }) {
 
     const gaps = missing > 0 ? `${missing === 1 ? '1 line was saved without all its' : `${missing} lines were saved without all their`} numbers.` : '';
     const where = ending.length > 1 ? 'Workouts saved to History' : ending.length === 1 ? 'Workout saved to History' : live.length > 0 ? 'Saved. Your workout is still going' : 'Routine saved to History';
-    showToast(gaps ? `${where}. ${gaps}` : where);
-    if (ending.length === 0) return;
+    const celebrates = finishers.length > 0;
+    if (gaps || !celebrates) showToast(gaps ? `${where}. ${gaps}` : where);
+    const showFinish = (reviewDue) => setEndSheet({ personId: finishers[0].personId, ended: true, goesOn: ending.length === 0, done: { finishers, goesOn: ending.length === 0, reviewDue } });
+    if (ending.length === 0) {
+      if (celebrates) showFinish(false);
+      return;
+    }
     // What an End on the end sheet does (EndWorkoutSheet, SessionBar): a softer tick than a PR's, the rating ask when
     // it is due, and the update that waits for somebody to be done.
     tryHaptic('complete');
-    askForReviewAfterWorkout({ due: noteWorkoutEnded({ setCount }) });
+    const due = noteWorkoutEnded({ setCount });
+    if (celebrates) {
+      showFinish(due);
+      return;
+    }
+    askForReviewAfterWorkout({ due });
     tryForceUpdate(queryClient, ending[0].person.personId);
   };
 }

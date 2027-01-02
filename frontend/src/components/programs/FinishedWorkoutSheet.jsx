@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useBeforeWindow } from '../../hooks/useHistoryWindow';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useKeepPlace } from '../../hooks/useListScroll';
 import { useRoutines } from '../../hooks/useRoutines';
@@ -14,12 +15,13 @@ import { routinesDone } from '../../utils/routineTrends';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
 import SetPillRow from '../shared/SetPillRow';
-import { MenuRow } from './ProgramSheets';
+import MenuRow from './MenuRow';
 
 // A workout of the program they finished: the sets done in it that day, read as History reads them. One marked as
 // done, or not in the History this device holds yet, has only the rows below. `onUndo` is left out for whoever can't.
 export default function FinishedWorkoutSheet({ personId, program, slot, day, exerciseById, onSee, onUndo, onClose }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const keepPlace = useKeepPlace();
   const distanceStyles = useDistanceStyles();
   const { history, live, status } = useStatsFromHistory(personId);
@@ -28,6 +30,7 @@ export default function FinishedWorkoutSheet({ personId, program, slot, day, exe
     () => (status === 'ready' ? timeOfSlot(planOf(program), routinesDone(history, { live, routines: everyRoutine }), slot) : null),
     [status, program, history, live, everyRoutine, slot],
   );
+  const shownOnFree = useBeforeWindow(personId, slot.entry.happenedAt);
   const sessions = useMemo(() => flattenHistory(history), [history]);
   const { setMarks } = useMemo(() => buildHistoryPrFlags(sessions), [sessions]);
   const session = time?.sessionId == null ? null : sessions.find((s) => s.id === time.sessionId);
@@ -43,7 +46,7 @@ export default function FinishedWorkoutSheet({ personId, program, slot, day, exe
   function openHistory() {
     const date = toLocalDateStr(session.startedAt);
     keepPlace();
-    navigate('/app/history', { state: { historyDates: { from: date, to: date, backTo: program.name } } });
+    navigate('/app/history', { state: { historyDates: { from: date, to: date, backTo: program.name, backPath: pathname } } });
   }
 
   const pick = (action) => () => {
@@ -54,6 +57,10 @@ export default function FinishedWorkoutSheet({ personId, program, slot, day, exe
   return (
     <Modal title={slotName(slot)} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
       <p className="program-sheet-sub">{slotText(slot)} &middot; {day}</p>
+      {/* "Anything", since one only marked as done has nothing behind it, and nothing here can tell which it was. */}
+      {status === 'ready' && !time && shownOnFree && (
+        <p className="program-sheet-sub" style={{ marginTop: 0 }}>Free shows {shownOnFree}. Anything you logged then is saved.</p>
+      )}
       {time && (
         <ul className="program-done-sets">
           {time.entries.map((entry) => (

@@ -10,6 +10,7 @@ const openConfirm = vi.fn();
 const setRoutineDraft = vi.fn();
 vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('./useDoingIt', () => ({ useDoingIt: () => () => null }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [{ id: 1, name: 'Bench Press' }] }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: () => ({ routines: [], everyRoutine: [] }) }));

@@ -114,6 +114,7 @@ public class ProgramUpdateService {
             throw new ConflictException("This program has just changed again. Have another look before you update.",
                     CHANGED_AGAIN);
         }
+        programService.requireNobodyDoing(access, copy, "update the program");
 
         String before = ProgramService.contentOf(copy);
         Set<Long> workoutsBefore = ProgramService.workoutIds(copy);

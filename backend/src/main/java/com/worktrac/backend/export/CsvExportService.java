@@ -149,7 +149,8 @@ public class CsvExportService {
                     hold ? "" : String.valueOf(row.reps()),
                     hold ? String.valueOf(row.durationSeconds()) : "",
                     row.restSeconds() != null ? String.valueOf(row.restSeconds()) : "",
-                    hold ? "" : epleyCalculator.estimate1RM(row.weight(), row.reps()).toPlainString(),
+                    // A missed lift (0 reps) and a warm-up set no record anywhere in the app, so they estimate nothing here.
+                    hold || row.reps() == 0 || row.warmup() ? "" : epleyCalculator.estimate1RM(row.weight(), row.reps()).toPlainString(),
                     formatMuscles(worked.primary(), muscleNamesByCode),
                     formatMuscles(worked.secondary(), muscleNamesByCode),
                     row.elapsedSeconds() != null ? String.valueOf(row.elapsedSeconds()) : "",

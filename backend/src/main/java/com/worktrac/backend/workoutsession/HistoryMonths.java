@@ -58,7 +58,8 @@ public class HistoryMonths {
     // The 'R' rows name the person's routine runs, which sets logged at a routine step point to. A run's
     // name, person, routine and start never change after it is opened (RoutineRun), and a set's run and step
     // never change after it is saved, so routine_runs adds nothing to the fingerprint: the set's row_version
-    // covers it. Never read its end here: that is stamped later. A seek on
+    // covers it. (Its routine moves once, when a program's copy is deleted, and that gives its workout a new
+    // row_version: RoutineRunRepository.handBack.) Never read its end here: that is stamped later. A seek on
     // IX_routine_runs_person_id_routine_id, which carries them all.
     //
     // Its group key (who started the routine together, V141) rides in the `note` column, which an 'R' row has

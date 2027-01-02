@@ -27,7 +27,7 @@ export default function RepBests({ bests, unit, period = null, onOpenDates }) {
                 <span>
                   {reps} {reps === 1 ? 'rep' : 'reps'}
                 </span>{' '}
-                <b>{formatDecimal(displayWeight(weightLb, unit))}</b> <span>{formatDay(date, { month: 'short', day: 'numeric' })}</span>
+                <b>{formatDecimal(displayWeight(weightLb, unit))}</b> <span>{formatDay(date)}</span>
               </button>
             </li>
           );

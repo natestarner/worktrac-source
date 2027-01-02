@@ -28,7 +28,7 @@ test('removing a week after a jump warns first, and still leaves you a next work
   await builder.getByRole('button', { name: /^Edit Week 2/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await builder.getByRole('button', { name: 'Save', exact: true }).click();
-  const ask = page.getByRole('dialog', { name: 'Save with the weeks moved?' });
+  const ask = page.getByRole('dialog', { name: 'Save anyway?' });
   await expect(ask).toContainText('You are partway through this program.');
   await ask.getByRole('button', { name: 'Save', exact: true }).click();
 

@@ -23,6 +23,9 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+// Nothing waits here from a finished workout; both read History itself.
+const mockNoHistory = [];
+vi.mock('../../hooks/useHistoryWithSavedSets', () => ({ useHistoryWithSavedSets: () => ({ history: mockNoHistory, historyWithSaved: mockNoHistory }) }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The exercise screen is a route; leaving it is useExerciseScreen's job (and its own test's). Here
 // it is only "was the person sent back to their Log page".
@@ -62,6 +65,17 @@ vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [
 // The Routines list, for the routine sheet's "Nth time" (phase 1d).
 vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: [], active: null }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// The program a workout is part of (useProgramAfter.test.js); its page is ProgramFinish.test.jsx's.
+let mockProgram = null;
+vi.mock('../programs/useProgramAfter', () => ({ useProgramAfter: () => mockProgram }));
+vi.mock('../programs/ProgramFinish', () => ({
+  default: ({ finishers, goesOn, onClose }) => (
+    <div role="dialog" aria-label="Program finished">
+      {finishers[0].personName} {finishers[0].program.name}{goesOn && ', goes on'}
+      <button type="button" onClick={onClose}>Done</button>
+    </div>
+  ),
+}));
 // The running self-paced routine, null for none; its progress is routineProgress.test.js's.
 vi.mock('../../hooks/useRunningRoutine', () => ({ useRunningRoutine: vi.fn(() => null) }));
 // The routine's own contents are RoutineBar.test.jsx's; here, that the bar draws them and what it hands over.
@@ -615,6 +629,57 @@ describe('SessionBar end workout', () => {
     expect(askForReviewAfterWorkout).toHaveBeenCalledWith({ due: true });
   });
 
+  // Nate, 2026-12-31: a trainer's End, while the client is logging on their own phone.
+  it("names whose workout it is when it isn't yours, and says when their last set was", () => {
+    const refetch = vi.fn();
+    const live = (minutes) => ({ session: { id: 55, startedAt: '2026-01-01T10:00:00Z', lastActivityAt: new Date(Date.now() - minutes * 60_000).toISOString() }, refetch });
+    useLiveSession.mockReturnValue(live(1));
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Una', isPrimary: false }, { id: 8, name: 'Alex', isPrimary: true }], account: { id: 1 } });
+    const { unmount } = render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(within(screen.getByRole('dialog', { name: 'End Una’s workout?' })).getByText('Una’s last set was 1 minute ago.')).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalled();
+    unmount();
+
+    useLiveSession.mockReturnValue(live(40)); // long enough ago to have gone home
+    render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(screen.getByRole('dialog', { name: 'End Una’s workout?' })).toBeInTheDocument();
+    expect(screen.queryByText(/last set was/)).toBeNull();
+  });
+
+  // 2.7's end user test, GAP-F10: ended here, it stayed "Next" in the program.
+  it('says where to end a program’s workout that somebody started on their own phone', () => {
+    const people = (hasOwnLogin) => useAuth.mockReturnValue({ people: [{ id: 7, name: 'Una', isPrimary: false, hasOwnLogin }, { id: 8, name: 'Alex', isPrimary: true }], account: { id: 1 } });
+    const theirs = { id: 55, startedAt: '2026-01-01T10:00:00Z' };
+    useLiveSession.mockReturnValue({ session: theirs, refetch: vi.fn() });
+    useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null, live: null, history: [{ ...theirs, entries: [], runs: [{ routineName: 'Pull Day', program: { id: 3, name: 'Spring Plan', week: 1 } }] }] });
+    people(true);
+    const { unmount } = render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(screen.getByText('End it on Una’s phone, so it’s ticked in Spring Plan.')).toBeInTheDocument();
+    unmount();
+    people(false);
+    render(<SessionBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    expect(screen.getByText('End it on the phone it was started on, so it’s ticked in Spring Plan.')).toBeInTheDocument();
+  });
+
+  // 2.7's end user test, SAV-F9: End's second tap landed on Done, and the card was gone unseen. A keyboard isn't held back.
+  it('keeps the finished workout’s card through a double tap on End', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    render(<SessionBar />);
+    await endTheWorkout();
+    const done = await screen.findByRole('button', { name: 'Done' });
+    now.mockReturnValue(10_300);
+    fireEvent.click(done, { detail: 2 });
+    expect(screen.getByRole('dialog', { name: 'Workout done' })).toBeInTheDocument();
+    now.mockReturnValue(10_600);
+    fireEvent.click(done, { detail: 1 });
+    expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
+    now.mockRestore();
+  });
+
   // Without an answer that sticks, someone who trains alone was asked after every workout.
   it('stops asking once a finished workout is closed with the offer on it', async () => {
     const { unmount } = render(<SessionBar />);
@@ -740,7 +805,7 @@ describe('SessionBar end routine', () => {
   const routineSheet = {
     personId: 7,
     ended: false,
-    routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped' },
+    routine: { name: 'Push Day', status: '1 of 2 done', skipped: [2] },
   };
 
   function openRoutineSheet() {
@@ -764,6 +829,14 @@ describe('SessionBar end routine', () => {
       'End routine only',
       'Back to routine',
     ]);
+  });
+
+  // 2.7's end user test, TMR-F8: done on the Watch, it ticks no step here, and it wasn't skipped.
+  it('calls no exercise skipped that has a set in this workout', () => {
+    openRoutineSheet();
+    useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null, live: null, history: [{ ...liveSession, entries: [{ exerciseId: 2, exerciseName: 'Press', sets: [{ id: 1, weight: 50, reps: 8 }] }] }] });
+    render(<SessionBar />);
+    expect(screen.getByText('1 of 2 done')).toBeInTheDocument();
   });
 
   it('"End routine only" ends the routine and leaves the workout and the screen alone', () => {
@@ -878,6 +951,48 @@ describe('SessionBar end routine', () => {
       expect(tryForceUpdate).not.toHaveBeenCalled();
       expect(ui.showToast).not.toHaveBeenCalled();
       expect(screen.getByText(/Workout in progress/)).toBeInTheDocument();
+    });
+
+    // Nate, 2027-01-01: finishing a whole program has a page of its own, whichever way the last routine ends.
+    describe('that finishes its program', () => {
+      beforeEach(() => {
+        mockProgram = { programId: 1, name: 'Strong Base', done: 12, total: 12, finished: true };
+      });
+      afterEach(() => {
+        mockProgram = null;
+      });
+      const open = () => {
+        const appState = baseAppState({ routineRun: run });
+        useAppState.mockReturnValue(appState);
+        const ui = baseUI();
+        mockUI(ui, doneSheet);
+        render(<SessionBar />);
+        return { appState, ui };
+      };
+
+      it('asks with the ordinary card, and the page comes once it has ended', async () => {
+        const { ui } = open();
+        expect(screen.getByRole('dialog')).toHaveTextContent(/12sets.*Strong Base12 of 12 done/);
+        fireEvent.click(screen.getByRole('button', { name: 'End routine & workout' }));
+        await waitFor(() => expect(endWorkout).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('dialog', { name: 'Program finished' })).toHaveTextContent('Nate Strong BaseDone');
+        // The update and the rating ask wait for it to close.
+        expect(tryForceUpdate).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(tryForceUpdate).toHaveBeenCalledTimes(1);
+        expect(ui.showToast).not.toHaveBeenCalled();
+      });
+
+      it('comes with the workout carrying on too, which nothing then interrupts', () => {
+        const { appState } = open();
+        fireEvent.click(screen.getByRole('button', { name: 'End routine only' }));
+        expect(appState.endRoutine).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('dialog', { name: 'Program finished' })).toHaveTextContent('goes on');
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(endWorkout).not.toHaveBeenCalled();
+        expect(tryForceUpdate).not.toHaveBeenCalled();
+      });
     });
 
     // The card was on the question, so nothing follows it, however the workout began (a run from an
@@ -1028,6 +1143,32 @@ describe('the playing bar', () => {
     expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
     fireEvent.click(within(bar).getByRole('button', { name: 'Pause' }));
     expect(mockTimedPlay.togglePause).toHaveBeenCalled();
+  });
+
+  it('has nothing to tap but the way back while the player is locked', () => {
+    mockTimedPlay = playing({ locked: true });
+    render(<SessionBar />);
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    expect(within(bar).queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole('button', { name: 'Controls locked. Open player' }));
+    expect(mockTimedPlay.openPlayer).toHaveBeenCalled();
+  });
+
+  // Nate, 2027-01-01: on anybody else's page the bar says whose routine it is, or its Done reads as your own.
+  it("says whose it is on another person's page", () => {
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Ben' }, { id: 9, name: 'Ana' }], account: { id: 1 } });
+    const people = [{ personId: 8, runKey: 'k', from: 0, to: null }, { personId: 9, runKey: 'l', from: 0, to: null }];
+    mockTimedPlay = playing({ people });
+    const { unmount } = render(<SessionBar />);
+    const bar = screen.getByRole('region', { name: 'Routine playing' });
+    expect(within(bar).getByText('Ben and Ana · Next: Plank')).toBeInTheDocument();
+    expect(within(bar).getByText('B')).toHaveClass('person-circle');
+    unmount();
+
+    mockTimedPlay = playing({ people: [...people, { personId: 7, runKey: 'm', from: 0, to: null }] });
+    render(<SessionBar />);
+    expect(screen.getByText('Next: Plank')).toBeInTheDocument();
+    expect(screen.queryByText('B')).toBeNull();
   });
 
   // No handle and no tray any more (Duet loop 4): the step, the next one and the time are on the

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import WhoIsDoingThisSheet, { OWN_PHONE_HINT, busyHint, startLabel } from './WhoIsDoingThisSheet';
 
@@ -41,6 +41,14 @@ describe('WhoIsDoingThisSheet', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Start for 2' }));
     expect(onStart).toHaveBeenCalledWith([7, 9]);
+  });
+
+  it('says each logs their own sets, where they do: a timed routine is logged from one phone', () => {
+    renderSheet();
+    expect(screen.getByText(/Each person logs their own sets/)).toBeInTheDocument();
+    cleanup();
+    renderSheet({ followsOnOwnPhone: true });
+    expect(screen.getByText('Family Night starts for everyone ticked.')).toBeInTheDocument();
   });
 
   it('starts in household order, however the boxes were ticked', () => {

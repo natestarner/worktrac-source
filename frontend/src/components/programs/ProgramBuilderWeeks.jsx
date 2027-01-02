@@ -5,7 +5,6 @@ import { count, weekTitle } from '../../utils/programWords';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import IconButton from '../shared/IconButton';
 import { IconChevronDown, IconChevronRight, IconChevronUp, IconGripVertical, IconPencil, IconPlus } from '../shared/icons';
-import { hasOwnTargets } from './programDraft';
 
 // The builder's weeks. A week is the routine builder's superset box: its name opens its sheet, "+ Add routines" is at
 // its foot, and nothing else adds (Nate, 2026-12-30: "Let's stay consistent with how we add routines").
@@ -34,12 +33,12 @@ export function rowOrWeek(args) {
  * One week. `open`: its routines show; a closed one names them, since twelve open weeks are a very long page.
  * `onToggle` is null where it can't close.
  */
-export function WeekBox({ week, number, names, open, canDrag, dropping, onToggle, onEdit, onAdd, children }) {
+export function WeekBox({ id, week, number, names, open, canDrag, dropping, onToggle, onEdit, onAdd, children }) {
   const { setNodeRef } = useDroppable({ id: `week-${week.key}` });
   const title = weekTitle({ number, name: week.name?.trim() });
   const holds = names.length > 0 ? (open ? count(names.length, 'routine') : names.join(', ')) : canDrag ? 'Drag routines here, or add new ones.' : 'No routines yet';
   return (
-    <div ref={setNodeRef} className={`routine-section routine-section--next program-week${dropping ? ' program-week--dropping' : ''}`} role="group" aria-label={`Week ${number}`}>
+    <div ref={setNodeRef} id={id} className={`routine-section routine-section--next program-week${dropping ? ' program-week--dropping' : ''}`} role="group" aria-label={`Week ${number}`}>
       <div className="routine-list">
         <div className="circuit-head circuit-head--once">
           <button type="button" className="circuit-head-text pressable" aria-label={`Edit ${title}, ${holds}`} onClick={onEdit}>
@@ -67,8 +66,8 @@ export function WeekBox({ week, number, names, open, canDrag, dropping, onToggle
 }
 
 // One workout: the routine builder's compact row. The grip carries the drag and the arrow keys; the rest of the
-// row is one button.
-export function WorkoutRow({ row, routine, name, position, exercise, onOpen, onStep }) {
+// row is one button. `numbers`: what it aims for only that week, or null.
+export function WorkoutRow({ row, unsaved = false, numbers, name, position, exercise, onOpen, onStep }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key });
   return (
     <li
@@ -96,7 +95,8 @@ export function WorkoutRow({ row, routine, name, position, exercise, onOpen, onS
           <ExerciseThumb exercise={exercise} />
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
-            {hasOwnTargets(row, routine) && <span className="routine-step-summary">Its own targets</span>}
+            {numbers && <span className="routine-step-summary program-week-names">{numbers}</span>}
+            {unsaved && <span className="routine-step-summary program-week-names">Not saved yet</span>}
           </span>
           <IconChevronRight size={18} className="routine-step-chevron" />
         </button>

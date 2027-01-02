@@ -232,6 +232,10 @@ export function isDeadWrite({ status, errorStatus, errorCode, errorTerminal }) {
   return errorStatus >= 400 && errorStatus < 500 && !RETRYABLE_4XX.has(errorStatus);
 }
 
+/** The same question of a write in the queue. */
+export const isDeadMutation = ({ state }) =>
+  isDeadWrite({ status: state.status, errorStatus: state.error?.status, errorCode: state.error?.code, errorTerminal: state.error?.terminal });
+
 // Thrown by a dependent write's mutationFn (log-set, note, favorite) when the exercise id it needs
 // is still an unresolved temp id -- i.e. the exercise-create it depends on hasn't synced yet. It
 // never carries a `.status`, so it is never mistaken for a server answer, and the raw
@@ -628,6 +632,9 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         durationSeconds: vars.durationSeconds,
         idempotencyKey: vars.idempotencyKey,
         clientLoggedAt: vars.clientLoggedAt,
+        // What the number was on screen: by the time this is sent, or on a device that hasn't heard yet, the
+        // household may have changed from pounds to kilos.
+        unit: vars.unit,
       };
       // The routine run this set was logged in (phase 1d): { key, routineId, routineName, startedAt,
       // stepId }. Live sets only -- a set added to a past workout joins no run. Absent on a set an
@@ -856,7 +863,14 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         // Absent on every create a build before pictures queued; ignored by the server if unknown.
         imageKey: vars.imageKey,
       });
-      if (vars.personId) await favoriteExercise(vars.personId, created.id);
+      // The exercise is made by now, so a refusal to put it on this person's list ends there. Failing the whole
+      // write left the temp id unmapped, and every set waiting on it could never sync: a member adding one while
+      // looking at somebody else (found testing 2.6). A failure that can pass still retries both.
+      if (vars.personId) {
+        await favoriteExercise(vars.personId, created.id).catch((error) => {
+          if (!isDeadWrite({ status: 'error', errorStatus: error?.status, errorCode: error?.code, errorTerminal: error?.terminal })) throw error;
+        });
+      }
       return created;
     },
     retry: retry ?? shouldRetryWrite,

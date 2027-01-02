@@ -47,12 +47,18 @@ test('a program’s workout somebody started for you is joined from the program'
   await page.goto('/app/log');
   await expect(programOnLog(page, PROGRAM).getByRole('button', { name: 'Join Nate on their phone' })).toBeVisible({ timeout: 20000 });
   await expect(join(page)).toHaveCount(1);
-  await page.goto('/app/routines?tab=programs');
+  await page.goto('/app/routines');
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Programs', exact: true }).click();
   await expect(page.getByText(PROGRAM, { exact: true }).first()).toBeVisible();
   await expect(join(page)).toBeVisible({ timeout: 20000 });
   await page.goto(`/app/routines/program/${program.id}`);
   await expect(join(page)).toBeVisible({ timeout: 20000 });
-  await join(page).click();
+  // And from the workout's own page, where Start asks (Duet, 2027-01-01, R10).
+  await page.getByRole('button', { name: ROUTINE, exact: true }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'See the routine' }).click();
+  await page.waitForResponse((r) => r.url().includes('/routine-groups') && r.ok(), { timeout: 20000 });
+  await page.getByRole('button', { name: `Start ${ROUTINE}` }).click();
+  await page.getByRole('dialog', { name: 'Nate is doing this now' }).getByRole('button', { name: 'Join' }).click();
   await expect(player(page)).toBeVisible({ timeout: 20000 });
   await expect(player(page).getByRole('button', { name: 'Leave', exact: true })).toBeVisible();
   await nate.close();

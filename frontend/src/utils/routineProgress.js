@@ -116,18 +116,20 @@ export function stepForOutsideSet(routine, progress, exerciseId) {
   return index == null || progress.sets[index].of != null ? null : index;
 }
 
-// The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet
+// The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done", the exercises passed over, and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet
 // has something to report). With nothing left ahead (Finish), the step on screen is passed over too, so
 // every step with no set counts. One function, so the routine card's Finish / End routine and the
 // session bar's End workout during a routine ask exactly the same question.
 export function routineQuestion(routine, progress) {
   const total = routine.exercises.length;
   const doneCount = progress.done.filter(Boolean).length;
-  const untouched = progress.done.filter((isDone, idx) => !isDone && progress.sets[idx].logged === 0).length;
-  const skippedCount = progress.nextIndex == null ? untouched : progress.skipped.filter(Boolean).length;
+  const passedOver = (idx) => (progress.nextIndex == null ? !progress.done[idx] && progress.sets[idx].logged === 0 : progress.skipped[idx]);
+  const doneHere = new Set(routine.exercises.filter((_, idx) => progress.sets[idx].logged > 0).map((step) => step.exerciseId));
   return {
     name: routine.name,
-    status: `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`,
+    status: `${doneCount} of ${total} done`,
+    // Null for one that was done at another of its steps.
+    skipped: routine.exercises.flatMap(({ exerciseId }, idx) => (passedOver(idx) ? [doneHere.has(exerciseId) ? null : exerciseId] : [])),
     hadSets: doneCount > 0 || progress.sets.some((s) => s.logged > 0),
     // Every step done: the sheet is then the workout's own (EndWorkoutSheet).
     finished: total > 0 && doneCount === total,

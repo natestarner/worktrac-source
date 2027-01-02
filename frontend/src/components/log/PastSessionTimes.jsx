@@ -5,12 +5,16 @@ import { queryKeys } from '../../api/queryKeys';
 import { historyScopeFor, refreshHistory } from '../../lib/queryClient';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useHistory } from '../../hooks/useHistory';
+import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { localDateTimeToIso, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
 import { workoutDayCounts } from '../../utils/exerciseFilter';
 import { endFieldValue, endIsoFor, endProblem, endsNextDay, startProblem } from '../../utils/sessionTimes';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
+import PlusUpsell from '../shared/PlusUpsell';
+import { windowLabel } from '../shared/historyWindowCopy';
 import WorkoutWhen, { TimeField } from './WorkoutWhen';
 
 // When a past workout was: its day, Start and End as rows (WorkoutWhen) and one Save, always in view
@@ -38,6 +42,8 @@ export default function PastSessionTimes({ session, personId, onSaved, onClose }
   const queryClient = useQueryClient();
   const compact = useMediaQuery('(max-width: 599px)');
   const { history } = useHistory(personId);
+  const { account } = useAuth();
+  const { historyWindow } = useHistoryWindow(personId);
   const problemId = useId();
   const formRef = useRef(null);
   const [problem, setProblem] = useState(null);
@@ -68,6 +74,10 @@ export default function PastSessionTimes({ session, personId, onSaved, onClose }
         ? new Date(Date.parse(session.endedAt) + Date.parse(startIso) - Date.parse(session.startedAt)).toISOString()
         : endIsoFor(startIso, end);
   const draft = { startedAt: startIso, endedAt: endIso };
+  // Free shows the last months only, so a workout moved before them goes out of sight: said before it is saved, as
+  // "Log a past workout" does (PastSessionModal, whose comment has why it compares numbers).
+  const windowStart = historyWindow?.windowStart;
+  const outsideWindow = moved && Boolean(windowStart) && startIso !== null && Date.parse(startIso) < Date.parse(windowStart);
   const shownEnd = end ?? endFieldValue(hasNoLength(session) ? { ...draft, endedAt: startIso } : draft);
 
   function change(set) {
@@ -102,6 +112,7 @@ export default function PastSessionTimes({ session, personId, onSaved, onClose }
       ...(end !== null && { endedAt: endIso }),
     });
     onSaved(updated, personId);
+    queryClient.invalidateQueries({ queryKey: queryKeys.historyWindow(personId) });
     if (updated && updated.endedAt == null) {
       queryClient.setQueryData(queryKeys.liveSession(personId), (live) =>
         live && live.id === updated.id ? { ...live, startedAt: updated.startedAt } : live);
@@ -147,6 +158,14 @@ export default function PastSessionTimes({ session, personId, onSaved, onClose }
             />
           )}
         </WorkoutWhen>
+        {outsideWindow && (
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <PlusUpsell plan={account?.plan}>
+              That&rsquo;s outside {windowLabel(windowStart)}, which is what History, PRs and Trends
+              show on Free. The workout is kept, but you won&rsquo;t see it here.
+            </PlusUpsell>
+          </div>
+        )}
         <div className="when-foot">
           {problem && (
             <p id={problemId} className="when-problem" role="alert">

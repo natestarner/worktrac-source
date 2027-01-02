@@ -12,11 +12,12 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineForSlot, workoutOfSlot } from '../../utils/programNumbers';
 import { planOf } from '../../utils/programPlan';
-import { weekTitle } from '../../utils/programWords';
+import { alsoInText, weekTitle } from '../../utils/programWords';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { routineTags, sameTag } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
+import Facts from '../shared/Facts';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -42,6 +43,7 @@ import { ROUTINES_PATH } from './routineRoutes';
 import { useSettledIn } from './addedMotion';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineMenu } from './useRoutineMenu';
+import { useJoinableGroups } from './useJoinableGroups';
 import { useRoutineStart } from './useRoutineStart';
 
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, a line with every tag and
@@ -80,11 +82,15 @@ export default function RoutinePage() {
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder } = useOpenBuilder(routines);
-  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
   const queryClient = useQueryClient();
-  const { programs } = usePrograms(activePersonId);
+  const { programs, active } = usePrograms(activePersonId);
   const plain = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const joinable = useJoinableGroups({
+    enabled: plain?.family === true && canWritePerson(activePersonId) && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
+    personId: activePersonId,
+  });
+  const { startRoutine, resumeRoutine, isUnderWay, startsVersion, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable });
   // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
   const opened = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
   const program = programs.find((p) => p.id === (opened?.programId ?? plain?.programId));
@@ -95,7 +101,9 @@ export default function RoutinePage() {
   const slot = opened || (next && next.workout.routineId === plain.id ? runSlot(program.id, next) : null);
   const routine = routineForSlot(plain, slot, programs);
   const week = routine !== plain && planOf(program).weeks.find((w) => w.lap === slot.lap && w.week === slot.week);
+  const alsoIn = plain && alsoInText(active, routines, plain, (copy) => startsVersion(plain, copy));
   const doing = program?.mine != null && program.mine.endedAt == null;
+  const asWorkout = doing && slot ? { slot, people: program.people } : null;
   const programId = slot?.programId ?? routine?.programId;
   const home = programId != null ? programPath(programId) : ROUTINES_PATH;
   const goBack = useGoBack(from === 'log' ? '/app/log' : home);
@@ -201,12 +209,14 @@ export default function RoutinePage() {
                   </p>
                 )}
                 {week && <p className="routine-page-who">{`${weekTitle(week)}, with its own targets.`}</p>}
+                {alsoIn && <p className="routine-page-who">{alsoIn}</p>}
                 <RoutineUpdateLine routine={routine} personId={activePersonId} />
                 {location.state?.justAdded && canWritePerson(activePersonId) && (
                   <ShareAfterAdding routine={plain} personId={activePersonId} exerciseById={exerciseById} />
                 )}
               </>
             }
+            unit={account?.defaultUnit}
             onChoose={
               canWritePerson(activePersonId)
                 ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
@@ -222,9 +232,10 @@ export default function RoutinePage() {
             // On its own it would count for nothing in the program, and somebody new thought they had begun (Duet,
             // 2026-12-31, F10): so the program is started first, and then this workout.
             startsWith={program && !doing ? <StartProgram program={program} personId={activePersonId} named /> : null}
-            onStart={() => startRoutine(plain, doing && slot ? { slot, people: program.people } : null)}
-            onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
-            onEdit={() => openBuilder(routine.id)}
+            onStart={() => startRoutine(plain, asWorkout)}
+            onOpen={inPlayer ? timedPlay.openPlayer : isUnderWay(plain, asWorkout) ? () => resumeRoutine(plain, asWorkout) : null}
+            openLabel={inPlayer ? 'Open in the player' : 'Open'}
+            onEdit={() => openBuilder(routine.id, ...(week ? [{ state: { ownNumbersIn: week.number } }] : []))}
           />
         </>
       )}
@@ -236,7 +247,7 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line, and for a shared program's workout (SharedProgramPage), which says `shared`.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null, shared = null }) {
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, unit = null, onChoose = null, shared = null }) {
   const tags = routineTags(routine, (id) => exerciseById?.get(id)).filter((tag) => !sameTag(tag, routine.name));
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -278,18 +289,18 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
         others={[routine.family === true && familyWord, ...(who?.split(' · ') ?? []), routine.shareCode && 'Shared']}
       />
       <h1 className="routine-page-title">{routine.name}</h1>
-      <div className="routine-page-meta">{routineMeta(routine)}</div>
+      <div className="routine-page-meta"><Facts parts={routineMeta(routine)} /></div>
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {notice}
-      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} shared={shared} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} unit={unit} onChoose={onChoose} shared={shared} />
     </>
   );
 }
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
 // session bar sets while it is on screen), full width, at the height of the old Start routine button.
-function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsWith, onStart, onOpenPlayer, onEdit }) {
+function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsWith, onStart, onOpen, openLabel, onEdit }) {
   // Someone else's routine: whose it is, with a lock, where Start would be (Duet loop 5, N23), as the
   // card does. In flow, not the sticky bar: there is nothing to press.
   if (!canWrite) {
@@ -304,9 +315,9 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, startsW
   const targets = !editable && familyAccess;
   return (
     <div className="routine-page-bar">
-      {onOpenPlayer ? (
-        <Button variant="primary" onClick={onOpenPlayer} style={{ flex: 1 }}>
-          Open in the player
+      {onOpen ? (
+        <Button variant="primary" onClick={onOpen} aria-label={openLabel === 'Open' ? `Open ${routine.name}` : undefined} style={{ flex: 1 }}>
+          {openLabel}
         </Button>
       ) : startsWith ?? (
         <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>

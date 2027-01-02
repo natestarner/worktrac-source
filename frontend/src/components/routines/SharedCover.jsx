@@ -1,4 +1,5 @@
 import CoverPicture from '../covers/CoverPicture';
+import Facts from '../shared/Facts';
 import TypeLine from './TypeLine';
 
 // The dark brand cover at the top of a shared link's page (Duet loop 4; Duet loop 5, N12, option 3), a routine's
@@ -24,8 +25,7 @@ export default function SharedCover({ logo = null, cover = null, drawings, tags,
         <h1 className="routine-page-title shared-cover-title">{name}</h1>
       </div>
       <p className="shared-cover-facts">
-        <span className="shared-cover-lead">{facts.lead}</span>
-        {facts.rest.map((fact) => `\u00a0· ${fact}`).join('')}{/* so a wrapped line never starts with the dot */}
+        <Facts parts={[<span key="lead" className="shared-cover-lead">{facts.lead}</span>, ...facts.rest]} />
       </p>
     </div>
   );

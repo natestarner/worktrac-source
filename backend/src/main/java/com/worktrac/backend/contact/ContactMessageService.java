@@ -126,15 +126,15 @@ public class ContactMessageService {
         if (!rateLimiter.tryConsumePerUser(userId)) {
             log.warn("Contact message blocked by per-user rate limit for user {} from ip {}", userId, ipAddress);
             throw new TooManyRequestsException(
-                    "You've sent a few messages already -- please try again a little later.");
+                    "You've sent a few messages already. Please try again a little later.");
         }
         if (!rateLimiter.tryConsumePerIp(ipAddress)) {
             log.warn("Contact message blocked by per-IP rate limit for user {} from ip {}", userId, ipAddress);
-            throw new TooManyRequestsException("Too many requests from this address -- please try again later.");
+            throw new TooManyRequestsException("Too many requests from this address. Please try again later.");
         }
         if (!rateLimiter.tryConsumeGlobal()) {
             log.warn("Contact message blocked by global rate limit for user {} from ip {}", userId, ipAddress);
-            throw new TooManyRequestsException("We're getting a lot of messages right now -- please try again later.");
+            throw new TooManyRequestsException("We're getting a lot of messages right now. Please try again later.");
         }
     }
 

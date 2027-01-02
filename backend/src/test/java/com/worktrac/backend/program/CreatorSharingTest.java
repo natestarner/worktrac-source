@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -55,6 +56,8 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         registerDatasource(registry, CreatorSharingTest.class);
     }
 
+    @Autowired
+    private JdbcTemplate jdbc;
     @Autowired
     private MockMvc mockMvc;
 
@@ -227,13 +230,18 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         JsonNode copy = added();
         String before = shape(copyRoutine(copy, 0));
 
-        send(HttpMethod.DELETE, riley, "/api/exercises/" + wall, null).andExpect(status().isNoContent());
+        // Not while a routine has it (2.7's end user test, 17). Deleted before that rule, it is still made for whoever adds.
+        send(HttpMethod.DELETE, riley, "/api/exercises/" + wall, null).andExpect(status().isConflict());
+        jdbc.update("UPDATE exercises SET is_deleted = 1 WHERE id = ?", wall);
         Login zoe = login("Zoe");
         post(zoe, "/api/shared-programs/" + code + "/add", Map.of("personId", zoe.personId()));
         assertThat(named(zoe, WALL)).hasSize(1);
 
-        send(HttpMethod.DELETE, riley, "/api/exercises/" + flow, null).andExpect(status().isNoContent());
         send(HttpMethod.DELETE, riley, path(riley, program), null).andExpect(status().isNoContent());
+        for (JsonNode routine : List.of(strength, engine)) {
+            send(HttpMethod.DELETE, riley, person(riley) + "/routines/" + id(routine), null).andExpect(status().isNoContent());
+        }
+        send(HttpMethod.DELETE, riley, "/api/exercises/" + flow, null).andExpect(status().isNoContent());
         send(HttpMethod.GET, fran, "/api/shared-programs/" + code, null).andExpect(status().isNotFound());
         assertThat(shape(copyRoutine(copy, 0))).isEqualTo(before);
         assertThat(videoOf(named(fran, FLOW).getFirst())).isEqualTo(FIRST);

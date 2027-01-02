@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePrs } from '../../hooks/usePrs';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { listPersonExercises } from '../../api/exercises';
+import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -388,6 +389,23 @@ describe('PRsTab record picker', () => {
     expect(screen.getByText('Bodyweight')).toBeInTheDocument();
     expect(screen.queryByText('0 lb')).not.toBeInTheDocument();
     expect(screen.queryByText('—')).not.toBeInTheDocument();
+  });
+
+  // It showed the longest distance with the day of the longest time (2.7's end user test).
+  it('dates a run it can’t rank by the distance it shows, and says New by it too', async () => {
+    const day = (ago) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString();
+    givenBoard([{
+      exerciseId: 5, exerciseName: 'Run', durationTracked: true, bodyweightOnly: true, distanceUnit: 'mi',
+      best: { weight: 0, reps: 0, unit: 'lb', durationSeconds: 4000, sessionStartedAt: day(1) },
+      measures: { heaviest: null, longestDistance: { distance: 4.2, distanceUnit: 'mi', durationSeconds: 2235, sessionStartedAt: day(60) } },
+    }]);
+    mockState('heaviest');
+    renderPRsTab();
+
+    const row = await screen.findByTestId('pr-row');
+    expect(row).toHaveTextContent('4.2 mi');
+    expect(row).toHaveTextContent(formatDateLabel(toLocalDateStr(day(60))));
+    expect(row).not.toHaveTextContent('New');
   });
 
   // ⚠️ The fallback is DISPLAY only. measureEntry still returns null for these rows, so prSort

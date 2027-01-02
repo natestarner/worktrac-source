@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ChangePasswordSection from './ChangePasswordSection';
 
@@ -7,12 +8,6 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ changeOwnPasswor
 
 const showToast = vi.fn();
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
-
-// The gate's own offline/error behaviour is tested with the gate; here it is a pass-through so
-// these cases are about what the section asks for and what it sends.
-vi.mock('../../hooks/useGatedMutation', () => ({
-  useGatedMutation: () => ({ online: true, pending: false, run: (fn) => fn }),
-}));
 
 vi.mock('../shared/OfflineDisabledWrap', () => ({ default: ({ children }) => children }));
 vi.mock('../shared/Modal', () => ({
@@ -81,6 +76,30 @@ describe('ChangePasswordSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     expect(changeOwnPassword).not.toHaveBeenCalled();
+  });
+
+  // A toast is behind the sheet and gone in seconds.
+  it('says in the sheet why it was refused: a wrong current password under its own box', async () => {
+    changeOwnPassword.mockRejectedValueOnce(Object.assign(new Error("That isn't your current password."), { status: 403 }));
+    changeOwnPassword.mockRejectedValueOnce(Object.assign(new Error("Too many failed attempts. Try again in a few minutes."), { status: 423 }));
+    openModal();
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("That isn't your current password.");
+    expect(screen.getByLabelText('Current password')).toHaveAccessibleDescription("That isn't your current password.");
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many failed attempts.');
+    expect(screen.queryByText("That isn't your current password.")).not.toBeInTheDocument();
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('says it needs a connection when the signal goes while the sheet is open', () => {
+    openModal();
+    fill();
+    act(() => onlineManager.setOnline(false));
+    expect(screen.getByText('Changing your password needs a connection.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change password' })).toHaveStyle({ opacity: 0.5 });
+    act(() => onlineManager.setOnline(true));
   });
 
   it('refuses to send a new password shorter than the server would accept', async () => {

@@ -70,6 +70,8 @@ public class ClientReminderDelivery implements OutboxHandlerProvider {
         }
         if (event.isRoutine()) {
             emailService.sendRoutineAssigned(event.email(), event.trainerName(), event.routineName());
+        } else if (event.isProgram()) {
+            emailService.sendProgramAssigned(event.email(), event.trainerName(), event.programName());
         } else {
             emailService.sendTrainerReminder(event.email(), event.trainerName());
         }
@@ -91,6 +93,14 @@ public class ClientReminderDelivery implements OutboxHandlerProvider {
                     "New routine from " + event.trainerName(),
                     event.routineName() + " is ready on your Routines tab.",
                     "/app/routines",
+                    "assigned-" + event.personId(),
+                    EXPIRES_AFTER);
+        }
+        if (event.isProgram()) {
+            return new PushSender.PushMessage(
+                    "New program from " + event.trainerName(),
+                    event.programName() + " is ready on your Log tab.",
+                    "/app/log",
                     "assigned-" + event.personId(),
                     EXPIRES_AFTER);
         }

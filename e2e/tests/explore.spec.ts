@@ -40,7 +40,7 @@ test('a refresh, Back from a card and another tab all come back to Explore', asy
   await card(page).click();
   await expect(page.getByRole('heading', { name: 'Zorp Core' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: '← Routines' }).click();
+  await page.getByRole('button', { name: '← Explore' }).click();
   await expect(card(page)).toBeVisible();
 
   const tab = (name: string) => page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name });

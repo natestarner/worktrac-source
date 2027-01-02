@@ -127,6 +127,14 @@ describe('CheckInsTab', () => {
     })));
   });
 
+  it('says under the box that a weight can’t be right', async () => {
+    renderTab();
+    fireEvent.change(screen.getByLabelText(/Body weight/), { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That can’t be a body weight. Check the number.');
+    expect(addCheckIn).not.toHaveBeenCalled();
+  });
+
   // ⚠️ A GATE OVER FREE TEXT WITHOUT A PRESERVED DRAFT IS THE SILENTLY-LOST OUTCOME the contract
   // forbids. Refusing this write offline is only acceptable because nothing typed is thrown away --
   // so the draft is cleared ONLY once the save has landed.
@@ -196,7 +204,15 @@ describe('CheckInsTab', () => {
     listCheckIns.mockResolvedValue([entry({ visibleToPerson: false, note: 'Knee still bothering her' })]);
     renderTab();
 
-    expect(await screen.findByText(/only you/)).toBeInTheDocument();
+    expect(await screen.findByText(/you and your assistants/)).toBeInTheDocument();
+  });
+
+  it('says it to an assistant by the trainer’s name', async () => {
+    useAccountAccess.mockReturnValue({ isManager: true, ownerName: 'Tess', canWritePerson: () => true });
+    listCheckIns.mockResolvedValue([entry({ visibleToPerson: false, note: 'Knee' })]);
+    renderTab();
+    expect(await screen.findByText(/Tess and assistants/)).toBeInTheDocument();
+    expect(screen.queryByText(/your assistants/)).toBeNull();
   });
 
   // jsdom lays nothing out, so how tall the note is against its six lines is stated here.

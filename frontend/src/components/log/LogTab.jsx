@@ -17,6 +17,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
 import { routineForSlot } from '../../utils/programNumbers';
 import { planOf, programWorkoutOf } from '../../utils/programPlan';
+import { alsoInText } from '../../utils/programWords';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -27,6 +28,7 @@ import { raiseTarget } from '../../lib/raiseTarget';
 import { keepStepChoice } from '../../lib/stepChoice';
 import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../../utils/stepAlternatives';
 import { formatTime } from '../../utils/datetime';
+import { sessionMatchesDateRange } from '../../utils/exerciseFilter';
 import { shortPersonName } from '../../utils/shortPersonName';
 import { isHeaviestStep } from '../../utils/suggestedTarget';
 import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
@@ -90,6 +92,7 @@ export default function LogTab() {
     routineSwaps,
     routineRun,
     editingSession,
+    editingFrom,
     jumpToRoutineIndex,
     nextExerciseInRoutine,
     endRoutine,
@@ -138,7 +141,7 @@ export default function LogTab() {
   const { exerciseId: selectedExerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise } =
     useExerciseScreen();
   const inPrograms = useMemo(() => everyRoutine.filter((r) => r.programId != null), [everyRoutine]);
-  const { session: liveSession, refetch: refetchLiveSession } = useLiveSession(activePersonId);
+  const { session: liveSession, refetch: refetchLiveSession } = useLiveSession(activePersonId, { openExercise: selectedExerciseId });
   const activeSessionId = editingSession?.id || liveSession?.id || null;
   // A provisional offline liveSession ({ id: null }, seeded in ExerciseDetail.jsx while genuinely
   // offline) has no server id to key history on, but it IS an active session -- the summary list
@@ -170,6 +173,8 @@ export default function LogTab() {
   const readyMade = useReadyMade({ enabled: offersRoutines, history, catalog });
   const showShelf = offersRoutines && !readyMade.empty;
   const [addExerciseName, setAddExerciseName] = useState(null); // null = closed; string = create modal prefilled with this name
+  // Not offered by a login that may only look at this person: it goes on their list, which only they can change.
+  const addOwn = canWriteActive ? (term) => setAddExerciseName((term || '').trim()) : null;
   const [swapping, setSwapping] = useState(false);
 
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
@@ -470,9 +475,10 @@ export default function LogTab() {
   const sessionPrFlags = useMemo(
     () =>
       buildHistoryPrFlags(history, {
-        liveSession: { id: activeSessionId, startedAt: liveSession?.startedAt, entries: sessionEntries },
+        // A past workout being edited is judged on its own day, as History does.
+        liveSession: { id: activeSessionId, startedAt: (editingSession ?? liveSession)?.startedAt, entries: sessionEntries },
       }),
-    [history, activeSessionId, liveSession?.startedAt, sessionEntries],
+    [history, activeSessionId, editingSession, liveSession, sessionEntries],
   );
 
   useEffect(() => {
@@ -598,7 +604,7 @@ export default function LogTab() {
 
   // The routine prompt's Start: the one start every routine goes through, which asks "Who's doing
   // this?" first for a family routine (phase 2b, routines/useRoutineStart.jsx).
-  const { startRoutine: handleStartRoutine, whoSheet } = useRoutineStart();
+  const { startRoutine: handleStartRoutine, startsVersion, whoSheet } = useRoutineStart({ joinable: joinableGroups });
 
   // A routine step's exercise. Stepping replaces the exercise screen rather than adding to it, so
   // Back leaves the routine instead of walking back through its steps (the pills are how you move
@@ -748,6 +754,7 @@ export default function LogTab() {
           personId={activePersonId}
           catalogById={catalogById}
           logged={sessionEntries.filter((e) => e.sets.length > 0).map((e) => e.exerciseId)}
+          joinable={[...joinableGroups.values()].map((group) => group.starterName)}
           onJoin={openExercise}
         />
       )}
@@ -819,7 +826,17 @@ export default function LogTab() {
               // top with only the newest page drawn.
               const sessionId = editingSession.id;
               doneEditingSession();
-              navigate('/app/history', { state: { historyRevealSessionId: sessionId } });
+              // Opened from a program or from Trends: with the way back there, and on that day still if the workout is.
+              const from = editingFrom;
+              const { dateRange: range = null, ...wayBack } = from ?? {};
+              const dateRange = range && sessionMatchesDateRange(editingSession, range) ? range : null;
+              // One day opens at its top, where the way back is.
+              const oneDay = dateRange != null && dateRange.from === dateRange.to;
+              navigate('/app/history', {
+                state: from
+                  ? { historyPlace: { ...wayBack, filter: { dateRange }, edited: true, sessionId: oneDay ? null : sessionId } }
+                  : { historyRevealSessionId: sessionId },
+              });
             }}
           />
         )}
@@ -832,7 +849,7 @@ export default function LogTab() {
             <Card as="section" size="dense" className="routine-draft-card" aria-label="Routine to review">
               <div className="routine-draft-text">
                 <div className="routine-draft-label">
-                  Unsaved routine from {formatTime(new Date(timedPlay.run.startedAt).toISOString())}
+                  Unsaved routine from {formatTime(new Date(timedPlay.run.startedAt).toISOString()).replace(' ', '\u00a0')}
                 </div>
                 <div className="routine-draft-name">{timedPlay.run.routineName ?? 'Routine'}</div>
               </div>
@@ -916,6 +933,7 @@ export default function LogTab() {
               personId={activePersonId}
               inPlayer={inPlayer}
               past={!!editingSession}
+              startedAt={editingSession?.startedAt}
               onSelectExercise={(id) => openExercise(id)}
               onChanged={(removedExerciseId) => {
                 // See PERSON_DEFAULTS.volumePrCelebrated: removing an entry's sets lowers that
@@ -967,9 +985,10 @@ export default function LogTab() {
               catalog={catalog}
               catalogLoading={catalogLoading}
               onSelectExercise={(id) => openExercise(id)}
-              onAddExercise={(term) => setAddExerciseName((term || '').trim())}
+              onAddExercise={addOwn}
               onOpenSearch={openSearch}
               onStartRoutine={handleStartRoutine}
+              programNote={(r) => alsoInText(program, everyRoutine, r, (copy) => startsVersion(r, copy))}
               onOpenRoutine={openRoutinePage}
               hasActiveRoutine={!!activeRoutine}
               joinableGroups={joinableGroups}
@@ -1069,7 +1088,7 @@ export default function LogTab() {
           loading={catalogLoading}
           unavailable={catalogUnavailable}
           onSelectExercise={leaveSearchForExercise}
-          onAddExercise={(term) => setAddExerciseName((term || '').trim())}
+          onAddExercise={addOwn}
           onCancel={cancelSearch}
           onTermChange={(term) => {
             searchTermRef.current = term;

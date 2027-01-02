@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -42,6 +43,7 @@ import {
   isWorkingSet,
   warmupsAsSets,
   prefillWithTarget,
+  targetIn,
   setHasNumbers,
   speedMeasure,
 } from '../../utils/formulas';
@@ -175,7 +177,7 @@ function distancePairSize(distanceText, seconds) {
 }
 
 // The button of a past workout being edited: "Add set to Mon, Dec 28", or "Add set to 6:30 PM workout" for one of
-// today. The smallest phones leave out the last word there (index.css), where it would be cut off.
+// today. Phones leave out the last word there (index.css), where it would be cut off.
 function AddSetTo({ startedAt }) {
   if (!isToday(startedAt)) return `Add set to ${editedWorkoutDay(startedAt)}`;
   return (
@@ -195,7 +197,7 @@ export default function ExerciseDetail({
   // When the past workout being edited began, or null for today's: "Last time" is the workout before it.
   editingStartedAt = null,
   // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
-  liveSession,
+  liveSession: liveSessionAbove,
   refetchLiveSession,
   // Where to go once this exercise is deleted (back to where it was opened from). The "← Log" link
   // itself is LogTab's, so it
@@ -256,6 +258,10 @@ export default function ExerciseDetail({
   // (utils/distance.js#distanceStyleOf). Like trackingType it varies by exercise, never by connection.
   distanceStyle = null,
 }) {
+  // Read here as well as handed down: a workout's first set says it saved before the Log page above has drawn again
+  // with the new workout's id, and for that frame the set was in neither list (nightly run, 2027-01-01).
+  const { session: liveSessionNow } = useLiveSession(personId);
+  const liveSession = liveSessionAbove?.id == null && liveSessionNow?.id != null ? liveSessionNow : liveSessionAbove;
   const { account, people } = useAuth();
   const { canWritePerson, isMember } = useAccountAccess();
   const canWrite = canWritePerson(personId);
@@ -268,7 +274,7 @@ export default function ExerciseDetail({
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
     [
-      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
+      formatStepTarget(targetIn(prescribed, account?.defaultUnit), { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
       prescribedTimed ? prescribed?.note?.trim() : null,
     ]
       .filter(Boolean)
@@ -322,6 +328,7 @@ export default function ExerciseDetail({
   const deleteExercise = useGatedMutation({
     offlineMessage: 'Deleting needs a connection.',
     errorMessage: "Couldn't delete that exercise. Try again.",
+    showServerMessage: true, // "Band Row is in Band Day. Take it out there first."
   });
 
   // The one flag that decides what this screen measures. exercise.trackingType has shipped to the
@@ -332,6 +339,8 @@ export default function ExerciseDetail({
   const isDuration = exercise.trackingType === 'duration';
 
   const contextSessionId = editingSessionId || liveSession?.id || null;
+  // When the sets on screen were done: a best set while editing a past workout is that day's, not today's.
+  const setsStartedAt = editingStartedAt ?? liveSession?.startedAt;
 
   const [editingCustomField, setEditingCustomField] = useState(null);
   const [showConfigureModal, setShowConfigureModal] = useState(false);
@@ -458,6 +467,11 @@ export default function ExerciseDetail({
     ? (derivedSummary ?? summaryQuery.data ?? null)
     : (summaryQuery.data ?? null);
   const sessionSets = sessionSetsQuery.data ?? [];
+  // A past workout's sets, which this device has never asked for and can't now: History says there are some, so it isn't
+  // left looking empty (Nate, 2026-12-31: say so, rather than make History carry each set's id).
+  // One added now is all that is known of them: the line stays (SAV-F4).
+  const pastSetsNeedSignal = !!editingSessionId && !sessionSetsQuery.isLoading && (sessionSets.some((s) => s.ontoUnread) || sessionSetsQuery.data == null)
+    && history.find((s) => s.id === editingSessionId)?.entries.some((e) => e.exerciseId === exercise.id) === true;
   const customFields = customFieldsQuery.data ?? [];
   // Prefix-matches the registered defaults in queryClient.js (SAVE_NOTE_MUTATION_KEY =
   // ['saveNote']), same as logSetMutationKey below -- so this component's own saveNoteMutation
@@ -668,7 +682,7 @@ export default function ExerciseDetail({
         await queryClient.cancelQueries({ queryKey: key });
         const previous = queryClient.getQueryData(key);
         const optimisticSet = { id: vars.tempId, weight: vars.weight, reps: vars.reps, durationSeconds: vars.durationSeconds ?? null, unit: defaultUnit, ...distanceOf(vars), ...(vars.warmup ? { warmup: true } : {}), optimistic: true };
-        queryClient.setQueryData(key, (old = []) => [...old, optimisticSet]);
+        queryClient.setQueryData(key, (old) => [...(old ?? []), { ...optimisticSet, ...(!old || old.some((s) => s.ontoUnread) ? { ontoUnread: true } : {}) }]);
         setJustAddedSetId(vars.tempId);
         return { previous, key };
       } finally {
@@ -831,7 +845,10 @@ export default function ExerciseDetail({
   // Each set of an assisted machine says so itself, and so do the ones the server has not seen yet.
   const assistedLoad = isAssistedLoad(loadType);
   const marked = (set) => (assistedLoad && set ? { ...set, assisted: true } : set);
-  const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets).map(marked);
+  // A row shown before its save was answered has no time of its own: the waiting save has it.
+  const waitingAt = new Map(unsyncedLogSets.map((m) => [m.tempId, m.clientLoggedAt]));
+  const timed = (row) => (row.createdAt == null && waitingAt.has(row.id) ? { ...row, clientLoggedAt: waitingAt.get(row.id) } : row);
+  const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets.map(timed)).map(marked);
 
   // The best that the rows below are actually measured against. `summary.best` -- server or
   // derived-from-history -- cannot see a set that hasn't synced, so on its own it freezes for a
@@ -856,7 +873,7 @@ export default function ExerciseDetail({
   const effectiveBest = mergeBestWithLocalSets(
     mergeBestWithHistory(marked(summary?.best ?? null), marked(derivedSummary?.best ?? null)),
     displaySets,
-    liveSession?.startedAt,
+    setsStartedAt,
   );
 
   // What a set at bodyweight has to beat, which is not the best above once any set had weight on it.
@@ -881,7 +898,7 @@ export default function ExerciseDetail({
 
   // And once more for cardio's two records (V178), for the same reasons.
   const distanceBests = distanceStyle
-    ? effectiveDistanceBests(summary, derivedSummary, displaySets, liveSession?.startedAt)
+    ? effectiveDistanceBests(summary, derivedSummary, displaySets, setsStartedAt)
     : null;
   const hasDistanceRecord = distanceBests?.longestDistance != null;
 
@@ -900,9 +917,10 @@ export default function ExerciseDetail({
   //
   // Not memoized, for the same reason effectiveBest isn't: displaySets is rebuilt every render, so
   // a useMemo keyed on it would never hit.
-  const prMarksForSession = buildHistoryPrFlags(history, {
+  // historyWithSaved: a finished workout still waiting on this phone counts, or a lighter one after it got the badges.
+  const prMarksForSession = buildHistoryPrFlags(historyWithSaved, {
     exerciseId: exercise.id,
-    liveSession: { id: contextSessionId, startedAt: liveSession?.startedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
+    liveSession: { id: contextSessionId, startedAt: setsStartedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
   }).setMarks.get(liveSessionPrFlagKey(contextSessionId, exercise.id)) || [];
 
   // What the DATA says this exercise should prefill to: the same set-index in the most recent
@@ -1574,7 +1592,7 @@ export default function ExerciseDetail({
             current: {
               sets: todaysSets,
               sessionId: contextSessionId,
-              startedAt: editingStartedAt ?? liveSession?.startedAt ?? null,
+              startedAt: setsStartedAt ?? null,
               past: !!editingSessionId,
             },
           }),
@@ -1660,6 +1678,7 @@ export default function ExerciseDetail({
       sessionId: contextSessionId,
       exerciseId: exercise.id,
       exerciseName: exercise.name,
+      row: set, // put back if this is discarded before it is sent
       // So the workout bar doesn't take a set off its count for it (hooks/useLastExercise.js).
       ...(isWorkingSet(set) ? {} : { warmup: true }),
     });
@@ -1731,7 +1750,10 @@ export default function ExerciseDetail({
   // The same pair `lastLabel` uses above -- toLocalDateStr first, because slicing a UTC ISO string
   // directly lands on the wrong day either side of midnight (see utils/datetime.js).
   const bestDateLabel = !hasDistanceRecord && effectiveBest?.sessionStartedAt
-    ? formatDateLabel(toLocalDateStr(effectiveBest.sessionStartedAt))
+    ? // A workout counts for the day it began, but the one still going is now, also just after midnight.
+      !editingSessionId && liveSession && Date.parse(effectiveBest.sessionStartedAt) === Date.parse(liveSession.startedAt)
+      ? 'Today'
+      : formatDateLabel(toLocalDateStr(effectiveBest.sessionStartedAt))
     : '';
 
   // In the unit being logged now, so the record and the box below it compare at a glance.
@@ -1790,10 +1812,12 @@ export default function ExerciseDetail({
       return distancePrHint({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceBests, distanceStyle);
     }
     if (!effectiveBest || missing) return null; // nothing to beat yet, or nothing to beat it with
+    // While the timer runs, the hold is as long as the timer says, whatever the box said before.
+    const heldSeconds = holdRunning ? runningHoldElapsed : durationValue;
     // The draft as a set, so both the measure and its NAME come from the same place the row badge
     // and the celebration read.
     const draftSet = marked(isDuration
-      ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: durationValue, unit: defaultUnit }
+      ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: heldSeconds, unit: defaultUnit }
       : { weight: Number(weightValue) || 0, reps: Number(repsValue) || 0, unit: defaultUnit });
     const recordName = est1rmLabelForSet(draftSet);
     // "a Est. 1RM PR" is wrong and "an Longest time PR" is wrong; which one applies depends on the
@@ -1807,7 +1831,7 @@ export default function ExerciseDetail({
       return { arrived: true, text: `This would be ${article} ${recordName} PR`, set: draftSet };
     }
     if (isDuration) {
-      const seconds = durationValue;
+      const seconds = heldSeconds;
       if (!Number.isFinite(seconds)) return null;
       const longest = comparableValue(effectiveBest);
       const needed = longest + (takesIt({ ...draftSet, durationSeconds: longest }) ? 0 : 1) - seconds;
@@ -2023,19 +2047,17 @@ export default function ExerciseDetail({
             <div className="summary-card-frame">
               <div className="summary-cards-grid">
                 <div className="summary-card">
-                  <div style={cardLabelStyle}><Skeleton text="Last time" /></div>
+                  <CardLabel name={<Skeleton text="Last time" />} />
                   <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}><Skeleton text="No sets yet" /></div>
+                  <CardDateRoom />
                 </div>
                 <div className="summary-card summary-card--record is-empty">
-                  {/* With room for a date, or the hairline moves when the numbers load. */}
-                  <div className="summary-record-label" style={cardLabelStyle}>
-                    <span><Skeleton text={bestCardLabel} /><Reserved> ·</Reserved></span>
-                    <Reserved> Today</Reserved>
-                  </div>
+                  <CardLabel name={<Skeleton text={bestCardLabel} />} />
                   <div className="summary-card-value summary-record-value">
                     <Skeleton text="No PR yet" />
                     {!isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
                   </div>
+                  <CardDateRoom />
                 </div>
               </div>
             </div>
@@ -2100,7 +2122,7 @@ export default function ExerciseDetail({
                         if (view === 'target') {
                           return (
                             <div key={view} className="summary-card-page" aria-hidden={hidden || undefined} inert={hidden || undefined}>
-                              <TargetPage target={target} logged={targetSetsLogged} offer={targetOffer} paged />
+                              <TargetPage target={target} unit={defaultUnit} logged={targetSetsLogged} offer={targetOffer} paged />
                             </div>
                           );
                         }
@@ -2134,14 +2156,10 @@ export default function ExerciseDetail({
                     </div>
                   </>
                 ) : target ? (
-                  <TargetPage target={target} logged={targetSetsLogged} offer={targetOffer} />
+                  <TargetPage target={target} unit={defaultUnit} logged={targetSetsLogged} offer={targetOffer} />
                 ) : (
                   <>
-                    {/* The separator belongs to the date, not to the label: with no previous session
-                        `lastLabel` is empty and a bare "Last time ·" left a middot dangling off the
-                        end of the card -- in both themes, on the app's most-used screen. */}
-                    <div style={cardLabelStyle}>
-                      Last time{lastLabel && ` · ${lastLabel}`}
+                    <CardLabel name="Last time" date={lastLabel}>
                       {/* The last session IS the volume record, so there is no second page to
                           offer -- say so instead, with the glyph History's volume badge uses. */}
                       {lastIsBestVolume && (
@@ -2154,12 +2172,13 @@ export default function ExerciseDetail({
                           <PrBadge type="sessionVolume" size={11} />
                         </span>
                       )}
-                    </div>
+                    </CardLabel>
                     {shownLast ? (
                       <CappedSetPills key={exercise.id} sets={shownLast.sets} distanceStyle={distanceStyle} />
                     ) : (
                       <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>No sets yet</div>
                     )}
+                    {!lastLabel && <CardDateRoom />}
                   </>
                 )}
               </div>
@@ -2167,14 +2186,8 @@ export default function ExerciseDetail({
                   (1.5 test pass). */}
               {showsRecord && (
               <div className={`summary-card summary-card--record${effectiveBest ? '' : ' is-empty'}`}>
-                {/* The separator belongs to the date, for the same reason it does on the "Last
-                    time" side: a best merged from a set that predates this field (a query cache
-                    written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
-                    middot dangling. Two pieces, so a narrow card breaks between them. */}
-                <div className="summary-record-label" style={cardLabelStyle}>
-                  <span>{bestCardLabel}{bestDateLabel ? ' ·' : !effectiveBest && <Reserved> ·</Reserved>}</span>
-                  {bestDateLabel ? <span> {bestDateLabel}</span> : !effectiveBest && <Reserved> Today</Reserved>}
-                </div>
+                {/* A best merged from a set that predates this field (a query cache written before it shipped) has no date. */}
+                <CardLabel name={bestCardLabel} date={bestDateLabel} />
                 {distanceRecords ? (
                   <ul className="distance-records">
                     {distanceRecords.map((record) => (
@@ -2193,6 +2206,7 @@ export default function ExerciseDetail({
                     {!effectiveBest && !isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
                   </div>
                 )}
+                {!bestDateLabel && !distanceRecords && <CardDateRoom />}
               </div>
               )}
             </div>
@@ -2351,7 +2365,7 @@ export default function ExerciseDetail({
             {isDuration && (
               <div style={{ marginBottom: 'var(--space-3)' }}>
                 <ReadOnlyWrap personId={personId}>
-                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth className="hold-timer-button" aria-label={holdRunning ? 'Stop timer' : undefined}>
+                <Button onClick={handleToggleHold} variant="dark" size="lg" fullWidth className={`hold-timer-button${holdRunning && nextTarget?.targetSeconds <= runningHoldElapsed ? ' hold-timer-button--reached' : ''}`} aria-label={holdRunning ? 'Stop timer' : undefined}>
                   {holdRunning ? <IconStop size={20} /> : <IconTimer size={20} />}
                   {holdRunning ? `Stop timer · ${formatRestTime(runningHoldElapsed)}` : 'Start timer'}
                 </Button>
@@ -2365,7 +2379,7 @@ export default function ExerciseDetail({
                 out from under the finger, and the set was not logged (useHeldDuringTap). */}
             {/* A small chip in the record tint (Duet loop 4). */}
             {shownPrHint && (
-              <div role="status" className="pr-hint-chip">
+              <div role={holdRunning ? undefined : 'status'} className="pr-hint-chip">
                 {/* The glyph appears only once the draft HAS the record, so the line reads as the
                     same event the row below is about to show -- same icon, same tint. While still
                     counting down it stays text-only; a record glyph over a set you have not done
@@ -2428,7 +2442,13 @@ export default function ExerciseDetail({
               never isPending: a disabled query before a workout starts is pending forever, which
               would hide it exactly when it is needed). "No sets yet" is the Last time card's
               words, which tests look up, so this says something else. */}
-          {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
+          {pastSetsNeedSignal && (
+            <>
+              <div className="log-sets-heading">{setsHeading}</div>
+              <p className="log-sets-need-signal">You need a signal to see these sets. They’re safe in History.</p>
+            </>
+          )}
+          {displaySets.length === 0 && !sessionSetsQuery.isLoading && !pastSetsNeedSignal && (
             <div className="log-sets-empty">
               <div className="log-sets-heading">{setsHeading}</div>
               <div className="log-sets-placeholder">
@@ -2451,7 +2471,7 @@ export default function ExerciseDetail({
           {displaySets.length > 0 && (
             <>
               <div className="log-sets-heading">
-                <span>{setsHeading}</span>
+                <span>{pastSetsNeedSignal ? 'Added now' : setsHeading}</span>
                 {/* Until they have done it once on this device. Not over a hold or a run, which hardly ever has one. */}
                 {canWrite && !warmupsUsed && !isDuration && displaySets.every(isWorkingSet) && (
                   <span className="log-sets-hint">Warm-up? Tap its number</span>
@@ -2780,8 +2800,33 @@ function Reserved({ className, children }) {
   return <span className={['reserved', className].filter(Boolean).join(' ')} aria-hidden="true">{children}</span>;
 }
 
-function TargetPage({ target, logged, offer = null, paged = false }) {
-  const { count, sets, differ } = target;
+// "EST. 1RM" and under it "DEC 21, 2026". ⚠️ Never on one line with a "·" between them: with a year in it the date
+// dropped below on most phones and left the dot behind, and on the small ones Log set moved down as the numbers
+// loaded, under the thumb (2.7's end user test, LOOK-F2 and AUTO-1). A card with no date keeps its line's room, below
+// the value, so it is as tall with one as without (CardDateRoom).
+function CardLabel({ name, date = null, children = null }) {
+  return (
+    <div className="summary-card-label" style={cardLabelStyle}>
+      <div>
+        {name}
+        {children}
+      </div>
+      {date && <div>{date}</div>}
+    </div>
+  );
+}
+
+function CardDateRoom() {
+  return (
+    <div className="summary-card-date-room" style={{ ...cardLabelStyle, marginBottom: 0 }}>
+      <Reserved>Today</Reserved>
+    </div>
+  );
+}
+
+function TargetPage({ target, unit, logged, offer = null, paged = false }) {
+  const { count, differ } = target;
+  const sets = target.sets.map((set) => targetIn(set, unit)); // as the box under it
   const done = count != null && logged >= count;
   // Pills that share a unit say it once, beside the label: with it in every pill, three sets stack one
   // to a line on a phone and push Log set under the bottom bar.
@@ -2858,6 +2903,7 @@ const sessionNoteStyle = {
   ...pinnedNoteStyle,
   borderLeft: '3px solid var(--color-accent)',
   color: 'var(--color-text)',
+  whiteSpace: 'pre-line',
 };
 
 const stepNoteStyle = { ...pinnedNoteStyle, margin: '0 0 var(--space-2)', cursor: 'default', whiteSpace: 'pre-line' };
@@ -2886,8 +2932,9 @@ function setupPillStyle(value) {
 // displaySets' order: the queued rows merged into the synced ones by when each was logged. A
 // queued row carries its `clientLoggedAt`, a synced row its `createdAt` -- which the server takes
 // from that same `clientLoggedAt` for a live set (WorkoutSetService), so both sides read one
-// clock. A synced row with no usable time (onMutate's optimistic row) is never taken ahead of a
-// queued one, so wherever times are missing this is exactly the old "queued rows first".
+// clock. onMutate's optimistic row has its waiting save's time (`timed` above): after a reload some waiting sets are
+// in the list and some aren't, and the newest stood second (SAV-F6). One with no time at all is never taken ahead of a
+// queued one.
 // Both inputs are already in order: pending sorted by clientLoggedAt, sessionSets as served.
 function mergeSetsByTime(pending, synced) {
   if (pending.length === 0) return synced;
@@ -2898,7 +2945,7 @@ function mergeSetsByTime(pending, synced) {
   const merged = [];
   let p = 0;
   for (const row of synced) {
-    const rowAt = timeOf(row.createdAt);
+    const rowAt = timeOf(row.createdAt ?? row.clientLoggedAt);
     while (p < pending.length && (rowAt === null || (timeOf(pending[p].clientLoggedAt) ?? -Infinity) < rowAt)) {
       merged.push(pending[p++]);
     }

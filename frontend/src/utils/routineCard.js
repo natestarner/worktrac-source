@@ -179,16 +179,19 @@ export const fold = (s) =>
 // name and the words on a card's tags, ignoring case and accents: "timed", "self-paced", the
 // household's word for a family routine ("Family", or "Group" on Pro, passed in) and "family" itself,
 // a trainer's name on a routine they assigned, and its tags, Huddle's suggested type included where the caller
-// has the exercises (`exerciseOf`).
+// has the exercises (`exerciseOf`). Then those with an exercise called that, after them (2.7's end user test, RTN-F9).
 export function filterRoutines(routines, { query = '', familyWord = 'Family', exerciseOf = () => undefined } = {}) {
   const needle = fold(query.trim());
   if (!needle) return [...(routines ?? [])];
-  return (routines ?? []).filter((r) => {
+  const called = (r) => {
     const words = [r.name, isTimedRoutine(r) ? 'timed' : 'self-paced self paced', ...routineTags(r, exerciseOf)];
     if (r.family === true) words.push(familyWord, 'family');
     if (!r.family && r.assignedByName) words.push(r.assignedByName);
     return words.some((w) => fold(w).includes(needle));
-  });
+  };
+  const holds = (r) => (r.exercises ?? []).some((step) => fold(step.exerciseName ?? '').includes(needle));
+  const found = (routines ?? []).filter(called);
+  return [...found, ...(routines ?? []).filter((r) => !found.includes(r) && holds(r))];
 }
 
 // What a routine is done with, read from its exercises' names (utils/exerciseEquipment.js; there is no

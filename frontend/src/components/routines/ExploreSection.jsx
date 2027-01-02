@@ -35,7 +35,7 @@ export default function ExploreSection({ owned = [], ownedPrograms = [], tourAnc
   const keepPlace = useKeepPlace();
   const open = (path) => {
     keepPlace();
-    navigate(path);
+    navigate(path, { state: { from: 'explore' } });
   };
   // A refresh on Explore, before this device has read back what it held.
   if (arriving) {

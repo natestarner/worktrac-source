@@ -32,6 +32,10 @@ import java.time.Instant;
 // warmup is true for a set done at a step in its routine's warm-up, where the app already shows it as one. Absent
 // from the Watch and from older apps, which don't know: RoutineRunService#attach then reads it off the step.
 //
+// unit is lb or kg, what the weight was in where it was typed. The household's own at the time of saving was used
+// before, so a set queued before a change from pounds to kilos, or on a device that hadn't heard of it, became that
+// many kilos. Absent from older apps, and no validation: anything else reads as the household's.
+//
 // durationSeconds is sent instead of a rep count for a duration-tracked exercise (a plank, a
 // loaded carry). It is NOT @NotNull-paired with reps here on purpose -- which measure a payload is
 // allowed to carry depends on the exercise, which bean validation cannot see. WorkoutSetService
@@ -54,8 +58,20 @@ public record LogSetRequest(
         BigDecimal distance,
         String distanceUnit,
         String timeZone,
-        Boolean warmup
+        Boolean warmup,
+        String unit
 ) {
+
+    // The shape before unit, kept so existing callers and tests compile.
+    public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
+                          String idempotencyKey, Instant clientLoggedAt, LogSetRoutineRun routineRun,
+                          Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
+                          Boolean repsNotRecorded, BigDecimal distance, String distanceUnit, String timeZone,
+                          Boolean warmup) {
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun,
+                elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, distance, distanceUnit, timeZone,
+                warmup, null);
+    }
 
     // The shape before warmup, kept so existing callers and tests compile.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,

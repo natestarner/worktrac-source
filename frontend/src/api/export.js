@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import { saveFile } from '../lib/native';
+import { toLocalDateStr } from '../utils/datetime';
 
 // Server-generated CSV (see backend export/CsvExportService.java) -- fetched as a blob
 // and handed to saveFile (a browser download on the web, the share sheet in the app), since the
@@ -22,6 +23,7 @@ async function downloadBlob(path, fallbackFilename) {
   const blob = await response.blob();
   const disposition = response.headers.get('content-disposition') || '';
   const match = disposition.match(/filename="?([^"]+)"?/);
-  const filename = match ? match[1] : fallbackFilename;
+  // The server names it by its own day, which is tomorrow's on an American evening.
+  const filename = match ? match[1].replace(/\d{4}-\d{2}-\d{2}(?=\.\w+$)/, toLocalDateStr(new Date().toISOString())) : fallbackFilename;
   await saveFile(blob, filename);
 }

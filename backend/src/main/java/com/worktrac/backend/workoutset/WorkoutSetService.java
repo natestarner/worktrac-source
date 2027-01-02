@@ -114,7 +114,7 @@ public class WorkoutSetService {
         // Only a LIVE set joins a routine run: a set added to a past workout (below) was not done in
         // one, whatever the device was running at the time.
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), restSeconds, loggedAt, request.idempotencyKey(), request.routineRun(),
+                unitOf(request, account), restSeconds, loggedAt, request.idempotencyKey(), request.routineRun(),
                 request, SetDistance.of(request.distance(), request.distanceUnit()));
     }
 
@@ -170,7 +170,7 @@ public class WorkoutSetService {
         Instant loggedAt = request.clientLoggedAt() != null ? request.clientLoggedAt() : clock.instant();
         Measure measure = resolveMeasure(exercise, request.reps(), request.durationSeconds());
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey(), null, null,
+                unitOf(request, account), null, loggedAt, request.idempotencyKey(), null, null,
                 SetDistance.of(request.distance(), request.distanceUnit()));
     }
 
@@ -302,6 +302,12 @@ public class WorkoutSetService {
         return workoutSetRepository.findFirstBySession_IdAndExercise_IdOrderByCreatedAtDesc(session.getId(), exercise.getId())
                 .map(previous -> (int) Duration.between(previous.getCreatedAt(), loggedAt).getSeconds())
                 .orElse(null);
+    }
+
+    // The unit the number was in on the screen it was typed on. The household's, for an app that doesn't say or says
+    // something else: never a refusal, which would discard a queued set.
+    private static String unitOf(LogSetRequest request, Account account) {
+        return "lb".equals(request.unit()) || "kg".equals(request.unit()) ? request.unit() : account.getDefaultUnit();
     }
 
     private LogSetResultDto insertSetAndDetectPr(Person person, WorkoutSession session, Exercise exercise,

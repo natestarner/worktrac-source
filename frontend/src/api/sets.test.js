@@ -18,6 +18,13 @@ describe('set requests', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/api/people/7/live-sets', { ...SET, routineRun: RUN });
   });
 
+  // Saved in the household's unit of the moment before: 95 lb queued before a change to kilos became 95 kg.
+  it('either kind says what its weight is in', async () => {
+    await logLiveSet(7, { ...SET, unit: 'lb' });
+    await logSetIntoSession(12, { ...SET, unit: 'kg' });
+    expect(apiClient.post.mock.calls.map(([, body]) => body.unit)).toEqual(['lb', 'kg']);
+  });
+
   it('a live set outside a routine sends no run', async () => {
     await logLiveSet(7, { ...SET, routineRun: null });
     expect(apiClient.post.mock.calls[0][1]).not.toHaveProperty('routineRun');

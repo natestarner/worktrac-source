@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { appendExercises, draftForProgram, heldEdit, isDraftDirty, setDraftName } from '../routines/routineDraft';
 import {
   MAX_PROGRAM_WORKOUTS,
+  addRoutine,
   addWorkouts,
   asWeeks,
   carryReplaced,
   changeRoutine,
   changedSinceOpened,
-  changedRoutines,
   copyIntoRest,
   copyWeekInto,
   copyWorkoutInto,
   draftFromProgram,
+  draftRoutines,
   dropRow,
+  duplicateRequest,
   editedRoutine,
   filledWeeks,
   hasOwnTargets,
@@ -204,7 +206,7 @@ describe('a program made to go around several times', () => {
   });
 
   it('keeps its shape when only a routine is swapped from the program’s page', () => {
-    expect(swapRequest(THREE, 1, 3)).toMatchObject({ timesAround: 3, workouts: [{ id: 11, routineId: 3 }, { id: 12, routineId: 2 }, { id: 13, routineId: 3 }] });
+    expect(swapRequest(THREE, 1, { id: 3 })).toMatchObject({ timesAround: 3, workouts: [{ id: 11, routineId: 3 }, { id: 12, routineId: 2 }, { id: 13, routineId: 3 }] });
   });
 });
 
@@ -233,7 +235,7 @@ it('undoes a remove without losing what changed since', () => {
 it('swaps one row in the builder, and every one from the program page, keeping their ids', () => {
   const d = held();
   expect(names(swapRow(d, keyOf(d, 0, 0), { id: 3, name: 'Pull' }))).toEqual([['Pull', 'Push'], ['Legs']]);
-  expect(swapRequest(PROGRAM, 1, 3).workouts).toEqual([
+  expect(swapRequest(PROGRAM, 1, { id: 3 }).workouts).toEqual([
     { id: 11, week: 1, routineId: 3 },
     { id: 12, week: 1, routineId: 2 },
     { id: 13, week: 2, routineId: 3 },
@@ -325,7 +327,7 @@ describe('week names and targets of their own', () => {
     const draft = draftFromProgram(NAMED);
     const swapped = programRequest(swapRow(draft, keyOf(draft, 0, 0), { id: 4, name: 'Pull' }));
     expect(swapped.workouts[0]).toEqual({ id: 11, week: 1, routineId: 4 });
-    expect(swapRequest(NAMED, 1, 4).workouts[0]).toEqual({ id: 11, week: 1, routineId: 4 });
+    expect(swapRequest(NAMED, 1, { id: 4 }).workouts[0]).toEqual({ id: 11, week: 1, routineId: 4 });
     const cleared = setWorkoutTargets(draft, keyOf(draft, 0, 0), []);
     expect(programRequest(cleared).workouts[0].targets).toEqual([]);
   });
@@ -341,7 +343,7 @@ describe('a routine changed before the program is saved', () => {
     const draft = changed();
     expect(names(draft)).toEqual([['Leg Day', 'Push'], ['Leg Day']]);
     expect(isProgramDraftDirty(draft)).toBe(true);
-    const [routine] = changedRoutines(draft);
+    const [routine] = draftRoutines(draft, [LEGS]);
     expect(routine).toMatchObject({ id: 1, name: 'Leg Day', exercises: [{ id: 100, exerciseName: 'Squat' }, { exerciseName: 'Lunge' }] });
     const step = routine.exercises[1].id;
     expect(step).toBeLessThan(0);
@@ -349,6 +351,28 @@ describe('a routine changed before the program is saved', () => {
     expect(request.routines).toEqual([{ routineId: 1, changes: expect.objectContaining({ name: 'Leg Day', family: false }) }]);
     expect(request.routines[0].changes.exercises.map((s) => [s.id, s.exerciseId])).toEqual([[100, 5], [step, 6]]);
     expect(request.workouts[2].targets).toEqual([expect.objectContaining({ stepId: step, targetReps: 12 })]);
+  });
+
+  // Nate, 2026-12-31: the person's own routine is never hidden behind the version a program has of it.
+  it('can stand beside the person’s own, which can be changed there too', () => {
+    const own = { ...LEGS, takes: null };
+    const both = addWorkouts(changed(), changed().weeks[1].key, [own]);
+    const id = both.weeks[1].rows[1].routineId;
+    expect(id).toBeLessThan(0);
+    expect(names(both)).toEqual([['Leg Day', 'Push'], ['Leg Day', 'Legs']]);
+    expect(draftRoutines(both, [LEGS]).map((r) => [r.id, r.name])).toEqual([[id, 'Legs'], [1, 'Leg Day']]);
+    expect(programRequest(both).routines).toEqual([expect.objectContaining({ routineId: 1, changes: expect.any(Object) }), { routineId: 1, namedAs: id }]);
+
+    const listed = draftRoutines(both, [LEGS])[0];
+    const edited = changeRoutine(both, heldEdit(setDraftName(draftForProgram(listed), 'Light Legs'), listed, 'lb', exerciseOf));
+    expect(names(edited)).toEqual([['Leg Day', 'Push'], ['Leg Day', 'Light Legs']]);
+    expect(programRequest(edited).routines[1]).toMatchObject({ routineId: 1, namedAs: id, changes: { name: 'Light Legs' } });
+
+    const swapped = swapRow(changed(), keyOf(changed(), 0, 0), own);
+    expect(swapped.weeks[0].rows[0]).toMatchObject({ name: 'Legs', routineId: expect.any(Number) });
+    expect(swapped.weeks[0].rows[0].routineId).toBeLessThan(0);
+    const [{ routineId: named }] = swapRequest(PROGRAM, 1, own).workouts;
+    expect(swapRequest(PROGRAM, 1, own).routines).toEqual([{ routineId: 1, namedAs: named }]);
   });
 
   it('is kept across a reload, and opens again as it was left', () => {
@@ -363,6 +387,38 @@ describe('a routine changed before the program is saved', () => {
   it('isn’t sent once the routine is out of the program', () => {
     const draft = swapRow(swapRow(changed(), keyOf(held(), 0, 0), { id: 2, name: 'Push' }), keyOf(held(), 1, 0), { id: 2, name: 'Push' });
     expect(programRequest(draft).routines).toBeUndefined();
+  });
+});
+
+describe('a duplicate', () => {
+  it('is a new program with the same weeks and their numbers, and nothing tied to what was done', () => {
+    const targets = [{ stepId: 5, targetReps: 7 }];
+    const program = {
+      id: 9, name: 'Strong', note: 'Go', timesAround: 1, weeks: [{ week: 2, name: 'Easy', note: null }],
+      workouts: [{ id: 1, week: 1, routineId: 4, name: 'Push', targets }, { id: 2, week: 2, routineId: 4, name: 'Push', targets: [] }],
+    };
+    expect(duplicateRequest(program, [program, { name: 'strong (copy)' }])).toEqual({
+      name: 'Strong (copy 2)', note: 'Go', timesAround: 1, copyOf: 9, weeks: [{ week: 2, name: 'Easy', note: null }],
+      workouts: [{ week: 1, routineId: 4, targets }, { week: 2, routineId: 4, targets: [] }],
+    });
+  });
+});
+
+describe('a routine added from the Routines tab', () => {
+  const listed = { id: 1, name: 'Push', exercises: [{ id: 10, exerciseId: 7, exerciseName: 'Row' }] };
+  const draft = draftFromProgram({ id: 9, name: 'Strong', timesAround: 1, workouts: [{ id: 1, week: 1, routineId: 4, name: 'Push' }] });
+  const add = (own) => addRoutine(draft, draft.weeks[0].key, listed, { routines: [listed], everyRoutine: [listed, own] });
+
+  it('is the copy the program has, while that is the same', () => {
+    const next = add({ ...listed, id: 4, programId: 9, listedRoutineId: 1 });
+    expect(next.weeks[0].rows.map((r) => r.routineId)).toEqual([4, 4]);
+  });
+
+  it('is a second copy beside one changed in the program', () => {
+    const next = add({ ...listed, id: 4, programId: 9, listedRoutineId: 1, exercises: [] });
+    const [, added] = next.weeks[0].rows;
+    expect(added.routineId).toBeLessThan(0);
+    expect(next.again[added.routineId]).toBe(1);
   });
 });
 

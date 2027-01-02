@@ -82,12 +82,19 @@ export default function DoItAgainPage() {
   );
 }
 
+// A new routine left in the builder, exactly as this page makes it.
+function sameNewRoutine(left, draft) {
+  if (!left || left.routineId != null || left.forProgram) return false;
+  return JSON.stringify(routineRequest(left)) === JSON.stringify(routineRequest(draft));
+}
+
 function AgainBar({ draft, routines, personId, exerciseById }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { account, people } = useAuth();
   const { showToast } = useUI();
   const { openDraft } = useOpenBuilder(routines);
+  const { routineDraft, clearRoutineDraft } = useAppState();
   const { startRoutine } = useRoutineStart();
   const { online, pending, run } = useGatedMutation();
   // Who is on screen with this page, nobody once it is left: the save can take seconds (as SharedRoutinePage's Add).
@@ -102,6 +109,8 @@ function AgainBar({ draft, routines, personId, exerciseById }) {
   const start = run(
     async () => {
       const routine = await createRoutine(personId, routineRequest(draft, account?.defaultUnit, (id) => exerciseById.get(id)));
+      // Edit, then Cancel, kept a draft of this very routine: saved now, it is no unsaved change. One they changed stays.
+      if (sameNewRoutine(routineDraft, draft)) clearRoutineDraft();
       await refreshRoutineLists(queryClient);
       // If that refresh could not land, the routine the server answered with goes on top, where it is on the
       // server: a routine the list doesn't hold can't be run (as Add on a shared routine does).

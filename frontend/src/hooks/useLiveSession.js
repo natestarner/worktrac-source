@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
 import { isSessionEnded } from '../lib/endedSessions';
@@ -62,8 +62,14 @@ function liveSessionQuery(queryClient, personId) {
 // its own fetched-once-never-refreshed copy while the banner refreshed independently, which is why
 // the dot drifted out of sync. Now a mutation (log a set / end a workout) invalidates this key and
 // both update together.
-export function useLiveSession(personId) {
+//
+// `openExercise` (the Log screen): opening an exercise looks again, once the answer is 10s old. A device left open
+// on Log otherwise never heard of a workout begun on another one, and showed its sets as "Last time · Today".
+export function useLiveSession(personId, { openExercise = null } = {}) {
   const queryClient = useQueryClient();
+  useEffect(() => {
+    if (personId && openExercise != null) queryClient.prefetchQuery(liveSessionQuery(queryClient, personId));
+  }, [queryClient, personId, openExercise]);
 
   const query = useQuery(liveSessionQuery(queryClient, personId));
 

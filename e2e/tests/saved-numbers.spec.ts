@@ -161,7 +161,7 @@ for (const unit of ['lb', 'kg'] as const) {
       await newRoutine(page, 'Zorp Targets', [BENCH, SQUAT]);
 
       const bench = await openStep(page, BENCH);
-      await bench.getByRole('button', { name: /^Add your targets/ }).click();
+      for (const _ of [1, 2, 3]) await bench.getByRole('button', { name: 'More sets' }).click();
       await bench.getByRole('switch', { name: 'Different weight and reps each set' }).check();
       const each = [['42.25', '12'], ['45,75', '10'], ['47.5', '8']];
       for (const [i, [weight, reps]] of each.entries()) {
@@ -175,8 +175,7 @@ for (const unit of ['lb', 'kg'] as const) {
       await done(bench);
 
       const squat = await openStep(page, SQUAT);
-      await squat.getByRole('button', { name: /^Add your targets/ }).click();
-      await squat.getByRole('button', { name: 'More sets' }).click();
+      for (const _ of [1, 2, 3, 4]) await squat.getByRole('button', { name: 'More sets' }).click();
       await type(squat.getByLabel(/^Target weight:/), '102,25');
       await type(squat.getByLabel(/^Target reps:/), '5');
       await done(squat);
@@ -263,7 +262,6 @@ for (const unit of ['lb', 'kg'] as const) {
       const server = await household(page, unit);
       await newRoutine(page, 'Zorp Suggest', [BENCH]);
       const bench = await openStep(page, BENCH);
-      await bench.getByRole('button', { name: /^Add your targets/ }).click();
       await type(bench.getByLabel(/^Target weight:/), '61.25');
       await type(bench.getByLabel(/^Target reps:/), '8');
       await bench.getByRole('button', { name: 'Fewer sets' }).click();
@@ -334,7 +332,7 @@ for (const unit of ['lb', 'kg'] as const) {
         }
         owned[size] = i % 4;
       }
-      await page.getByRole('button', { name: 'Save plates' }).click();
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(page.getByRole('button', { name: /Household.s plates/ })).toContainText('What we own');
       await page.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -374,7 +372,6 @@ test('numbers saved in pounds stay in pounds when the household moves to kilos a
   let server = await household(page, 'lb');
   await newRoutine(page, 'Zorp Units', [BENCH]);
   const bench = await openStep(page, BENCH);
-  await bench.getByRole('button', { name: /^Add your targets/ }).click();
   await type(bench.getByLabel(/^Target weight:/), '102.5');
   await type(bench.getByLabel(/^Target reps:/), '8');
   await done(bench);

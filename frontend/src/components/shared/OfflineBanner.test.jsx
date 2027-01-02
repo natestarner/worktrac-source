@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
-import { LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
+import { END_WORKOUT_MUTATION_KEY, LOG_SET_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { useAuth } from '../../context/AuthContext';
 import { useExercises } from '../../hooks/useExercises';
 import { logLiveSet } from '../../api/sets';
@@ -152,6 +152,20 @@ describe('OfflineBanner', () => {
 
       await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0));
       await waitFor(() => expect(screen.queryByRole('button', { name: /waiting to sync/ })).not.toBeInTheDocument());
+    });
+
+    it('keeps the end of a workout when the rest is cleared, and says so', async () => {
+      const { queryClient } = await openOutboxWithOneQueuedSet();
+      act(() => {
+        dispatchDurableWrite(queryClient, END_WORKOUT_MUTATION_KEY, { personId: 7, endedAt: '2026-12-30T12:00:00Z' });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Clear all queued changes' }));
+      expect(await screen.findByRole('heading', { name: 'Discard 1 unsynced change?' })).toBeInTheDocument();
+      expect(screen.getByText("It won't be sent, and it can't be recovered. A workout you ended stays ended.")).toBeInTheDocument();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      });
+      await waitFor(() => expect(queryClient.getMutationCache().getAll().map((m) => m.options.mutationKey[0])).toEqual(['endWorkout']));
     });
 
     it('discards just the one item from its own row', async () => {
@@ -369,4 +383,18 @@ describe('OfflineBanner "Go back online" button (manually pinned offline)', () =
       vi.useRealTimers();
     }
   });
+});
+
+it('says a change couldn’t be saved, not that it is syncing, when the server will never take it', async () => {
+  useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }] });
+  useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }] });
+  onlineManager.setOnline(true);
+  logLiveSet.mockRejectedValue(Object.assign(new Error('We couldn’t find that workout.'), { status: 404 }));
+  const { queryClient } = renderBanner();
+  await act(async () => {
+    dispatchLogSet(queryClient, { mode: 'live', personId: 7, exerciseId: 1, weight: 135, reps: 5, unit: 'lb', idempotencyKey: 'k', clientLoggedAt: 't', tempId: 'temp-d' });
+  });
+  fireEvent.click(await screen.findByRole('button', { name: '1 couldn’t be saved' }));
+  expect(screen.queryByText(/Syncing/)).not.toBeInTheDocument();
+  expect(screen.getByText(/These can’t be sent/)).toBeInTheDocument();
 });

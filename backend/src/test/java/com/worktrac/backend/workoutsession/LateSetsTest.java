@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +39,8 @@ class LateSetsTest {
         when(repo.findFirstByPerson_IdAndStartedAtLessThanEqualOrderByStartedAtDesc(anyLong(), any()))
                 .thenAnswer(i -> rows.stream().filter(s -> !s.getStartedAt().isAfter(i.getArgument(1)))
                         .max(Comparator.comparing(WorkoutSession::getStartedAt)));
+        when(repo.findByIdAndPerson_Id(anyLong(), anyLong()))
+                .thenAnswer(i -> Optional.of(rows.get(i.<Long>getArgument(0).intValue())));
         when(repo.save(any())).thenAnswer(i -> {
             rows.add(i.getArgument(0));
             return i.getArgument(0);
@@ -50,6 +53,11 @@ class LateSetsTest {
 
     private WorkoutSession set(Duration afterStart) {
         return service.getOrCreateLiveSession(person, gym.plus(afterStart), null);
+    }
+
+    // As RoutineRunService: the run remembers the workout its first set went into.
+    private Long routineSet(Long run, Duration afterStart) {
+        return (long) rows.indexOf(service.sessionForRoutineSet(person, run, gym.plus(afterStart), null));
     }
 
     private void end(Duration afterStart) {
@@ -74,6 +82,44 @@ class LateSetsTest {
             assertThat(rows.get(0).getStartedAt()).isEqualTo(gym);
             assertThat(rows.get(0).getLastActivityAt()).isEqualTo(gym.plus(Duration.ofMinutes(8)));
         }
+    }
+
+    /** A routine and something else in one workout, all of it arriving the next morning, became two workouts. */
+    @Test
+    void aRoutineAndTheRestOfTheWorkoutStayTogetherHoweverLateTheyArrive() {
+        for (int hoursLate : new int[] {1, 7, 10, 72}) {
+            for (boolean routineFirst : new boolean[] {true, false}) {
+                for (int before = 1; before <= 3; before++) {
+                    rows.clear();
+                    gym = clock.instant();
+                    clock.advance(Duration.ofHours(hoursLate));
+                    Long run = null;
+                    for (int n = 0; n < 6; n++) {
+                        Duration at = Duration.ofMinutes(2L * n);
+                        if (n < before == routineFirst) {
+                            run = routineSet(run, at);
+                        } else {
+                            set(at);
+                        }
+                        screenReads();
+                    }
+                    end(Duration.ofMinutes(20));
+                    assertThat(rows).as("%d hours late, routine first %s, %d", hoursLate, routineFirst, before).hasSize(1);
+                    assertThat(rows.get(0).getStartedAt()).isEqualTo(gym);
+                    assertThat(rows.get(0).getEndedAt()).isEqualTo(gym.plus(Duration.ofMinutes(20)));
+                }
+            }
+        }
+    }
+
+    @Test
+    void aLateRoutineDoesNotJoinAWorkoutSomebodyEnded() {
+        clock.advance(Duration.ofHours(12));
+        set(Duration.ZERO);
+        screenReads();
+        end(Duration.ofMinutes(5));
+        routineSet(null, Duration.ofMinutes(30));
+        assertThat(rows).hasSize(2);
     }
 
     @Test

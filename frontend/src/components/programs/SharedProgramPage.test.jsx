@@ -122,6 +122,11 @@ describe('SharedProgramPage', () => {
     });
   });
 
+  it('goes back to Explore by name when it was opened there', () => {
+    renderAt({ pathname: `/app/shared/program/${CODE}`, state: { from: 'explore' } });
+    expect(screen.getByRole('button', { name: '← Explore' })).toBeInTheDocument();
+  });
+
   it('is the page inside the app once signed in', () => {
     renderAt(`/p/${CODE}`);
     expect(where()).toBe(`/app/shared/program/${CODE}`);
@@ -219,11 +224,15 @@ describe('SharedProgramPage', () => {
     expect(startProgram).not.toHaveBeenCalled();
   });
 
-  it('offers only the person on screen where people are kept apart', async () => {
+  // Nate, 2027-01-01: a trainer gives clients a program. From a link each of them adds it, so they never share one.
+  it('adds and starts it for each of them where people are kept apart', async () => {
     useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }], account: { membersSeeEveryone: false } });
+    addSharedProgram.mockImplementation(async (code, id) => ({ program: { ...COPY, id: id === 7 ? COPY.id : 88 }, alreadyHad: false }));
     renderAt(`/app/shared/program/${CODE}`);
-    press('Start this program');
-    expect(within(await screen.findByRole('dialog')).queryByText('Sam')).not.toBeInTheDocument();
+    await start((sheet) => fireEvent.click(sheet.getByRole('checkbox', { name: 'Sam' })));
+    await waitFor(() => expect(startProgram).toHaveBeenCalledTimes(2));
+    expect(startProgram).toHaveBeenCalledWith(7, COPY.id, expect.objectContaining({ personIds: [7] }));
+    expect(startProgram).toHaveBeenCalledWith(8, 88, expect.objectContaining({ personIds: [8] }));
   });
 
   it('knows a copy by its link, whatever it is called now, and offers what changed since', () => {

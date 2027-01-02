@@ -43,9 +43,11 @@ export default function Button({
   size = 'md',
   fullWidth = false,
   className = '',
+  busy = false, // working on something its click no longer waits for: a save that went on after a question
   ...rest
 }) {
-  const [pending, setPending] = useState(false);
+  const [waiting, setPending] = useState(false);
+  const pending = waiting || busy;
   // What the click guard reads. State alone would let a second click in before the re-render that
   // marks the button pending (the native `disabled` this replaced had the same window).
   const pendingRef = useRef(false);
@@ -77,7 +79,7 @@ export default function Button({
   const handleClick = useCallback(
     (event) => {
       if (!onClick) return;
-      if (pendingRef.current) {
+      if (pendingRef.current || busy) {
         event.preventDefault();
         return;
       }
@@ -98,7 +100,7 @@ export default function Button({
         result.finally(stopPending).catch(() => {});
       }
     },
-    [onClick, setPendingBoth],
+    [onClick, busy, setPendingBoth],
   );
 
   const classes = ['btn', `btn-${variant}`, `btn-${size}`, fullWidth && 'btn-full', 'pressable', className]

@@ -499,6 +499,10 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
   const weightLabel = nameOfWeight(line.timed ? LOAD_BODYWEIGHT : loadTypeOf(exercise), unit);
   const timeRow = rounds.find((r) => r.index === timeFor);
 
+  // A number typed for a round that is off says they did it: kept in a box that then saved nothing, it was dropped
+  // without a word. The check beside it still turns it off.
+  const typed = (row, patch, value) => onChange([row.index], value > 0 && !row.ticked ? { ...patch, ticked: true } : patch);
+
   function weightField(row, ariaLabel) {
     const missing = row ? needsWeight(row) : open.some(needsWeight);
     return (
@@ -508,7 +512,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           value={row ? row.weight : (open[0]?.weight ?? null)}
           decimal
           allowZero
-          onCommit={(weight) => (row ? onChange([row.index], { weight }) : onEveryWeight(weight))}
+          onCommit={(weight) => (row ? typed(row, { weight }, weight) : onEveryWeight(weight))}
         />
       </span>
     );
@@ -522,7 +526,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           ariaLabel={ariaLabel}
           value={row.reps}
           allowZero
-          onCommit={(reps) => onChange([row.index], { reps })}
+          onCommit={(reps) => typed(row, { reps }, reps)}
         />
       </span>
     );
@@ -664,7 +668,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
         );
       })}
 
-      {line.timed && (
+      {line.timed && open.some((row) => row.countdown) && (
         <p className="routine-step-hint">A countdown counts as held for its whole time. Stopped early? Lower it here.</p>
       )}
 
@@ -688,7 +692,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
         <DurationPickerSheet
           title="Time"
           valueSeconds={shownSeconds(timeRow)}
-          onChange={(seconds) => onChange([timeRow.index], { seconds: seconds || null })}
+          onChange={(seconds) => typed(timeRow, { seconds: seconds || null }, seconds)}
           onClose={() => setTimeFor(null)}
         />
       )}

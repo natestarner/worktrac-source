@@ -111,8 +111,8 @@ logged with no session id, then the first's response landing. The second set was
 first ("Set 1" on the wrong row), and since record badges fold in display order it took the first
 set's records too (`parity-record-badges.spec.ts` in lie-fi/hard-offline, ~1 run in 3). Pending rows
 are timed by `clientLoggedAt` and synced rows by `createdAt`, which the server takes from that same
-`clientLoggedAt` for a live set, so both are one device clock. A synced row with no time (onMutate's
-optimistic row) is never taken ahead of a pending one, so the old order is what you get wherever a
+`clientLoggedAt` for a live set, so both are one device clock. onMutate's optimistic row takes its
+waiting save's `clientLoggedAt`; a row with no time at all is never taken ahead of a pending one, so the old order is what you get wherever a
 time is missing. Pinned by `ExerciseDetail.test.jsx`'s "places a queued set AFTER a synced set".
 
 ## Anything derived from `history` must also fold in the unsynced sets on screen
@@ -789,6 +789,9 @@ opened**. Here nothing moves.
   - **The tour opens its exercise by navigating to its route** and restores the snapshot's path;
     the draft is written in the same handler, and the navigation renders after it.
   - History's "← Back to {exercise}" is `useGoBack()`, so it returns to the exercise's entry.
+    **After an edit it can't be**: the editing page is in between. A day opened from a program or from Trends
+    (`historyDates.backPath`) is remembered with the edit (`editingFrom`), and Done opens that day again with a link
+    straight to that page (test-2.6, PRG-F5).
   - Pinned by `LogTab.test.jsx`'s "Back from an exercise" block and routine tests,
     `AppShell.test.jsx` (relaunch), `AppStateContext.test.js` (`lastLogPath`), `searchRoute.test.js`
     and `keyboard-scroll.spec.ts`; each rule was verified red on its own.

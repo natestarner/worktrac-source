@@ -33,6 +33,11 @@ describe('DeleteAccountModal', () => {
   });
   afterEach(() => onlineManager.setOnline(true));
 
+  it('opens at its warning, not at the box under it', () => {
+    render(<DeleteAccountModal onClose={vi.fn()} />);
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
   // BOTH fields are required. Typing DELETE proves intent; the password proves identity. The
   // bearer token that got them this far is valid for 30 days and cannot be revoked, so it is a weak
   // thing to hang an irreversible, unrecoverable action on by itself.
@@ -69,7 +74,7 @@ describe('DeleteAccountModal', () => {
 
     await waitFor(() => expect(deleteAccount).toHaveBeenCalledWith('DELETE', 'password123'));
     expect(logout).toHaveBeenCalled();
-    expect(navigateMock).toHaveBeenCalledWith('/login');
+    expect(navigateMock).toHaveBeenCalledWith('/login', { state: { message: 'Your account was deleted.' } });
   });
 
   it('shows an inline error and does not log out or navigate when the request fails', async () => {

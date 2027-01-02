@@ -73,8 +73,30 @@ export function buildFamily(feeds, { zone, now }) {
       }
     }
   });
-  const groups = [...byKey.values()].filter((g) => g.members.length >= 2).sort((a, b) => a.ms - b.ms);
+  const groups = [...byKey.values()].flatMap(onTheirDays).filter((g) => g.members.length >= 2).sort((a, b) => a.ms - b.ms);
   return { people, groups };
+}
+
+// One of them moved to another day afterwards wasn't there on the first: each is then on their own day. Close in time
+// is one occasion, though the date changed at midnight between two of them.
+const ONE_OCCASION_MS = 6 * 3600000;
+function onTheirDays(group) {
+  const parts = [];
+  for (const member of [...group.members].sort((a, b) => a.workout.ms - b.workout.ms)) {
+    const near = parts[parts.length - 1];
+    const last = near?.[near.length - 1].workout;
+    if (last && (last.day === member.workout.day || member.workout.ms - last.ms <= ONE_OCCASION_MS)) near.push(member);
+    else parts.push([member]);
+  }
+  if (parts.length < 2) return [group];
+  return parts.map((part, i) => ({
+    ...group,
+    key: `${group.key}-${i}`,
+    members: group.members.filter((m) => part.includes(m)),
+    seconds: Math.max(...part.map((m) => Number(m.run.seconds) || 0)),
+    ms: part[0].workout.ms,
+    day: part[0].workout.day,
+  }));
 }
 
 // The routines done in a workout. History says so for a workout it holds. The workout in progress is this

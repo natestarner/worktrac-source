@@ -96,7 +96,11 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
     points,
     done,
     // Over everything held here, whatever the period, as its records are.
-    workoutCount: workouts.size,
+    // A day with only a warm-up is no workout of it in any other total, so not here either.
+    workoutCount: [...workouts.values()].filter((point) => point.allSets > 0).length,
+    // Every day it is in History, those included.
+    daysDone: workouts.size,
+    setCount: exercise.workingSets,
     longestDistance: exercise.longestDistance,
     bestPace: exercise.bestPace,
     totalDistance: [...workouts.values()]

@@ -196,6 +196,8 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "My Legs");
         JsonNode inside = routineById(natePersonId, own);
         assertThat(inside.get("listedRoutineId").asLong()).isEqualTo(legs);
+        assertThat(inside.get("editedInProgram").asBoolean()).isTrue();
+        assertThat(routineById(natePersonId, gym.get("workouts").get(0).get("routineId").asLong()).get("editedInProgram").asBoolean()).isFalse();
         assertThat(inside.get("programId").asLong()).isEqualTo(home.get("id").asLong());
 
         send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null).andExpect(status().isNoContent());
@@ -226,6 +228,37 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(texts(targets, "stepId")).isEqualTo(texts(inside.get("exercises"), "id"));
         assertThat(routineById(natePersonId, legs).get("exercises")).hasSize(1);
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+    }
+
+    // Nate, 2026-12-31: "why would it ever be hidden?" The changed version and the person's own can both be in a program.
+    @Test
+    @DisplayName("a routine changed in the program and the person's own can both be in it, in one save and in a later one")
+    void bothVersions() throws Exception {
+        long exercise = json(send(HttpMethod.GET, nate, "/api/exercises", null)).get(0).get("id").asLong();
+        long step = routineById(natePersonId, legs).get("exercises").get(0).get("id").asLong();
+        Map<String, Object> changes = Map.of("name", "Short Legs", "exercises", List.of(Map.of("id", step, "exerciseId", exercise)));
+        Map<String, Object> request = new HashMap<>(program("Plan", 1, row(1, legs), row(2, -5), row(3, -5)));
+        request.put("routines", List.of(Map.of("routineId", legs, "changes", changes), Map.of("routineId", legs, "namedAs", -5)));
+
+        JsonNode made = ok(send(HttpMethod.POST, nate, programs(natePersonId), request));
+
+        assertThat(texts(made.get("workouts"), "name")).containsExactly("Short Legs", "Legs", "Legs");
+        List<String> ids = texts(made.get("workouts"), "routineId");
+        assertThat(ids.get(1)).isEqualTo(ids.get(2)).isNotEqualTo(ids.get(0)).isNotEqualTo(legs + "");
+
+        // Later, the changed one's workout becomes the person's own, and keeps its place and what was done in it.
+        long first = made.get("workouts").get(0).get("id").asLong();
+        Map<String, Object> later = new HashMap<>(program("Plan", 1, row(1, -9, first),
+                row(2, Long.parseLong(ids.get(0)), made.get("workouts").get(1).get("id").asLong())));
+        later.put("routines", List.of(Map.of("routineId", legs, "namedAs", -9)));
+        JsonNode saved = ok(send(HttpMethod.PUT, nate, program(natePersonId, made), later));
+
+        assertThat(texts(saved.get("workouts"), "name")).containsExactly("Legs", "Short Legs");
+        assertThat(saved.get("workouts").get(0).get("id").asLong()).isEqualTo(first);
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+
+        Map<String, Object> unknown = program("Plan", 1, row(1, -3));
+        send(HttpMethod.POST, nate, programs(natePersonId), unknown).andExpect(status().isNotFound());
     }
 
     // Nate's test copy, 2026-12-30: "have to keep their place, ticks and history when they get their own copies".
@@ -295,6 +328,27 @@ class ProgramTest extends AbstractIntegrationTest {
         send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null).andExpect(status().isNoContent());
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push");
         assertThat(open(nate, natePersonId, home).get("mine").get("entries")).hasSize(2);
+    }
+
+    // 2.7's end user test, GAP-F4: its step stayed behind, with no boxes and no word why.
+    @Test
+    @DisplayName("an exercise of your own can't be deleted while a routine or a program has it, and the refusal names them")
+    void exerciseInUse() throws Exception {
+        long row = ok(send(HttpMethod.POST, nate, "/api/exercises", Map.of("name", "Band Row"))).get("id").asLong();
+        long push = ok(send(HttpMethod.POST, nate, "/api/exercises", Map.of("name", "Band Push"))).get("id").asLong();
+        long day = ok(send(HttpMethod.POST, nate, "/api/people/" + natePersonId + "/routines", Map.of("name", "Band Day",
+                "exercises", List.of(Map.of("exerciseId", push, "alternatives", List.of(Map.of("exerciseId", row)))))))
+                .get("id").asLong();
+        JsonNode plan = ok(send(HttpMethod.POST, nate, programs(natePersonId), program("Band Plan", 1, row(1, day))));
+
+        String exercise = "/api/exercises/" + row;
+        assertThat(message(send(HttpMethod.DELETE, nate, exercise, null).andExpect(status().isConflict())))
+                .isEqualTo("Band Row is in Band Day and Band Plan. Take it out there first.");
+        send(HttpMethod.DELETE, nate, routine(natePersonId, day), null).andExpect(status().isNoContent());
+        assertThat(message(send(HttpMethod.DELETE, nate, exercise, null).andExpect(status().isConflict())))
+                .isEqualTo("Band Row is in Band Plan. Take it out there first.");
+        send(HttpMethod.DELETE, nate, program(natePersonId, plan), null).andExpect(status().isNoContent());
+        send(HttpMethod.DELETE, nate, exercise, null).andExpect(status().isNoContent());
     }
 
     @Test
@@ -412,6 +466,21 @@ class ProgramTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("somebody already in the program keeps their place when another person starts it with them ticked")
+    void keepsTheirPlace() throws Exception {
+        JsonNode made = make("Plan");
+        start(nate, natePersonId, made, Map.of("personIds", List.of(natePersonId, samPersonId)));
+        done(nate, samPersonId, made, 0);
+        done(nate, natePersonId, made, 0);
+
+        start(nate, natePersonId, made, Map.of("personIds", List.of(natePersonId, samPersonId),
+                "startAt", Map.of("lap", 1, "week", 1)));
+
+        assertThat(texts(open(nate, samPersonId, made).get("mine").get("entries"), "kind")).containsExactly("DONE");
+        assertThat(texts(open(nate, natePersonId, made).get("mine").get("entries"), "kind")).containsExactly("DONE", "GO_TO");
+    }
+
+    @Test
     @DisplayName("a second person makes the program and its routines Family, each with their own progress")
     void together() throws Exception {
         JsonNode made = ok(send(HttpMethod.POST, nate, programs(samPersonId),
@@ -525,6 +594,62 @@ class ProgramTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a routine on the list counts the times it was done in a program, which keeps them when it is deleted")
+    void countsOnTheListedRoutine() throws Exception {
+        doRoutine(nate, natePersonId, key(), legs, null, null);
+        doRoutine(nate, natePersonId, key(), legs, null, null);
+        JsonNode made = make("Plan");
+        long copy = made.get("workouts").get(0).get("routineId").asLong();
+        // Changed in the program only.
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, copy), steps("Legs, heavy")));
+        start(nate, natePersonId, made, Map.of());
+        assertThat(routineById(natePersonId, copy).get("timesDone").asInt()).isEqualTo(2);
+
+        String key = key();
+        doRoutine(nate, natePersonId, key, copy, made.get("workouts").get(0).get("id").asLong(), 1);
+
+        for (long id : List.of(legs, copy)) {
+            assertThat(routineById(natePersonId, id).get("timesDone").asInt()).isEqualTo(3);
+            assertThat(routineById(natePersonId, id).get("lastRunKey").asText()).isEqualTo(key);
+        }
+        assertThat(routineById(natePersonId, push).get("timesDone").asInt()).isZero();
+        JsonNode report = ok(send(HttpMethod.GET, nate, routine(natePersonId, legs) + "/report", null));
+        assertThat(report.get("timesDone").asInt()).isEqualTo(3);
+
+        end(key);
+        List<Map<String, Object>> months = historyMonths(natePersonId);
+        send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
+        assertThat(routineById(natePersonId, legs).get("timesDone").asInt()).isEqualTo(3);
+        // A device that holds the month hears that the workout's routine is another.
+        assertThat(historyMonths(natePersonId)).isNotEqualTo(months);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_runs WHERE person_id = ? AND routine_id = ?", Integer.class,
+                natePersonId, legs)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("so do the times done in a routine taken out of the program, and nobody else's are touched")
+    void countsWhenTakenOut() throws Exception {
+        JsonNode made = make("Plan");
+        long copy = made.get("workouts").get(0).get("routineId").asLong();
+        long kept = made.get("workouts").get(1).get("routineId").asLong();
+        for (long id : List.of(copy, kept)) {
+            String key = key();
+            doRoutine(nate, natePersonId, key, id, null, null);
+            end(key);
+        }
+        long franLegs = routine(fran, franPersonId, "Legs");
+        doRoutine(fran, franPersonId, key(), franLegs, null, null);
+
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made),
+                program("Plan", 1, row(1, kept, made.get("workouts").get(1).get("id").asLong()))));
+
+        assertThat(routineById(natePersonId, legs).get("timesDone").asInt()).isEqualTo(1);
+        assertThat(routineById(natePersonId, push).get("timesDone").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routine_runs WHERE routine_id = ?", Integer.class, kept)).isEqualTo(1);
+        assertThat(routines(fran, franPersonId).get(0).get("timesDone").asInt()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("an app that sends no week gets the workout's own, and a routine done on its own names no program")
     void inHistoryWithoutAWeek() throws Exception {
         JsonNode made = make("Plan");
@@ -545,6 +670,79 @@ class ProgramTest extends AbstractIntegrationTest {
         doRoutine(sam, samPersonId, key(), routine(sam, samPersonId, "Legs"), workout, 1);
         assertThat(runs(fran, franPersonId)).containsExactly(Map.of());
         assertThat(runs(sam, samPersonId)).containsExactly(Map.of());
+    }
+
+    @Test
+    @DisplayName("a duplicate has its own copy of every routine, this person's weeks of their own, and nothing done")
+    void duplicates() throws Exception {
+        JsonNode made = make("Strong at Home");
+        JsonNode first = made.get("workouts").get(0);
+        long own = first.get("routineId").asLong();
+        long step = routineById(natePersonId, own).get("exercises").get(0).get("id").asLong();
+        Map<String, Object> withTargets = new HashMap<>(row(1, own, first.get("id").asLong()));
+        withTargets.put("targets", List.of(Map.of("stepId", step, "targetReps", 7)));
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made),
+                program("Strong at Home", 1, withTargets, row(2, made.get("workouts").get(1).get("routineId").asLong()))));
+        start(nate, natePersonId, made, Map.of());
+
+        withTargets.remove("id");
+        Map<String, Object> body = new HashMap<>(program("Strong at Home (copy)", 1, withTargets, row(2, own)));
+        // Another program's routines can't be named by themselves.
+        send(HttpMethod.POST, nate, programs(natePersonId), body).andExpect(status().isNotFound());
+        body.put("copyOf", made.get("id").asLong());
+        JsonNode copy = ok(send(HttpMethod.POST, nate, programs(natePersonId), body));
+
+        assertThat(copy.get("mine").isNull()).isTrue();
+        long copied = copy.get("workouts").get(0).get("routineId").asLong();
+        assertThat(copied).isNotEqualTo(own).isEqualTo(copy.get("workouts").get(1).get("routineId").asLong());
+        JsonNode routine = routineById(natePersonId, copied);
+        assertThat(routine.get("listedRoutineId").asLong()).isEqualTo(legs);
+        JsonNode target = copy.get("workouts").get(0).get("targets").get(0);
+        assertThat(target.get("stepId").asLong()).isEqualTo(routine.get("exercises").get(0).get("id").asLong()).isNotEqualTo(step);
+        assertThat(target.get("targetReps").asInt()).isEqualTo(7);
+
+        // Nobody who can't see it can copy it.
+        send(HttpMethod.POST, fran, programs(franPersonId), body).andExpect(status().isNotFound());
+        send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
+        assertThat(texts(open(nate, natePersonId, copy).get("workouts"), "name")).containsExactly("Legs", "Legs");
+    }
+
+    // ── While somebody is doing it ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("nobody changes or deletes a routine, or the program it is in, while somebody is doing it")
+    void notWhileSomebodyIsDoingIt() throws Exception {
+        JsonNode made = make("Strong at Home");
+        long own = made.get("workouts").get(0).get("routineId").asLong();
+        String key = key();
+        doRoutine(nate, natePersonId, key, own, made.get("workouts").get(0).get("id").asLong(), 1);
+
+        String doing = "You're doing Legs now. You can ";
+        assertThat(message(send(HttpMethod.PUT, nate, routine(natePersonId, own), steps("Legs")).andExpect(status().isConflict())))
+                .isEqualTo(doing + "change it once you've finished.");
+        assertThat(message(send(HttpMethod.PUT, nate, program(natePersonId, made), program("Renamed", 1, row(1, legs)))
+                .andExpect(status().isConflict()))).isEqualTo(doing + "change the program once you've finished.");
+        assertThat(message(send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isConflict())))
+                .isEqualTo(doing + "delete the program once you've finished.");
+        // Another routine is nobody's business, nor is the one on the Routines list that this came from.
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, legs), steps("Legs")));
+
+        send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routine-runs/" + key + "/end", Map.of())
+                .andExpect(status().isNoContent());
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made), program("Renamed", 1, row(1, legs))));
+    }
+
+    @Test
+    @DisplayName("somebody else is named, and a workout nobody ended holds nothing once it is over")
+    void namesWhoIsDoingIt() throws Exception {
+        long sams = routine(nate, samPersonId, "Sam's Day");
+        doRoutine(sam, samPersonId, key(), sams, null, null);
+
+        assertThat(refusedDelete(nate, samPersonId, sams))
+                .isEqualTo("Sam is doing Legs now. You can delete it once Sam has finished.");
+
+        jdbc.update("UPDATE workout_sessions SET last_activity_at = DATEADD(HOUR, -9, last_activity_at) WHERE person_id = ?", samPersonId);
+        send(HttpMethod.DELETE, nate, routine(samPersonId, sams), null).andExpect(status().isNoContent());
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
@@ -573,6 +771,15 @@ class ProgramTest extends AbstractIntegrationTest {
             }
         }
         return programs;
+    }
+
+    private void end(String key) throws Exception {
+        send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routine-runs/" + key + "/end", Map.of())
+                .andExpect(status().isNoContent());
+    }
+
+    private List<Map<String, Object>> historyMonths(long personId) {
+        return jdbc.queryForList("SELECT id, CAST(row_version AS BIGINT) AS v FROM workout_sessions WHERE person_id = ? ORDER BY id", personId);
     }
 
     /** As a program was saved before 2026-12-30: naming the routines on the Routines list, with none of its own. */

@@ -21,7 +21,7 @@ export default function MoreOptions({ unused, tagsHint, onAddCircuit, onAddTo, o
             {unused.circuit && (
               <Option
                 title={SUPERSET_OR_CIRCUIT}
-                hint="Go around two or more exercises"
+                hint="Repeat two or more exercises in a row"
                 onClick={() => {
                   setOpen(false);
                   onAddCircuit();

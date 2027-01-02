@@ -128,8 +128,10 @@ public class StatsService {
             }
         }
         // A lone earlier session is a baseline, not a record -- no "best" to show beside it. An assisted
-        // machine never has one: more help makes more reps easy.
-        BestVolumeSessionDto bestVolumeSession = volumeByOtherSession.size() < 2 || all.get(0).isAssisted() ? null
+        // machine never has one: more help makes more reps easy. Nor is there one while every earlier session counts 0,
+        // bodyweight pull-ups before the first with weight: the first of them was called the best.
+        BestVolumeSessionDto bestVolumeSession = volumeByOtherSession.size() < 2 || all.get(0).isAssisted()
+                || bestSessionVolume == null || bestSessionVolume.signum() <= 0 ? null
                 : buildBestVolumeSession(all, bestVolumeSessionId);
         BigDecimal legacyBestSessionVolumeLb = loadVolumeByOtherSession.values().stream()
                 .max(BigDecimal::compareTo)
@@ -290,7 +292,9 @@ public class StatsService {
         Map<Long, List<WorkoutSet>> setsBySession = new LinkedHashMap<>();
 
         for (WorkoutSet s : sets) {
-            if (heaviest == null || isBetter(setMeasures.weightLb(s), reps(s), setMeasures.weightLb(heaviest), reps(heaviest))) {
+            // On a hold this is "Heaviest load held", so a tie is the longer hold, as in getExerciseRecords.
+            if (heaviest == null || isBetter(setMeasures.weightLb(s), durationTracked ? secondsHeld(s) : reps(s),
+                    setMeasures.weightLb(heaviest), durationTracked ? secondsHeld(heaviest) : reps(heaviest))) {
                 heaviest = s;
             }
             if (bestSetVolume == null || isBetter(setVolumeLb(s), setMeasures.weightLb(s),
@@ -933,6 +937,10 @@ public class StatsService {
 
     private BigDecimal reps(WorkoutSet set) {
         return BigDecimal.valueOf(set.getReps());
+    }
+
+    private BigDecimal secondsHeld(WorkoutSet set) {
+        return set.getDurationSeconds() == null ? BigDecimal.ZERO : BigDecimal.valueOf(set.getDurationSeconds());
     }
 
     private BigDecimal setVolumeLb(WorkoutSet set) {

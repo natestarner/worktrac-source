@@ -95,7 +95,7 @@ describe('a routine’s page on Trends', () => {
     renderPage();
     fireEvent.click(times().getByRole('button', { name: 'Week of Dec 14: 1 time' }));
     fireEvent.click(times().getByRole('button', { name: 'Week of Dec 14 once' }));
-    expect(whereabouts()).toEqual({ pathname: '/app/history', state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Push Day' } } });
+    expect(whereabouts()).toEqual({ pathname: '/app/history', state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Push Day', backPath: '/app/trends/routine/3' } } });
   });
 
   it('opens an exercise’s own page, one of its workouts, and the routine', () => {
@@ -241,4 +241,12 @@ describe('Who has it', () => {
     await waitFor(() => expect(getRoutineReport).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('region', { name: 'Who has it' })).not.toBeInTheDocument();
   });
+});
+
+// Nate, 2027-01-01: the routine and what a program made of it are one number, whichever of the two is opened.
+it.each([[3, 'Push Day'], [30, 'Push Day, heavy']])('counts the times done in a program too, opened as routine %i', (id, name) => {
+  const copy = { ...PUSH, id: 30, name: 'Push Day, heavy', programId: 9, listedRoutineId: 3 };
+  renderPage({ id, routines: [PUSH, LEGS, copy], runs: { ...RUNS, 1: [routineRun(30, 'Push Day, heavy')] } });
+  expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+  expect(times().getByText('3')).toBeInTheDocument();
 });

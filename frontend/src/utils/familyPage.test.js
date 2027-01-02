@@ -40,6 +40,14 @@ describe('buildFamily', () => {
     expect(family(feed(DAD, { 3: bench() }, { 3: [run('with-someone-else')] }), feed(SAM, { 3: bench() })).groups).toEqual([]);
   });
 
+  it('stops calling it together once one of them is moved to another day, and keeps those still on it', () => {
+    const [dad, sam, lily] = [DAD, SAM, LILY];
+    const on = (person, ago) => feed(person, { [ago]: bench() }, { [ago]: [run('g')] });
+    expect(family(on(dad, 3), on(sam, 5)).groups).toEqual([]);
+    const { groups } = family(on(dad, 3), on(sam, 5), on(lily, 3));
+    expect(groups.map((g) => g.members.map((m) => m.person.name))).toEqual([['Dad', 'Lily']]);
+  });
+
   it('takes the longest anyone was in it as its length, never the sum', () => {
     expect(family(...together([DAD, SAM, LILY], 3, { seconds: [1800, 2400, 2000] })).groups[0].seconds).toBe(2400);
   });

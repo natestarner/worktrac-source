@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
 import { confirmEmail as apiConfirmEmail, login as apiLogin, me as apiMe, register as apiRegister } from '../api/auth';
-import { getAuthToken, setAuthToken } from '../api/client';
+import { getAuthToken, setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { confirmEmailChange as apiConfirmEmailChange } from '../api/emailChange';
 import { clearOutboxMutations, flushOutbox } from '../lib/queryClient';
 import { __resetOutboxScopeForTests, setOutboxScope } from '../lib/outboxPersistence';
@@ -235,4 +235,19 @@ describe('AuthContext.confirmEmailChange', () => {
     await waitFor(() => expect(screen.getByTestId('email').textContent).toBe('alex.new@example.com'));
     expect(screen.getByTestId('status').textContent).toBe('authenticated');
   });
+});
+
+// A child whose login was taken away landed on Sign in with no word why.
+it.each([
+  ['a member', 'MEMBER', /^You were signed out\. Ask the person who runs your household/],
+  ['the owner', 'OWNER', /^$/],
+])('says why when %s is signed out by the server', async (_, accountRole, words) => {
+  getAuthToken.mockReturnValue('tok');
+  apiMe.mockResolvedValue({ user: { email: 'sam@example.com' }, account: { id: 1 }, people: [{ id: 1 }], membership: { accountRole } });
+  const Where = () => <output data-testid="message">{useLocation().state?.message ?? ''}</output>;
+  render(<MemoryRouter><AuthProvider><Harness /><Where /></AuthProvider></MemoryRouter>);
+  await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('authenticated'));
+  act(() => setUnauthorizedHandler.mock.calls.at(-1)[0]());
+  await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('unauthenticated'));
+  expect(screen.getByTestId('message').textContent).toMatch(words);
 });

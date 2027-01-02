@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { targetIn } from '../../utils/formulas';
 import { stepTargetText, countsSets, groupsOf, isTimedRoutine, roundsAt, targetFieldsFor, timedTargetText } from '../../utils/timedSteps';
 import { withWeekTargets } from '../../utils/programNumbers';
 import { writtenStep } from '../../utils/stepAlternatives';
@@ -16,7 +17,7 @@ import {
 } from '../routines/routineDraft';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
-import { MenuRow } from './ProgramSheets';
+import MenuRow from './MenuRow';
 
 // One workout's own targets in the program's builder: the routine's exercises with what they aim for that week,
 // and each one's boxes a tap away, the routine builder's own (StepTargets.jsx). A step is this week's own as soon as
@@ -53,7 +54,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
     const fields = targetFieldsFor(exerciseOf(row.exerciseId) ?? {});
     return fields.weight || fields.reps || (!timed && roundsAt(draft, row) < 2);
   };
-  const text = (row) => (timed ? timedTargetText : stepTargetText)(aimedRow(row), exerciseOf(row.exerciseId), roundsAt(draft, row));
+  const text = (row) => (timed ? timedTargetText : stepTargetText)(targetIn(aimedRow(row), defaultUnit), exerciseOf(row.exerciseId), roundsAt(draft, row));
 
   const isThisWeeks = (row) => changed.has(row.stepId) || (planned.has(row.stepId) && aimedRow(row).planTarget === true);
 
@@ -91,7 +92,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
                 setOpenKey(null);
               }}
             >
-              {planned.has(open.stepId) ? 'Same as the program' : 'Same as the routine'}
+              {planned.has(open.stepId) ? 'Use the program’s numbers' : 'Use the routine’s numbers'}
             </Button>
           )}
           <Button variant="primary" className="step-editor-done" onClick={() => setOpenKey(null)}>
@@ -114,6 +115,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
                 {[text(row) ?? 'No target', isThisWeeks(row) && 'only this week'].filter(Boolean).join(', ')}
               </span>
             }
+            opens
             onClick={() => setOpenKey(row.key)}
           />
         ))}
@@ -121,7 +123,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, plan
       <div className="step-editor-buttons">
         {changed.size > 0 && (
           <Button variant="secondary" onClick={() => reset()}>
-            {planned.size > 0 ? 'Same as the program' : 'Same as the routine'}
+            {planned.size > 0 ? 'Use the program’s numbers' : 'Use the routine’s numbers'}
           </Button>
         )}
         <Button variant="primary" className="step-editor-done" onClick={onClose}>

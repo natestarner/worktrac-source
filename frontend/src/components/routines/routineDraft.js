@@ -374,9 +374,14 @@ export function isDraftDirty(draft) {
 }
 
 // Whether the routine, as it is now, still is what this draft was made from. Changed on another device meanwhile,
-// saving the draft would put those changes back without a word.
+// saving the draft would put those changes back without a word. Not when it already is what this would save: a save
+// that arrived while its answer was lost asked about the person's own. Tags an older app never read aren't compared.
 export function changedSinceOpened(draft, routine) {
-  return isDraftDirty({ ...draftFromRoutine(routine), base: draft.base });
+  const now = draftFromRoutine(routine);
+  if (draft.base?.tags === undefined) delete now.tags;
+  if (draft.base?.suggestedTagOff === undefined) delete now.suggestedTagOff;
+  const mine = { ...draft, name: draft.name.trim(), steps: stepsOf(draft.rows, draft) };
+  return isDraftDirty({ ...now, base: draft.base }) && isDraftDirty({ ...now, base: mine });
 }
 
 export function setDraftName(draft, name) {
@@ -487,7 +492,7 @@ export function asOwn(row) {
 const targetFieldsIn = ({ targetWeight = null, targetReps = null, targetRepsMax, targetUnit = null }) => ({ targetWeight, targetReps, targetRepsMax, targetUnit });
 const saysReps = (patch) => patch.targetReps !== undefined || patch.targetRepsMax !== undefined;
 
-// One step's own target, for every round. A weight with no unit takes the one given (the account's
+// One step's own target, for every round. A typed weight is in the unit given (the account's
 // default); a cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set). Typing
 // it is choosing it for every round, so targets the switch had parked are gone.
 export function setRowTarget(draft, key, { targetWeight, targetReps, targetRepsMax }, defaultUnit) {
@@ -503,7 +508,7 @@ export function setRowTarget(draft, key, { targetWeight, targetReps, targetRepsM
         targetWeight: weight,
         targetReps: reps,
         targetRepsMax: targetRepsMax === undefined ? r.targetRepsMax : targetRepsMax,
-        targetUnit: weight == null ? null : (r.targetUnit ?? defaultUnit ?? 'lb'),
+        targetUnit: weight == null ? null : targetWeight === undefined ? (r.targetUnit ?? defaultUnit ?? 'lb') : typedUnit(r, defaultUnit),
         sameTargetSets: null,
         carriedTargets: false,
       };
@@ -511,10 +516,13 @@ export function setRowTarget(draft, key, { targetWeight, targetReps, targetRepsM
   };
 }
 
-// The unit a step's targets are in: the one they were written in, else the account's default.
-export function targetUnitOf(row, defaultUnit) {
-  return row.targetUnit ?? row.targetSets?.find((t) => t.targetUnit)?.targetUnit ?? defaultUnit ?? 'lb';
+// The unit a step's targets were written in.
+export function targetUnitOf(row) {
+  return row.targetUnit ?? row.targetSets?.find((t) => t.targetUnit)?.targetUnit ?? 'lb';
 }
+
+// A weight typed now is in the unit the boxes show: the account's (StepTargets.jsx).
+const typedUnit = (row, defaultUnit) => defaultUnit ?? targetUnitOf(row);
 
 // The targets a step's sheet draws a line each for, or null where one is for all of them.
 export function splitTargets(row, draft) {
@@ -590,11 +598,11 @@ export function setRowRoundTarget(draft, key, index, patch, defaultUnit) {
       if (row.key !== key || !aimed.targetSets) return row;
       // A weight alone leaves the reps the plan's, though it differs by set and the person's own didn't.
       const r = saysReps(patch) ? asOwn(row) : { ...row, targetSets: row.targetSets ?? [targetFieldsIn(row)] };
-      const unit = targetUnitOf(r, defaultUnit);
+      const unit = typedUnit(r, defaultUnit);
       const targetSets = padded(r.targetSets, listLength(aimed, draft)).map((t, i) => {
         if (i !== index) return t;
         const next = { ...t, ...patch };
-        return { ...next, targetUnit: next.targetWeight == null ? null : unit };
+        return { ...next, targetUnit: next.targetWeight == null ? null : patch.targetWeight === undefined ? (t.targetUnit ?? unit) : unit };
       });
       return { ...r, ...(index === 0 ? targetSets[0] : null), targetSets, carriedTargets: false };
     }),

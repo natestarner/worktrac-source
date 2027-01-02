@@ -6,10 +6,10 @@ import { SEGMENT, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
-import { IconCheck, IconPause, IconPlay } from '../shared/icons';
+import { IconCheck, IconLock, IconPause, IconPlay } from '../shared/icons';
 import { allChecked, clockText, nowTitle, placeShort, stepLine, targetText } from './playText';
 import PersonCircle from '../shared/PersonCircle';
-import { usePlayPeople } from './playPeople';
+import { usePlayPeople, useSomebodyElsesRun } from './playPeople';
 import PartsBar from './PartsBar';
 
 // The mini player (phase 4, reworked from the player hand-off, Dec 10, and slimmed in Duet loop 4,
@@ -31,6 +31,8 @@ import PartsBar from './PartsBar';
 // On a phone FOLLOWING someone else's run (phase 6) it has no button at all: every control there is
 // the starter's, and a Pause that did nothing was the one Duet found (Dec 16). Leave is in the player.
 //
+// Somebody else's (they aren't the person on screen): their circle in the picture's place and their name first.
+//
 // Waiting for its review, it says so: the name, "Finished 4:12 PM · not saved yet" (or "Ended" for a
 // run stopped early; Duet, Dec 11), and Review. The state is on the second line because a long name
 // is cut off, and it took "ended" with it (320px, Dec 13).
@@ -41,6 +43,7 @@ export default function PlayingBar() {
   const now = usePlayClock();
   const { exercises } = useExercises();
   const personOf = usePlayPeople();
+  const theirs = useSomebodyElsesRun(run);
   const [checksOpen, setChecksOpen] = useState(false);
   const view = viewOf(run, now);
   const inReview = play.inReview;
@@ -54,19 +57,21 @@ export default function PlayingBar() {
   const row = shownStep ? (exercises.find((e) => String(e.id) === String(shownStep.exerciseId)) ?? { id: shownStep.exerciseId }) : null;
   const checking = onStep && view.waits && together && !following;
   const checked = new Set(view.checks.map(String));
-  const showChecks = checksOpen && checking;
+  const showChecks = checksOpen && checking && !run.locked;
   const title = inReview ? (run.routineName ?? 'Routine') : onStep ? stepLine(view.step) : nowTitle(view);
   const place = placeShort(view);
   const nextName = view.nextStep?.exerciseName;
-  const detail = inReview
+  const about = inReview
     ? `${run.finished ? 'Finished' : 'Ended'} ${formatTime(new Date(run.endedAt).toISOString())} · not saved yet`
     : [place, nextName ? `Next: ${nextName}` : 'Next: Finish'].filter(Boolean).join(' · ');
+  const detail = theirs ? `${theirs.names} · ${about}` : about;
   const timeNote = view.paused ? 'Paused' : view.waits ? 'so far' : 'left';
 
   // The one button.
   let action;
   if (following) action = null; // every control is the starter's (above)
   else if (inReview) action = <Button variant="secondary" size="sm" onClick={play.openPlayer} className="playing-bar-action">Review</Button>;
+  else if (run.locked) action = <IconAction label="Controls locked. Open player" icon={IconLock} onClick={play.openPlayer} />;
   else if (view.paused) action = <IconAction label="Resume" icon={IconPlay} onClick={play.togglePause} />;
   else if (view.waits && view.kind === SEGMENT.REST) action = <Button variant="primary" size="sm" onClick={play.skip} className="playing-bar-action">Start</Button>;
   else if (onStep && view.waits && !together) action = <Button variant="primary" size="sm" onClick={play.done} className="playing-bar-action">Done</Button>;
@@ -94,6 +99,10 @@ export default function PlayingBar() {
       className="session-bar playing-bar"
       role="region"
       aria-label="Routine playing"
+      onClick={(event) => {
+        // Anywhere but its own buttons and the ticks, like a music app's mini player.
+        if (!event.target.closest('button, a, .playing-bar-checks')) play.openPlayer();
+      }}
       {...swipe}
     >
       {showChecks && (
@@ -102,10 +111,15 @@ export default function PlayingBar() {
             const person = personOf(id);
             const target = targetText(shownStep?.targets?.[id]) ?? '–';
             const isChecked = checked.has(String(id));
+            const doing = shownStep?.doing?.[id];
+            const swapped = doing && String(doing.exerciseId) !== String(shownStep.exerciseId) ? doing.exerciseName : null;
             return (
               <li key={id}>
                 <PersonCircle personId={id} size={32} className="player-lane-avatar" />
-                <span className="playing-bar-checks-who">{person.name}</span>
+                <span className="playing-bar-checks-who">
+                  {person.name}
+                  {swapped && <small>{swapped}</small>}
+                </span>
                 <span className="playing-bar-checks-target">{target}</span>
                 <button
                   type="button"
@@ -127,16 +141,20 @@ export default function PlayingBar() {
         </div>
       )}
       <div className="playing-bar-row">
-        <span className={`playing-bar-thumb${!onStep && !inReview ? ' playing-bar-thumb--next' : ''}`} aria-hidden="true">
-          {row && !inReview ? (
-            <ExerciseThumb exercise={row} />
-          ) : (
-            <span className="player-next-finish">
-              <IconCheck size={20} />
-            </span>
-          )}
-          {!onStep && !inReview && row && <span className="playing-bar-next-tag">Next</span>}
-        </span>
+        {theirs ? (
+          <PersonCircle personId={theirs.personId} size={36} className="playing-bar-who" />
+        ) : (
+          <span className={`playing-bar-thumb${!onStep && !inReview ? ' playing-bar-thumb--next' : ''}`} aria-hidden="true">
+            {row && !inReview ? (
+              <ExerciseThumb exercise={row} />
+            ) : (
+              <span className="player-next-finish">
+                <IconCheck size={20} />
+              </span>
+            )}
+            {!onStep && !inReview && row && <span className="playing-bar-next-tag">Next</span>}
+          </span>
+        )}
         <button
           type="button"
           className="playing-bar-main"

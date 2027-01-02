@@ -47,6 +47,7 @@ test('turning body weight off deletes the weights', async ({ page, request }) =>
   await page.getByRole('switch', { name: 'Tamsin' }).click();
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect(page.getByRole('switch', { name: 'Tamsin' })).not.toBeChecked();
-  await page.goto('/app/body-weight');
+  // The closed question takes its step back in the history a moment later, which cuts off a page opened right then.
+  await expect(() => page.goto('/app/body-weight')).toPass();
   await expect(page.getByText('Body weight is off for Tamsin')).toBeVisible();
 });

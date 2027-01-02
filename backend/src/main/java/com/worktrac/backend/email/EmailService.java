@@ -649,6 +649,13 @@ public class EmailService {
                 appOrigin + "/app/routines");
     }
 
+    /** A program a trainer just started for a client, for the same client. */
+    public String sendProgramAssigned(String toEmail, String trainerName, String programName) {
+        String who = escapeHtml(trainerName);
+        return sendFromTrainer(toEmail, who, "New program from " + who,
+                escapeHtml(programName) + " is ready on your Log tab.", "Open Huddle", appOrigin + "/app/log");
+    }
+
     // Everything passed in is already escaped. The last line says why it arrived: a client on the web
     // gets these by email, and may not think of their trainer as a Huddle account.
     private String sendFromTrainer(String toEmail, String who, String heading, String message, String ctaLabel,
@@ -724,7 +731,7 @@ public class EmailService {
             case PRO -> new UpgradeCopy("Welcome to Huddle Pro",
                     "Your practice is open. Every client can have their own login, kept private from"
                             + " the others, and you see all of them. Assign a program with the weights"
-                            + " and reps you want hit, keep check-in notes only you can read, and open"
+                            + " and reps you want hit, keep check-in notes only you and your assistants can read, and open"
                             + " the roster to see who has stopped showing up.");
         };
     }

@@ -22,6 +22,8 @@ protects.** Tokens, login shapes and invites: `auth-sessions.md`.
 An email with no account gets the same 200, body and **rate-limit use** as a real one:
 `checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart. Codes per
 address are limited too (`PasswordResetRateLimiter`), counted for unknown addresses as well.
+A refused code has ONE answer whatever the reason, and a resend too soon is a silent 200: a code exists only where
+there is an account, so any difference tells, the time it takes included: hash first, look afterwards.
 
 ## A sign-up code confirms one form
 
@@ -96,4 +98,4 @@ address are limited too (`PasswordResetRateLimiter`), counted for unknown addres
 - **A CTA with its own path builds on `EmailService.appOrigin`**, never `appUrl`, which already has one.
 - **The default account name (`"{name}'s Household"`) is the server's.** Sign up doesn't ask for one, except from
   a Pro arrival (`RegisterPage.jsx`), which sends "'s Account". Renaming is `PUT /api/account/name`, from Profile.
-- "Use a different email" on the confirm screen must not contain "Start over".
+- "Change email" on the confirm screen must not contain "Start over".

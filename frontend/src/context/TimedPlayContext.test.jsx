@@ -45,7 +45,8 @@ class FakeSound {
 }
 vi.mock('../lib/cues', async (original) => ({ ...(await original()), playCue: vi.fn() }));
 vi.mock('../lib/haptics', () => ({ tryHaptic: vi.fn() }));
-vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
+const held = vi.hoisted(() => ({ routines: undefined }));
+vi.mock('../lib/queryClient', () => ({ queryClient: { getQueryData: ([key]) => held[key] }, dispatchDurableWrite: vi.fn(), PROGRAM_ENTRY_MUTATION_KEY: ['program-entry'], START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
 // The transport (phase 6): each test drives the exchange by hand through what was handed to it.
 const sync = { publish: null, watch: null, closed: [] };
 vi.mock('../lib/groupRunSync', () => ({
@@ -216,6 +217,33 @@ describe('TimedPlayProvider', () => {
     expect(client.getQueryData(queryKeys.liveSession(7))).toEqual({ id: null, startedAt: '2026-12-07T18:00:00.000Z' });
     // An open workout is joined, never replaced by a placeholder.
     expect(client.getQueryData(queryKeys.liveSession(8)).id).toBe(55);
+  });
+
+  it('starts a workout, from now, for somebody brought in later, and not again for one who comes back', () => {
+    mount();
+    act(() => play.start({ routine: ROUTINE, steps: STEPS, people: [{ personId: 7, freshWorkout: true }], activePersonId: 7 }));
+    dispatchDurableWrite.mockClear();
+    vi.setSystemTime(new Date('2026-12-07T18:05:00Z'));
+    const lily = { personId: 9, runKey: 'lily-run', groupKey: null, freshWorkout: true, startedAt: '2026-12-07T18:05:00.000Z' };
+    act(() => play.addPerson(lily, null, { routineId: 6, routineName: 'Intervals' }));
+    expect(dispatchDurableWrite.mock.calls.map(([, key, vars]) => [key[0], vars.personId, vars.startedAt, vars.routineRun.key])).toEqual([
+      ['startWorkout', 9, '2026-12-07T18:05:00.000Z', 'lily-run'],
+    ]);
+    expect(client.getQueryData(queryKeys.liveSession(9))).toEqual({ id: null, startedAt: '2026-12-07T18:05:00.000Z' });
+    act(() => play.removePerson(9));
+    act(() => play.addPerson(lily));
+    expect(dispatchDurableWrite).toHaveBeenCalledTimes(1);
+  });
+
+  // Max had ended his own workout on his phone; this one still showed it, and Discard left the new one open for him.
+  it.each([
+    ['one the server opened for the routine', '2026-12-07T18:00:00.000Z', true],
+    ['one that was under way', '2026-12-07T17:30:00.000Z', false],
+  ])('knows %s, whatever this phone thought', async (_, startedAt, fresh) => {
+    dispatchDurableWrite.mockResolvedValueOnce({ id: 77, startedAt, endedAt: null });
+    mount();
+    await act(async () => play.start({ routine: ROUTINE, steps: STEPS, people: [{ personId: 8, freshWorkout: false }], activePersonId: 8 }));
+    expect(play.run.people[0]).toMatchObject({ sessionId: 77, freshWorkout: fresh });
   });
 
   it('comes back after a reload where the wall clock says it is, not where it was left', () => {
@@ -620,6 +648,32 @@ describe('following a family routine on your own phone (phase 6)', () => {
     expect(play.role).toBe('follower');
     expect(where.pathname).toBe('/app/play');
     expect(sync.watch.nextBody()).toEqual({ personId: 8, seg: 0, state: 'following' });
+  });
+
+  // 2.7's end user test, TMR-F9: nobody ticked them, and their player showed no target at all.
+  it('brings their own targets when they join without being picked, also after the next news from the starter', () => {
+    held.routines = [{ id: 6, name: 'Intervals', exercises: STEPS.map((s) => ({ id: s.stepId, exerciseId: s.exerciseId, exerciseName: s.exerciseName, targetWeight: 50, targetUnit: 'lb', targetReps: 12 })) }];
+    const view = starterView({ steps: STEPS.map((s) => ({ ...s, round: 1, targets: {} })), people: [{ personId: 7, runKey: 'nate', from: 0, to: null }] });
+    mount();
+    act(() => play.follow({ view, personId: 8, offset: 0 }));
+    const aim = () => play.run.steps[0].targets[8];
+    expect(aim()).toMatchObject({ weight: 50, reps: 12 });
+    act(() => sync.watch.onView({ ...view, state: JSON.stringify({ ...JSON.parse(view.state), seg: 1 }) }, 0));
+    expect(play.run.seg).toBe(1);
+    expect(aim()).toMatchObject({ weight: 50, reps: 12 });
+    held.routines = undefined;
+  });
+
+  // The program counted it, and History didn't say which (Duet, 2027-01-01, R14).
+  it('tells the server the program it is their next workout in', () => {
+    const program = { programId: 3, workoutId: 31, lap: 1, name: 'Strong', weekNumber: 2 };
+    const view = starterView({ people: [{ personId: 8, runKey: 'sam-run', from: 0, to: null, freshWorkout: true, program }] });
+    mount();
+    act(() => {
+      play.follow({ view, personId: 8, offset: 0 });
+    });
+    expect(play.run.people[0].program).toEqual(program);
+    expect(dispatchDurableWrite.mock.calls[0][2].routineRun).toMatchObject({ programWorkoutId: 31, programWeek: 2 });
   });
 
   it('keeps the workout the server put the run in, for the review to ask about', async () => {

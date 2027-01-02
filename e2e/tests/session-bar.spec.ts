@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, pickExercise, prCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, pickExercise, prCelebration, startNewRoutine, tapCelebrationAway, tapLogSet } from './support/exercises';
 
 // The load-bearing half of moving the session banner into fixed bottom chrome: the bar must never
 // cover the end of a tab.
@@ -87,7 +87,7 @@ async function startASession(page: Page, request: Parameters<typeof registerHous
   await pickExercise(page, 'Barbell Bench Press');
   await tapLogSet(page);
   await expect(prCelebration(page)).toBeVisible();
-  await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+  await tapCelebrationAway(page);
   await expect(sessionBar(page)).toBeVisible();
 }
 
@@ -146,7 +146,7 @@ test.describe('Session bar stacking', () => {
 
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true });
+    await tapCelebrationAway(page);
     await expect(sessionBar(page)).toBeVisible();
 
     await page.getByRole('button', { name: 'Add a note for this workout' }).click();

@@ -130,7 +130,7 @@ function recordPrefixFor(scope) {
 }
 
 const isDurable = (mutation) => mutation.options.scope?.id === OUTBOX_SCOPE_ID;
-const waitingIn = (queryClient) => queryClient.getMutationCache().getAll().filter(isDurable);
+export const waitingIn = (queryClient) => queryClient.getMutationCache().getAll().filter(isDurable);
 
 // Which record a write is in. It travels in the stored `variables`, so a write read back is still itself.
 // Starts with when it was made: records are read back in the order of their keys, so two writes with nothing

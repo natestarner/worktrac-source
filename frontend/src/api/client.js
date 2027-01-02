@@ -61,13 +61,15 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
+export const CANT_REACH = 'Couldn’t reach Huddle. Check your connection and try again.';
+
 class ApiError extends Error {
   // `code` is the server's optional machine-readable reason (ApiError.java), set only where the client
   // acts on it. MEMBER_LOGIN_PAUSED's 403 means the OPPOSITE of every other for a queued write:
   // recoverable, not definitive (isDeadWrite). READ_ONLY_PERSON's ends a queued edit or delete
   // (useLostEditNotice).
-  constructor(status, message, code) {
-    super(message);
+  constructor(status, message, code, cause) {
+    super(message, { cause });
     this.status = status;
     this.code = code;
   }
@@ -86,6 +88,17 @@ export function isOfflineError(error) {
   return status >= 500;
 }
 
+// A screen asks for several things at once, so an ended login answers several times. Only the first ends the session
+// here: a later one would find the person's details gone already, and open Sign in again without saying why (or end
+// the login they have since signed in with).
+function signedOut(sentToken) {
+  if (sentToken === token) {
+    setAuthToken(null);
+    if (onUnauthorized) onUnauthorized();
+  }
+  return new ApiError(401, "You've been signed out. Please sign in again.");
+}
+
 // `bearerOverride` sends a token WITHOUT storing it, for the one caller that holds a credential
 // which is deliberately not a session: the five-minute selection token from a multi-household
 // login (see api/auth.js startSession).
@@ -100,7 +113,7 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
   const headers = {};
   if (sendAs) headers['Content-Type'] = sendAs; // `body` is sent as it is
   else if (!isFormData) headers['Content-Type'] = 'application/json';
-  const hadToken = Boolean(token);
+  const sentToken = token;
   if (bearerOverride) headers['Authorization'] = `Bearer ${bearerOverride}`;
   else if (token) headers['Authorization'] = `Bearer ${token}`;
   // Unconditional -- this is not a connectivity branch and must not become one. The backend puts
@@ -125,16 +138,11 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
     });
   } catch (error) {
     reachabilityMonitor.recordFailure();
-    // A timed-out request rejects with the AbortController's own DOMException, whose message is
-    // "signal is aborted without reason". Anything that shows a caught error's `.message` to a
-    // person -- LoginPage's error banner does, and it is exactly where a cold-start timeout lands
-    // -- then renders that string verbatim. Re-throw as an ApiError with no status, which is the
-    // shape isOfflineError and shouldRetryWrite already classify as transient, so the failure
-    // taxonomy is unchanged and only the wording a human sees is different.
-    if (error?.name === 'AbortError') {
-      throw new ApiError(undefined, 'Couldn’t reach Huddle. Check your connection and try again.');
-    }
-    throw error;
+    // What a rejected fetch says of itself is the browser's own ("Failed to fetch", "Load failed", or for a timeout
+    // "signal is aborted without reason"), and anything that shows a caught error's `.message` renders it verbatim.
+    // Re-thrown with no status, the shape isOfflineError and shouldRetryWrite classify as transient, so only the
+    // wording a person sees is different.
+    throw new ApiError(undefined, CANT_REACH, undefined, error);
   } finally {
     clearTimeout(timeoutId);
   }
@@ -149,11 +157,7 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
   // verification code), and there's no session to expire in that case. Redirecting to
   // /login there just discards whatever error the caller was about to show and dumps the
   // user out of a flow they were never logged into to begin with.
-  if (response.status === 401 && hadToken) {
-    setAuthToken(null);
-    if (onUnauthorized) onUnauthorized();
-    throw new ApiError(401, "You've been signed out. Please sign in again.");
-  }
+  if (response.status === 401 && sentToken) throw signedOut(sentToken);
 
   if (response.status === 204) return null;
 
@@ -187,6 +191,7 @@ export const apiClient = {
   // waiting. Bounded is the point, not the exact number.
   getRaw: async (path) => {
     const headers = {};
+    const sentToken = token;
     if (token) headers['Authorization'] = `Bearer ${token}`;
     // Same header as `request` -- an export that fails is exactly the kind of thing someone writes
     // in about, so it must be correlatable too.
@@ -201,23 +206,13 @@ export const apiClient = {
       response = await fetch(getApiUrl(path), { headers, signal: controller.signal });
     } catch (error) {
       reachabilityMonitor.recordFailure();
-      // Same mapping as `request` above, for the same reason: an export that times out otherwise
-      // surfaces the AbortController's own "signal is aborted without reason" to whoever is
-      // reading the failure. Statusless either way, so the failure taxonomy is unchanged.
-      if (error?.name === 'AbortError') {
-        throw new ApiError(undefined, 'Couldn’t reach Huddle. Check your connection and try again.');
-      }
-      throw error;
+      throw new ApiError(undefined, CANT_REACH, undefined, error); // as in `request`
     } finally {
       clearTimeout(timeoutId);
     }
     reachabilityMonitor.recordSuccess();
 
-    if (response.status === 401) {
-      setAuthToken(null);
-      if (onUnauthorized) onUnauthorized();
-      throw new ApiError(401, "You've been signed out. Please sign in again.");
-    }
+    if (response.status === 401) throw signedOut(sentToken);
     if (!response.ok) throw new ApiError(response.status, "That export didn't finish. Try again in a moment.");
     return response;
   },

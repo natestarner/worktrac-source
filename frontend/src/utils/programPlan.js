@@ -58,8 +58,9 @@ export function weeksIn(program) {
  * @param program a program from the list (ProgramDto), `mine` included; a program nobody has started reads as at
  *                its beginning
  * @returns {{
- *   weeks: Array<{number, lap, week, name, note, slots, done, skipped, left}>, every week in order, each time around
- *   next: slot|null, current: the week `next` is in|null, done, left, total, finished, lastAt
+ *   programId, weeks: Array<{number, lap, week, name, note, slots, done, skipped, left}>, every week in order, each time around
+ *   next: slot|null, current: the week `next` is in|null, done, left, total, finished, lastAt,
+ *   removed: what was done in workouts the program no longer has
  * }} a slot is { lap, week, weekNumber, place, of, workout, state: null|'done'|'skipped', entry }
  */
 export function planOf(program) {
@@ -84,7 +85,8 @@ export function planOf(program) {
       states = new Map([...states].filter(([, held]) => placeHeld(held) < from));
     } else if (e.kind === ENTRY.UNDONE) {
       states.delete(slotKey(e.lap, e.workoutId));
-    } else {
+    } else if (e.kind !== ENTRY.SKIPPED || states.get(slotKey(e.lap, e.workoutId))?.kind !== ENTRY.DONE) {
+      // Skipped on a screen that didn't know it was done: what was done stands (Nate, 2027-01-01).
       states.set(slotKey(e.lap, e.workoutId), e);
     }
   }
@@ -119,13 +121,25 @@ export function planOf(program) {
     }
   }
   // Done in a workout the program no longer has: it still counts, though no week lists it.
-  const removed = [...states.values()].filter((e) => e.kind === ENTRY.DONE).length;
+  const removed = [...states.values()].filter((e) => e.kind === ENTRY.DONE);
 
-  const done = removed + weeks.reduce((sum, w) => sum + w.done, 0);
+  const done = removed.length + weeks.reduce((sum, w) => sum + w.done, 0);
   const left = weeks.reduce((sum, w) => sum + w.left, 0);
   const current = weeks.find((w) => w.left > 0) ?? null;
   const next = current?.slots.find((s) => !s.state) ?? null;
-  return { weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt };
+  return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0, lastAt, removed };
+}
+
+// What doing a workout with somebody counts as for a person it isn't next for (Nate, 2027-01-01: who started the
+// program and missed a workout still gets today's, and the missed one stays next): their first one of that routine not
+// done yet, never later than the one the other started, nor in a week they jumped over. The same one counts though
+// they had skipped it. Null when there is none. `started` is lib/programEntries.js#runSlot, from the same program.
+export function workoutTogether(plan, started, routineId) {
+  const slots = plan.weeks.flatMap((week) => week.slots.map((slot) => ({ slot, left: week.left > 0 })));
+  const at = slots.findIndex(({ slot }) => slot.lap === started.lap && slot.workout.id === started.workoutId);
+  const theirs = slots.slice(0, at + 1).filter(({ slot }) => String(slot.workout.routineId) === String(routineId));
+  const same = theirs.find(({ slot }) => slot === slots[at].slot)?.slot;
+  return theirs.find(({ slot, left }) => left && !slot.state)?.slot ?? (same?.state === SKIPPED ? same : null);
 }
 
 // The program this person is doing. Two at once can only come from two devices starting one each: the latest.

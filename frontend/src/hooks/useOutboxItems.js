@@ -3,8 +3,8 @@ import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { queuedForDisplay } from './useOutboxCount';
 import { byEnqueueOrder } from '../lib/outboxSequence';
 import { describeOutboxMutation } from '../lib/outboxDescribe';
-import { takeBack } from '../lib/outboxPersistence';
-import { isDeadWrite } from '../lib/queryClient';
+import { discardChanges, staysQueued, waitingOn } from '../lib/offlineSetEdits';
+import { isDeadMutation } from '../lib/queryClient';
 import { useAuth } from '../context/AuthContext';
 import { useExercises } from './useExercises';
 
@@ -61,18 +61,14 @@ export function useOutboxItems() {
 
   return mutations.map((mutation) => ({
     id: mutation.mutationId,
-    // "This one is stuck" -- derived through the shared isDeadWrite predicate rather than
+    // "This one is stuck" -- derived through the shared isDeadMutation predicate rather than
     // re-asked here, so the modal's badge can never disagree with the retry policy about what
     // counts as dead. A write merely retrying against a 5xx/timeout/unreachable backend is NOT
     // dead: it stays 'pending' and reads as waiting to sync, which is the truth.
-    dead: isDeadWrite({
-      status: mutation.state.status,
-      errorStatus: mutation.state.error?.status,
-      // Without this the paused-login carve-out inside isDeadWrite can never fire, and a member
-      // whose household dropped to Free is told their queued sets can never sync.
-      errorCode: mutation.state.error?.code,
-      errorTerminal: mutation.state.error?.terminal,
-    }),
+    dead: isDeadMutation(mutation),
+    stays: staysQueued(mutation),
+    // How many sets can't be sent without it: they go too if it is discarded.
+    sets: waitingOn(queryClient, mutation).filter((m) => m.options.mutationKey?.[0] === 'logSet').length,
     ...describeOutboxMutation(
       { mutationKey: mutation.options.mutationKey, variables: mutation.state.variables },
       { peopleById, exercisesById, tempExerciseNames },
@@ -80,8 +76,8 @@ export function useOutboxItems() {
   }));
 }
 
-// Drop one queued write, here and on this device, so no reload resurrects it.
+// Drop one queued write and what can't be sent without it, here and on this device, so no reload resurrects it.
 export function discardOutboxItem(queryClient, mutationId) {
   const mutation = queryClient.getMutationCache().getAll().find((m) => m.mutationId === mutationId);
-  if (mutation) takeBack(queryClient, [mutation]);
+  if (mutation) discardChanges(queryClient, [mutation]);
 }

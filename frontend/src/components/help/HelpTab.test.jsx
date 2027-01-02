@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HelpTab from './HelpTab';
@@ -227,7 +227,7 @@ describe('HelpTab timed routines', () => {
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
     expect(screen.getByText(/you see the ones planned in the routine, or a dash\s+where none are, and never anyone else.s weight/)).toBeInTheDocument();
     expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
-    expect(screen.getByText(/keeps going in the mini player at the bottom of every page/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps going in the mini player at the bottom of every\s+tab/)).toBeInTheDocument();
     expect(screen.getByText(/Countdown you skipped, or any step left in its first 5 seconds, counts as skipped/)).toBeInTheDocument();
     expect(screen.getByText(/it skips the step and its rest, straight to the next\s+exercise/)).toBeInTheDocument();
   });
@@ -285,4 +285,49 @@ describe('HelpTab deep links open their section', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Go to trends help' }));
     expect(screen.getByRole('button', { name: 'Trends' })).toHaveAttribute('aria-expanded', 'true');
   });
+});
+
+// "delete account" opened nine chapters, Routines first, with the sentence 29 screens down; "kilograms" found nothing.
+it.each([
+  ['delete account', 'settings', /^Deleting your account$/],
+  ['how do I change my password', 'settings', /^Changing your email or password$/],
+  ['undo import', 'data', /^An import can be undone/],
+  ['kilograms', 'logging', /\bkg\b/],
+])('puts the chapter that is about "%s" first, and goes to its line', (words, chapter, line) => {
+  vi.useFakeTimers();
+  const went = vi.fn();
+  Element.prototype.scrollIntoView = function scrolled() { went(this.textContent); };
+  try {
+    renderHelp();
+    fireEvent.change(screen.getByPlaceholderText('Search the handbook'), { target: { value: words } });
+    expect(document.getElementById(chapter)).toHaveStyle({ order: 1 });
+    expect(went).not.toHaveBeenCalled(); // not while they are still typing
+    act(() => vi.advanceTimersByTime(1000));
+    expect(went).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(line));
+  } finally {
+    delete Element.prototype.scrollIntoView;
+    vi.useRealTimers();
+  }
+});
+
+it('brings the search box back once a search is erased, letter by letter as well as by its ×', () => {
+  const went = vi.fn();
+  Element.prototype.scrollIntoView = function scrolled() { went(this.className); };
+  try {
+    renderHelp();
+    const box = screen.getByPlaceholderText('Search the handbook');
+    fireEvent.change(box, { target: { value: 'plates' } });
+    fireEvent.change(box, { target: { value: '' } });
+    expect(went).toHaveBeenCalledExactlyOnceWith('help-search');
+  } finally {
+    delete Element.prototype.scrollIntoView;
+  }
+});
+
+it('finds a section by its words in any order', () => {
+  renderHelp();
+  fireEvent.change(screen.getByPlaceholderText('Search the handbook'), { target: { value: 'bar slim' } });
+  expect(screen.getByRole('status')).toHaveTextContent(/mentions? it/);
+  fireEvent.change(screen.getByPlaceholderText('Search the handbook'), { target: { value: 'slim xylophone' } });
+  expect(screen.getByRole('status')).toHaveTextContent('Nothing in the handbook mentions that.');
 });

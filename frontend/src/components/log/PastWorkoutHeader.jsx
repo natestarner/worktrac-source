@@ -141,13 +141,16 @@ function DeleteWorkoutButton({ session, personId }) {
       <button
         type="button"
         className="past-workout-delete pressable"
-        onClick={() =>
+        onClick={() => {
+          // The program's tick is its own and stays; it can be taken off there.
+          const inProgram = flattenHistory(queryClient.getQueryData(queryKeys.history(personId)))
+            .find((s) => s.id === session.id)?.runs?.some((r) => r.program);
           openConfirm(
-            `Everything logged ${onDay(session.startedAt)} at ${formatTime(session.startedAt)} will be deleted, and your PRs and Trends updated. This can't be undone.`,
+            `Everything logged ${onDay(session.startedAt)} at ${formatTime(session.startedAt)} will be deleted, and your PRs and Trends updated.${inProgram ? ' Your program still counts it as done.' : ''} This can't be undone.`,
             remove,
             { title: 'Delete this workout?', confirmLabel: 'Delete' },
-          )
-        }
+          );
+        }}
       >
         Delete workout
       </button>

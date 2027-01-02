@@ -1,6 +1,8 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
+import { convertWeight } from './formulas';
 import { programWorkoutOf } from './programPlan';
+import { count } from './programWords';
 import { asInstead, doingAt, noteFor, swapSteps } from './stepAlternatives';
 import { countsSetsIn } from './timedPlay';
 import { WARMUP, sectionOf } from './timedSteps';
@@ -16,7 +18,7 @@ import { WARMUP, sectionOf } from './timedSteps';
 //
 // Where each number starts (plan, Phase 5; never the last set since Nate, Dec 11):
 //   time     what actually happened: the countdown's full time, or the time taken on an Until done step
-//   weight   the person's own target, else -- for a bodyweight exercise or a hold -- 0, else UNKNOWN
+//   weight   the person's own target in the household's unit, else -- for a bodyweight exercise or a hold -- 0, else UNKNOWN
 //   reps     the person's own target, else UNKNOWN
 //   ticked   every round the person did; a skipped one (or one they were not there for) starts off
 //
@@ -38,15 +40,12 @@ import { WARMUP, sectionOf } from './timedSteps';
 // Steps the person was not there for are included, turned off, so a line shows every round ("–").
 export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit = 'lb' } = {}) {
   const edits = run.review?.[personId] ?? {};
-  // A round with no weight planned is in the unit its exercise's other rounds are in: a line has one.
-  const units = {};
   const doing = (run.steps ?? []).map((_, index) => doingAt(run, index, personId));
   // One line per exercise at a step: two rounds of push-ups and one of knee push-ups are two lines.
   const keyOf = (step, index) => {
     const base = step.baseIndex ?? index;
     return doing[index].insteadOf == null ? base : `${base}:${doing[index].exerciseId}`;
   };
-  for (const [index, step] of (run.steps ?? []).entries()) units[keyOf(step, index)] ??= doing[index].target?.unit;
   return (run.steps ?? []).map((step, index) => {
     const result = run.results?.[index]?.[personId] ?? null;
     const { exerciseId, exerciseName, trackingType, target, insteadOf } = doing[index];
@@ -57,11 +56,12 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
     const edit = edits[index] ?? {};
 
     let weight = null;
-    let unit = units[keyOf(step, index)] || defaultUnit;
     // A target of 0 on an exercise that takes a weight is no weight at all, so it is asked for like a
     // missing one rather than saved as bodyweight (Duet, Dec 11: a 0 lb x 0 bench target saved "BW x —").
     if (target?.weight != null && (Number(target.weight) > 0 || bodyweight || timed)) {
-      weight = Number(target.weight);
+      // In the household's unit now, as Log opens a target: one kept in pounds by a household that has since moved
+      // to kilos was saved as that many kilos (found testing 2.6).
+      weight = convertWeight(Number(target.weight), target.unit || defaultUnit, defaultUnit);
     } else if (bodyweight || timed) {
       // A bodyweight exercise's 0 is real, and so is a hold's with nothing added.
       weight = 0;
@@ -86,6 +86,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       // Whether its rounds are sets, in words (playText.js#roundWord).
       sets: countsSetsIn(run, step.circuit),
       stepId: step.stepId ?? null,
+      countdown: step.stepMode === 'countdown',
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
       insteadOf,
@@ -102,7 +103,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       savedSet: result?.set ?? null,
       ticked: edit.ticked !== undefined ? edit.ticked : did,
       weight,
-      unit,
+      unit: defaultUnit,
       reps: timed ? 0 : reps,
       fallbackSeconds: step.durationSeconds ?? null,
     };
@@ -236,7 +237,7 @@ export function lineText(line) {
     return { text: times, state };
   }
   if (lineTakesReps(line)) {
-    const did = (r) => (shownReps(r) == null ? formatRestTime(Math.max(1, Math.round(r.seconds))) : `${shownReps(r)} reps`);
+    const did = (r) => (shownReps(r) == null ? formatRestTime(Math.max(1, Math.round(r.seconds))) : count(shownReps(r), 'rep'));
     const [w] = weights;
     if (weights.length > 1) {
       return { text: rounds.map((r) => (on(r) ? `${withWeight(r, unit)} · ${did(r)}` : DASH)).join(', '), state: 'reps' };
@@ -247,7 +248,7 @@ export function lineText(line) {
   const reps = rounds.map((r) => (on(r) ? numberText(shownReps(r)) : DASH)).join(', ');
   if (weights.length === 1) {
     const [w] = weights;
-    if (w != null && Number(w) === 0 && line.bodyweight) return { text: `${reps} reps`, state };
+    if (w != null && Number(w) === 0 && line.bodyweight) return { text: count(reps, 'rep'), state };
     return { text: `${numberText(w)} ${unit} × ${reps}`, state };
   }
   const each = rounds

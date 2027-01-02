@@ -6,6 +6,7 @@ import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useExerciseProgress } from '../../hooks/useExerciseProgress';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useWaitingWorkouts } from '../../hooks/useWaitingWorkouts';
 import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
@@ -24,6 +25,7 @@ import Card from '../shared/Card';
 import ChartHelp from '../shared/ChartHelp';
 import EmptyState from '../shared/EmptyState';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import WaitingWorkouts from '../shared/WaitingWorkouts';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import PrBadge from '../shared/PrBadge';
 import RefreshIndicator from '../shared/RefreshIndicator';
@@ -37,7 +39,7 @@ import MetricTiles from './MetricTiles';
 import PeriodToggle from './PeriodToggle';
 import RepBests from './RepBests';
 import { exerciseTrendHelp } from './chartHelp';
-import { changeWords, exerciseViews, setWeight } from './exerciseChart';
+import { changeWords, exerciseViews, onTheLine, setWeight } from './exerciseChart';
 import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam } from './trendsRoutes';
 import { CHART_PACE, drawLine } from './chartMotion';
 
@@ -101,6 +103,8 @@ function ExercisePage({ personId, exerciseId }) {
   const [picked, setPicked] = useState(() => location.state?.pickedWorkout ?? null);
   const [showingAbout, setShowingAbout] = useState(false);
 
+  const waiting = useWaitingWorkouts(personId, exerciseId);
+
   useOpensAtTop(progress != null);
 
   const back = (
@@ -119,7 +123,9 @@ function ExercisePage({ personId, exerciseId }) {
     return (
       <div>
         {back}
-        {unavailable ? (
+        {waiting.length > 0 ? (
+          <WaitingWorkouts workouts={waiting} title={exercise?.name ?? 'Waiting to sync'} sets />
+        ) : unavailable ? (
           <EmptyState
             icon={IconTrendingUp}
             title="Trends need a connection"
@@ -154,7 +160,7 @@ function ExercisePage({ personId, exerciseId }) {
     // From Log, History is still a look on the way back to it: a past workout being edited stays open there.
     navigate('/app/history', { state: location.state?.from === 'log' ? { ...state, from: 'log' } : state });
   }
-  const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name } });
+  const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name, backPath: location.pathname } });
 
   const muscles = exerciseMuscles(exercise);
   const worked = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).slice(0, 3);
@@ -184,6 +190,7 @@ function ExercisePage({ personId, exerciseId }) {
           <Card as="section" size="dense" className="activity-card" data-testid="exercise-progress">
             {point ? (
               <ExerciseChart
+                measured={onTheLine(progress)}
                 points={points}
                 at={at}
                 view={view}
@@ -219,7 +226,8 @@ function ExercisePage({ personId, exerciseId }) {
           <div className="trends-column">
             <RecentWorkouts
               workouts={recent}
-              count={progress.workoutCount}
+              count={progress.daysDone}
+              counted={progress.workoutCount}
               kind={kind}
               style={style}
               period={freePeriod}
@@ -258,8 +266,10 @@ function ExercisePage({ personId, exerciseId }) {
 
 // The last few times it was done, set by set, each opening its workout, then the way to all of them. Under the chart
 // (Nate, 2026-12-29: "lead with the chart"), over the records.
-function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onOpenAll }) {
+function RecentWorkouts({ workouts, count, counted, kind, style, period, onOpenDates, onOpenAll }) {
   if (workouts.length === 0) return null;
+  // No number where a day with only a warm-up would make it differ from the one in the records below.
+  const all = count === counted ? `All ${count}` : 'All';
   return (
     <Card as="section" flush className="trends-list recent-workouts" data-testid="recent-workouts">
       <div className="trends-card-head">
@@ -292,7 +302,7 @@ function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onO
         <div className="trends-links">
           <button type="button" className="pressable pressable-subtle" onClick={onOpenAll}>
             <IconClock size={20} />
-            <span>{period ? `All ${count} from the ${period}` : `All ${count} workouts`}</span>
+            <span>{period ? `${all} from the ${period}` : `${all} workouts`}</span>
             <IconChevronRight size={16} />
           </button>
         </div>
@@ -316,13 +326,13 @@ const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };
 const figureWords = (view, unit) => `${unit ? ` ${unit}` : ''}${view.title === unit ? '' : ` ${view.title}`}`;
 
 // The line with its reading: the workout picked, how it compares with the first in view, its note, and the way to it.
-function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
+function ExerciseChart({ measured, points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
   const point = points[at];
   const first = points[0];
   const { value, unit: said } = view.say(point.value);
   const change = at > 0 ? changeWords(view, first.value, point.value) : null;
   let comparison;
-  if (points.length === 1) comparison = 'One workout here so far. Log it again to start the line.';
+  if (points.length === 1) comparison = `One workout${measured} here so far. Log ${measured ? 'one more' : 'it again'} to start the line.`;
   else if (at === 0) comparison = 'The first on the chart.';
   else if (!change) comparison = `Same as ${formatDay(first.date)}`;
   else {

@@ -161,6 +161,25 @@ class CsvExportControllerTest extends AbstractIntegrationTest {
         assertEquals("1", row4[10], "Exercise A's set in session 2 resets back to Set # 1, not continuing session 1's count");
     }
 
+    // 175 x 0 came out as "175.0", and somebody who sorts that column found a best that never happened (NUM-F6).
+    @Test
+    void aMissedLiftAndAWarmUpHaveNoEstimatedOneRepMax() throws Exception {
+        long exercise = createExercise("Bench");
+        logLiveSet(exercise, 175, 0);
+        mockMvc.perform(post("/api/people/" + personId + "/live-sets")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("exerciseId", exercise, "weight", 200, "reps", 5, "warmup", true))))
+                .andExpect(status().isOk());
+        logLiveSet(exercise, 100, 1);
+
+        String[] lines = mockMvc.perform(get("/api/people/" + personId + "/export.csv").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString().split("\n");
+        List<String> estimates = java.util.stream.IntStream.rangeClosed(1, 3).mapToObj(i -> splitCsvLine(lines[i])[16]).toList();
+        assertEquals(List.of("", ""), estimates.subList(0, 2));
+        assertTrue(estimates.get(2).startsWith("10"), estimates.get(2));
+    }
+
     // Regression coverage for the bug this change fixes: every set in a session used to be
     // stamped with the SESSION's startedAt, so two sets logged apart within the same session
     // showed identical Date/Time. Each row must instead reflect its own set's created_at. Also

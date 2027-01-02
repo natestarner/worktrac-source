@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, logSetButton, pickExercise, searchTrigger, setStepperPair } from './support/exercises';
+import { dismissPrCelebration, endWorkout, logSetButton, pickExercise, searchTrigger, setStepperPair } from './support/exercises';
 import { API_ONLY, failNetwork } from './support/faults';
 import { outboxCountText, waitForOutboxDrain, waitForOutboxPersist } from './support/offline';
 
@@ -106,3 +106,39 @@ function leaveAsOneList() {
     };
   });
 }
+
+// "The message needs to stand out a bit more, so the user knows it is not yet synced and only on the phone" (Nate,
+// 2026-12-31). These pages used to say nothing was ever logged.
+test('a first workout finished with no signal is on every page as not synced yet, then simply there', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Casey');
+  const tab = (name: string) => page.getByLabel('Sections').getByRole('link', { name }).click();
+  // Read once with signal, as somebody new does; what this device has never read says it needs a connection.
+  await tab('History');
+  await expect(page.getByText('No workouts logged yet for Casey.')).toBeVisible();
+  await tab('Log');
+  await pickExercise(page, EXERCISE);
+  const outage = await failNetwork(page, API_ONLY);
+  await log(page, 101, 5);
+  await log(page, 102, 5);
+  await endWorkout(page);
+
+  const band = page.getByRole('status').filter({ hasText: 'Not synced yet' });
+  await tab('History');
+  await expect(page.getByRole('heading', { name: '1 workout waiting to sync' })).toBeVisible();
+  await expect(band).toContainText('only on this');
+  await expect(page.locator('.waiting-workouts li')).toContainText(`${EXERCISE}Today, `);
+  await expect(page.getByText('No workouts logged yet for Casey.')).toHaveCount(0);
+  await tab('PRs');
+  await expect(page.getByRole('heading', { name: 'Your first PRs are on their way' })).toBeVisible();
+  await expect(band).toBeVisible();
+  await tab('Trends');
+  await expect(page.getByText('1 workout today.')).toBeVisible();
+  await expect(band).toBeVisible();
+
+  await outage.stop();
+  await waitForOutboxDrain(page);
+  await expect(band).toHaveCount(0);
+  await tab('History');
+  await expect(page.getByRole('main')).toContainText('101lb×5');
+  await expect(band).toHaveCount(0);
+});

@@ -122,7 +122,7 @@ export function digestSessions(sessions) {
           name: entry.exerciseName, anyHold: false, anyLoaded: false, assisted: false,
           best: null, heaviest: null, bestSetVolume: null, bestEst1rm: null, mostReps: null, longestHold: null, heaviestLoadHeld: null,
           longestDistance: null, bestPace: null, distanceUnit: null,
-          totalSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
+          totalSets: 0, workingSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
           bestSession: { load: null, reps: null, seconds: null },
           sessions: [],
         };
@@ -138,6 +138,7 @@ export function digestSessions(sessions) {
         workout.hold += activeSeconds(set);
         if (!isWorkingSet(set)) continue;
         point.allSets += 1;
+        ex.workingSets += 1;
         workout.sets += 1;
         workout.reps += set.reps;
         // ...but one saved with no weight to use is in no record and no volume (StatsService#weighed).
@@ -328,6 +329,7 @@ export function combineExercise(digests, exerciseId) {
     ex.bestPace = betterDistanceBest('bestPace', ex.bestPace, part.bestPace);
     ex.distanceUnit = part.distanceUnit ?? ex.distanceUnit;
     ex.totalSets += part.totalSets;
+    ex.workingSets += part.workingSets;
     ex.totalReps += part.totalReps;
     ex.totalHold += part.totalHold;
     ex.totalLoad += part.totalLoad;
@@ -441,12 +443,14 @@ export function prBoard(digests) {
     if (ex.best == null) continue;
     const volumeSession = ex.bestSession[ex.kind];
     const noVolumeMeasure = ex.bodyweightOnly || ex.durationTracked;
+    // A hold's is "Heaviest load held", so a tie is the longer hold, as on its own page (exerciseRecords).
+    const heaviest = ex.durationTracked ? ex.heaviestLoadHeld : ex.heaviest;
     rows.push({
       exerciseId: id,
       exerciseName: ex.name,
       best: bestDto(ex.best),
       measures: {
-        heaviest: ex.bodyweightOnly ? null : setMeasure(ex.heaviest.lb, E7, ex.heaviest),
+        heaviest: ex.bodyweightOnly ? null : setMeasure(heaviest.lb, E7, heaviest),
         sessionVolume: sessionMeasure(volumeSession, tenths(pointVolume(volumeSession, ex.kind), volumeScale(ex.kind))),
         bestSetVolume: noVolumeMeasure ? null : setMeasure(ex.bestSetVolume.load, E7, ex.bestSetVolume),
         totalReps: ex.durationTracked ? null : sessionMeasure(ex.bestSession.reps, ex.bestSession.reps.reps),

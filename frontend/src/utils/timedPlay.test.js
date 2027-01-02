@@ -459,6 +459,13 @@ describe('rounds and check-ins', () => {
     expect(done(next, T0 + s(10)).checks).toEqual([]);
   });
 
+  it('forgets the tick of somebody who dropped out', () => {
+    const people = [1, 2, 3].map((id) => ({ personId: id, runKey: `r${id}` }));
+    const r = { ...createRun({ key: 'g', routineId: 1, routineName: 'C', steps: ROUNDS, people, now: T0, rounds: 2 }), seg: 4, segStartedAt: T0 };
+    const ticked = checkAll(r, T0 + s(5));
+    expect(viewOf({ ...ticked, people: people.slice(0, 2) }, T0 + s(6)).checks).toEqual([1, 2]);
+  });
+
   it('marks a run that reached its end as finished, and one that was ended as not', () => {
     const r = { ...run(), seg: segmentsOf(STEPS).length - 1, segStartedAt: T0 };
     expect(skip(r, T0 + s(10)).finished).toBe(true);

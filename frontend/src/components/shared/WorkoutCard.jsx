@@ -4,9 +4,10 @@ import { useSideScroll } from '../../hooks/useSideScroll';
 import { doneText } from '../../utils/programWords';
 import ProgramBar from '../programs/ProgramBar';
 import { usePlayPeople } from '../timed/playPeople';
-import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg?inline'; // no request: without signal Safari flashed a broken one
 import { FINISH_PACE, buildCard, dealCards } from './finishMotion';
 import HuddleMark from './HuddleMark';
+import { hideBroken } from '../../utils/missingPicture';
 
 // The sentence, with its `emphasis` (a substring of it, or null) set in the highlight colour.
 function Headline({ text, emphasis }) {
@@ -30,15 +31,17 @@ function Headline({ text, emphasis }) {
 // index.css; the --brand-card-* tokens). The same object in light and dark mode, like the
 // home-screen icon it matches. The mark in its corner is HuddleMark, never a third copy of the
 // geometry (frontend-core.md), with its hairline pinned off: the ground is dark in both themes.
-// `program`: the one this workout is part of, and how far along it is with this one done (programs/WorkoutEndCard.jsx).
+// `program`: the one this workout is part of, and how far along it is with this one done (programs/useProgramAfter.js).
 // `arrives`: its numbers count in as it comes up (finishMotion.js).
 export default function WorkoutCard({ personName, date, tiles, headline, program = null, arrives = false }) {
   const ref = useArrival(buildCard, { slower: FINISH_PACE, on: arrives });
+  // "Your first workout this week" is the calendar's week, and reads as a contradiction over "Week 2 done".
+  const says = program?.week && !headline?.emphasis ? null : headline;
   return (
     <div ref={ref} className="brand-card">
       <HuddleMark size={112} hairline="transparent" className="brand-card__mark" />
       <div className="brand-card__top">
-        <img src={lockupOnDark} alt="Huddle" className="brand-card__lockup" />
+        <img src={lockupOnDark} alt="Huddle" className="brand-card__lockup" onError={hideBroken} />
         <div className="brand-card__who">
           {personName && <div className="brand-card__name">{personName}</div>}
           {date}
@@ -47,7 +50,7 @@ export default function WorkoutCard({ personName, date, tiles, headline, program
       {/* The one true thing worth saying about this workout (utils/workoutHeadline.js), with the
           words that carry the news in the mark's amber. Absent whenever nothing can honestly be
           said -- History not on this device, say -- and then the card is the numbers alone. */}
-      {headline && <Headline {...headline} />}
+      {says && <Headline {...says} />}
       <div className="brand-card__stats">
         {tiles.map((tile) => (
           <div key={tile.label} className="brand-card__stat">
@@ -63,6 +66,12 @@ export default function WorkoutCard({ personName, date, tiles, headline, program
             <strong>{doneText(program)}</strong>
           </div>
           <ProgramBar plan={program} />
+          {program.week && (
+            <p className="brand-card__program-week">
+              <strong>Week {program.week} done</strong>
+              {program.next && ` · ${program.next} is next`}
+            </p>
+          )}
         </div>
       )}
     </div>

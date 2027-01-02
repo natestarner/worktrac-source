@@ -8,9 +8,11 @@ import PasswordInput from '../shared/PasswordInput';
 import ProviderButtons from '../auth/ProviderButtons';
 import CodeInput from '../auth/CodeInput';
 import { useAuth } from '../../context/AuthContext';
+import OfflineNotice from '../shared/OfflineNotice';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useSignInMethods } from '../../hooks/useSignInMethods';
 import { queryKeys } from '../../api/queryKeys';
+import { formatRestTime } from '../../utils/datetime';
 import {
   cancelEmailChange,
   getPendingEmailChange,
@@ -103,10 +105,17 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
   const [newEmail, setNewEmail] = useState('');
   const [password, setPassword] = useState('');
   const [localError, setLocalError] = useState(null);
+  const [refused, setRefused] = useState({}); // what the server said, under the box it is about
   const { online, pending, run } = useGatedMutation({
     offlineMessage: OFFLINE,
     errorMessage: "Couldn't send a code. Try again.",
     showServerMessage: true,
+    // In the sheet, because a toast is behind it: 403 is the password, 409 an address already in use.
+    onError: (message, error) => {
+      if (error?.status === 403 && !noPassword) setRefused({ password: message });
+      else if (error?.status === 409) setRefused({ email: message });
+      else setLocalError(message);
+    },
   });
 
   const trimmed = newEmail.trim();
@@ -123,6 +132,7 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
       return false;
     }
     setLocalError(null);
+    setRefused({});
     return true;
   }
 
@@ -163,7 +173,10 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
           // An error is about what was there when Change was tapped; editing answers it (Duet,
           // 2026-12-18: "Enter your current password." stayed up beside the browser's own email hint).
           setLocalError(null);
+          setRefused({});
         }}
+        error={refused.email}
+        errorRole="alert"
       />
 
       {!noPassword && (
@@ -179,7 +192,10 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
             onChange={(e) => {
               setPassword(e.target.value);
               setLocalError(null);
+              setRefused({});
             }}
+            error={refused.password}
+            errorRole="alert"
           />
         </>
       )}
@@ -201,6 +217,7 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
       )}
 
       {localError && <div role="alert" style={errorStyle}>{localError}</div>}
+      <div style={{ marginTop: 'var(--space-4)' }}><OfflineNotice message={OFFLINE} /></div>
 
       {noPassword ? (
         <div style={{ marginTop: 'var(--space-4)' }}>
@@ -234,18 +251,22 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
 
 function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelled, confirmEmailChange }) {
   const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState(false);
+  const [codeError, setCodeError] = useState(null);
+  const [error, setError] = useState(null);
   const { online, pending: busy, run } = useGatedMutation({
     offlineMessage: OFFLINE,
     showServerMessage: true,
+    // In the sheet, because a toast is behind it: 403 is the code itself.
+    onError: (message, err) => (err?.status === 403 ? setCodeError(message) : setError(message)),
   });
   const secondsLeft = useSecondsUntil(pending.resendAvailableAt);
 
   async function onSubmit(e) {
     e.preventDefault();
     if (busy) return;
+    setError(null);
     if (!/^\d{6}$/.test(code)) {
-      setCodeError(true);
+      setCodeError('Enter the 6-digit code.');
       return;
     }
     const done = await run(async () => {
@@ -256,11 +277,13 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
   }
 
   async function resend() {
+    setError(null);
     const result = await run(() => resendEmailChangeCode(), {
       errorMessage: "Couldn't send a new code. Try again.",
     })();
     if (result) {
       setCode('');
+      setCodeError(null);
       onResent(result);
     }
   }
@@ -285,10 +308,16 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
         value={code}
         onChange={(next) => {
           setCode(next);
-          if (codeError) setCodeError(false);
+          setCodeError(null);
+          setError(null);
         }}
-        error={codeError ? 'Enter the 6-digit code.' : undefined}
+        error={codeError ?? undefined}
+        errorRole="alert"
+        invalid={Boolean(codeError)}
       />
+
+      {error && <div role="alert" style={errorStyle}>{error}</div>}
+      <div style={{ marginTop: 'var(--space-4)' }}><OfflineNotice message={OFFLINE} /></div>
 
       <div style={buttonRowStyle}>
         <Button type="button" onClick={cancel} disabled={!online} style={{ flex: 1 }}>
@@ -301,7 +330,7 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
 
       <div style={linksRowStyle}>
         <Button type="button" variant="ghost" size="sm" onClick={resend} disabled={!online || secondsLeft > 0}>
-          {secondsLeft > 0 ? `Send a new code in ${secondsLeft}s` : 'Send a new code'}
+          {secondsLeft > 0 ? `Send a new code in ${formatRestTime(secondsLeft)}` : 'Send a new code'}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onDifferentEmail}>
           Use a different email

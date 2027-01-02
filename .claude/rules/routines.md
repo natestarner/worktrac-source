@@ -33,7 +33,11 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - Test ordering by creating AFTER a reorder; anything else passes against a column stuck at 0.
 - **The ⋯ is one menu, `useRoutineMenu`**, on the card and on the routine's page; every delete goes through
   `useDeleteRoutine`. After one, the page goes back to the list it came from, else to Routines.
-- A copy onto its own person's list is renamed server-side (`copyName`).
+- A copy onto its own person's list is renamed server-side (`copyName`). That is Duplicate; Copy to… shows only with others.
+- **Nothing is changed, updated or deleted while somebody is doing it**, a routine or a program with it in (Nate,
+  2026-12-31: disallow it): `RoutinesInUse` refuses for every device, `useDoingIt` says it first. Swap, targets and a
+  raised weight are part of doing it and stay allowed. What a device holds of a run outlives its workout: ask
+  `lib/runUnderWay.js` whether it is still going, there and for Start.
 - **Reordering is a MODE**, gated on the way IN, with a local draft and one PUT on Done. A failed
   commit keeps the draft; an unchanged order writes nothing; a person switch drops it. Drag listeners
   go on the grip only; keep the hand-rolled arrow keys.
@@ -44,8 +48,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   `UPDATE_ROUTINE_DRAFT` as a function of the CURRENT draft. An unreadable draft is no draft.
 - One draft per person; one with changes is never replaced without asking.
 - **Rows are occurrences with their own keys**, never exercise ids; keys are never reused.
-- **Targets ride along on every save**, or a rename wipes them. On a self-paced routine they are one
-  quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
+- **Targets ride along on every save**, or a rename wipes them. On a self-paced routine their boxes
+  are open from the start and say "(optional)", on the row too (Nate, 2027-01-01); opening them changes nothing. On a timed one they
+  are one quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
 - **A range of reps** (V221, `target_reps_max`, "6 to 8") is the reps plus a top, null for one number. A save without
   the field keeps it while the reps stay the same (`TargetValues#over`). `StepTargets.jsx` is the one set of boxes.
 - A step's note and hold time show on Log in a self-paced routine too, not only in the player.

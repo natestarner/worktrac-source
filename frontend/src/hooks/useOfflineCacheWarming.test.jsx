@@ -59,6 +59,7 @@ describe('useOfflineCacheWarming', () => {
       selfPersonId: null,
       activePersonId: null,
       programsOn: false,
+      isMember: false,
     });
   });
 
@@ -76,6 +77,7 @@ describe('useOfflineCacheWarming', () => {
       selfPersonId: null,
       activePersonId: null,
       programsOn: false,
+      isMember: false,
     });
   });
 

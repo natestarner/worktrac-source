@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendExercises,
+  changedSinceOpened,
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
@@ -225,10 +226,15 @@ describe('routineDraft', () => {
       expect(routineRequest(theirs, 'lb').exercises[0]).toMatchObject({ targetReps: null });
     });
 
-    it('a weight keeps the unit it was written in', () => {
+    // The boxes show the account's unit whatever a target was written in (StepTargets.jsx).
+    it('a weight typed is in the account’s unit, and one left alone keeps the unit it was written in', () => {
       const draft = draftFromRoutine(routine);
-      const next = setRowTarget(draft, draft.rows[0].key, { targetWeight: 140 }, 'lb');
-      expect(next.rows[0].targetUnit).toBe('kg');
+      const key = draft.rows[0].key;
+      expect(setRowTarget(draft, key, { targetWeight: 140 }, 'lb').rows[0].targetUnit).toBe('lb');
+      expect(setRowTarget(draft, key, { targetReps: 9 }, 'lb').rows[0].targetUnit).toBe('kg');
+      const sets = [20, 25].map((targetWeight) => ({ targetWeight, targetReps: 8, targetUnit: 'kg' }));
+      const each = { ...draft, timed: false, rows: [{ ...draft.rows[0], targetSets: sets, targetSetCount: 2 }] };
+      expect(setRowRoundTarget(each, key, 1, { targetWeight: 60 }, 'lb').rows[0].targetSets.map((t) => [t.targetWeight, t.targetUnit])).toEqual([[20, 'kg'], [60, 'lb']]);
     });
   });
 });
@@ -461,6 +467,26 @@ describe('a different target each round', () => {
     const draft = setRowSplit(draftFromRoutine(routineWith(null, set(null, null))), 1, true);
     const typed = setRowRoundTarget(draft, 1, 1, { targetWeight: 40 }, 'kg');
     expect(routineRequest(typed, 'lb').exercises[0].targetSets.map((t) => t.targetUnit)).toEqual([null, 'kg', null]);
+  });
+});
+
+// A question about somebody else's change, never about the person's own save or an older app's draft (2.7's review, N1, N2).
+describe('whether the routine changed since it was opened', () => {
+  const saved = { id: 7, name: 'Push', tags: ['Push'], exercises: [{ id: 31, exerciseId: 1, targetReps: 8 }] };
+  const mine = setDraftName(draftFromRoutine(saved), 'Push Day ');
+
+  it('asks for another change, not for this one already there', () => {
+    expect(changedSinceOpened(mine, saved)).toBe(false);
+    expect(changedSinceOpened(mine, { ...saved, name: 'Theirs' })).toBe(true);
+    expect(changedSinceOpened(mine, { ...saved, name: 'Push Day' })).toBe(false);
+    expect(changedSinceOpened(mine, { ...saved, name: 'Push Day', exercises: [] })).toBe(true);
+  });
+
+  it('leaves tags out for a draft an app kept that never read them', () => {
+    const { tags: _t, ...base } = mine.base;
+    const { tags: _d, ...older } = { ...mine, base };
+    expect(changedSinceOpened(older, saved)).toBe(false);
+    expect(changedSinceOpened(older, { ...saved, name: 'Theirs' })).toBe(true);
   });
 });
 

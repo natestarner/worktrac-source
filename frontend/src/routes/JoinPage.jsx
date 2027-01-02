@@ -12,6 +12,7 @@ import PasswordInput from '../components/shared/PasswordInput';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import AuthScene from '../components/auth/AuthScene';
 import AuthWayOut from '../components/auth/AuthWayOut';
+import FormError from '../components/shared/FormError';
 
 /**
  * Where an invite link lands.
@@ -116,16 +117,16 @@ export default function JoinPage() {
   function handleSubmit(e) {
     e.preventDefault();
 
-    const trimmedPassword = password.trim();
+    // Never trimmed: sign-in sends what is typed, so a space dropped here is a password that never works again.
     // The server enforces the same 8-character floor on whatever it receives; this just saves a
     // round trip for an obvious typo. It applies to BOTH modes now: setting a password and proving
     // one. No password this app has ever issued is shorter than 8 characters, so a short entry
     // cannot be a real credential either way.
-    if (trimmedPassword.length < 8) {
+    if (password.length < 8) {
       setPasswordError(true);
       return;
     }
-    submit(trimmedPassword);
+    submit(password);
   }
 
   async function handleChoose(accountId) {
@@ -175,11 +176,7 @@ export default function JoinPage() {
         </h1>
         <title>{`${accountName ? `Join ${accountName}` : 'Join a household'} · Huddle`}</title>
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         {linkIsIncomplete ? (
           // Missing halves of the link is not a server refusal, so it never reaches the API. Says

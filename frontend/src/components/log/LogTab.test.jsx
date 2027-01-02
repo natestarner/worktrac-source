@@ -79,7 +79,7 @@ vi.mock('./ExercisePicker', () => ({
       {routines?.map((r) => (
         <button key={r.id} onClick={() => onStartRoutine(r)}>{`mock-start ${r.name}`}</button>
       ))}
-      <button onClick={() => onAddExercise('Zercher Squat')}>mock-add-own</button>
+      {onAddExercise ? <button onClick={() => onAddExercise('Zercher Squat')}>mock-add-own</button> : <p>no adding an exercise</p>}
       <button onClick={onOpenSearch}>mock-open-search</button>
       <button onClick={() => onSelectExercise(1)}>mock-pick-bench</button>
     </div>
@@ -231,6 +231,26 @@ describe('LogTab routine nav button placement', () => {
     render(logRoutesFor());
     expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
+  });
+
+  // test-2.6, PRG-F5: fixing a set from a program's finished workout ended on all of History, with no way back to it.
+  it('Done goes back to the day the edit was opened on, with the way back to where that was opened from', () => {
+    const from = { dateRange: { from: '2026-06-10', to: '2026-06-10' }, backTo: 'Strong Start', backPath: '/app/routines/program/3' };
+    const finish = (over) => {
+      useAppState.mockReturnValue(
+        baseAppState({ editingSession: { id: 9, startedAt: '2026-06-10T12:00:00Z', endedAt: '2026-06-10T13:00:00Z' }, doneEditingSession: vi.fn(), ...over }),
+      );
+      const { unmount } = renderWithQuery(logRoutesFor());
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      unmount();
+      return routed.state;
+    };
+    expect(finish({ editingFrom: from }).historyPlace).toMatchObject({ backTo: from.backTo, backPath: from.backPath, filter: { dateRange: from.dateRange }, edited: true, sessionId: null });
+    // Moved to another day: the way back stays, the day it was on doesn't.
+    expect(finish({ editingFrom: { ...from, dateRange: { from: '2026-06-01', to: '2026-06-01' } } }).historyPlace).toMatchObject({
+      filter: { dateRange: null }, backTo: 'Strong Start', sessionId: 9,
+    });
+    expect(finish({ editingFrom: null })).toEqual({ historyRevealSessionId: 9 });
   });
 
   it('rests in a superset only once it has come around, after its last exercise', () => {
@@ -434,7 +454,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '1 of 2 done · 1 skipped', hadSets: true, finished: false },
+        routine: { name: 'Push Day', status: '1 of 2 done', skipped: [1], hadSets: true, finished: false },
       });
       expect(appState.nextExerciseInRoutine).not.toHaveBeenCalled();
       expect(appState.endRoutine).not.toHaveBeenCalled();
@@ -451,7 +471,7 @@ describe('LogTab routine nav button placement', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish routine' }));
 
       expect(setEndSheet).toHaveBeenCalledWith(
-        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', hadSets: true, finished: true } }),
+        expect.objectContaining({ routine: { name: 'Push Day', status: '2 of 2 done', skipped: [], hadSets: true, finished: true } }),
       );
     });
 
@@ -593,6 +613,7 @@ describe('LogTab routine nav button placement', () => {
     try {
       render(logRoutesFor());
       expect(screen.queryByRole('button', { name: 'mock-start Push Day' })).toBeNull();
+      expect(screen.getByText('no adding an exercise')).toBeInTheDocument();
     } finally {
       mockCanWrite = true;
     }
@@ -613,7 +634,7 @@ describe('LogTab routine nav button placement', () => {
       expect(setEndSheet).toHaveBeenCalledWith({
         personId: appState.activePersonId,
         ended: false,
-        routine: { name: 'Push Day', status: '0 of 2 done', hadSets: false, finished: false },
+        routine: { name: 'Push Day', status: '0 of 2 done', skipped: [], hadSets: false, finished: false },
       });
       expect(appState.endRoutine).not.toHaveBeenCalled();
     });

@@ -23,6 +23,13 @@ describe('buildPlaySteps', () => {
     expect(reviewRows(run, 8, { exerciseOf: () => ({ id: 21, loadType: 'external' }), defaultUnit: 'lb' })[0].reps).toBeNull();
   });
 
+  it('reads a target from before the household changed its units in the ones it uses now', () => {
+    const lists = { 7: [{ id: 5, exercises: [{ id: 61, targetWeight: 95, targetUnit: 'lb', targetReps: 10, ownTarget: true }] }] };
+    const aim = (unit) => buildPlaySteps(ROUTINE, [7], (id) => lists[id], () => null, unit)[0].targets[7];
+    expect(targetText(aim('kg'))).toBe('43 kg × 10');
+    expect(targetText(aim('lb'))).toBe('95 lb × 10');
+  });
+
   it("started from a program, gives each person their own targets for that week, over the routine's", () => {
     const mine = { ...ROUTINE, exercises: [{ ...ROUTINE.exercises[0], targetWeight: 135, targetUnit: 'lb', targetReps: 10, ownTarget: true }] };
     const week = { stepId: 61, targetWeight: 95, targetUnit: 'lb', targetReps: 6, targetRepsMax: 8 };

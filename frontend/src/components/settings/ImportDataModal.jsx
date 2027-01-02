@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -67,6 +67,8 @@ export default function ImportDataModal({ onClose }) {
         const converted = await workbookToCsv(chosen);
         text = converted.csv;
         sheet = converted.sheetName;
+      } else if (chosen.name.toLowerCase().endsWith('.xls')) {
+        throw new Error('That’s an older kind of Excel file. Save it as .xlsx or CSV, then choose it again.');
       } else {
         text = await chosen.text();
       }
@@ -93,6 +95,7 @@ export default function ImportDataModal({ onClose }) {
       offlineMessage: 'You need a connection to import data.',
       errorMessage: "Couldn't read that file.",
       showServerMessage: true, // it says what's wrong with the file, such as a missing column
+      onError: setFileError, // in the sheet, where it stays: a toast is under the dimmed page and goes away
     },
   );
 
@@ -101,6 +104,7 @@ export default function ImportDataModal({ onClose }) {
     setTargetPersonId(nextId);
     setPreview(null);
     setResult(null);
+    setFileError(null);
     if (csv) {
       await previewFor(nextId, csv, file?.name);
     }
@@ -108,6 +112,7 @@ export default function ImportDataModal({ onClose }) {
 
   const handleImport = run(
     async () => {
+      setFileError(null);
       const summary = await commitImport(targetPersonId, csv, file?.name);
       invalidateAfterImport(queryClient, targetPersonId);
       setResult(summary);
@@ -117,6 +122,7 @@ export default function ImportDataModal({ onClose }) {
       // The modal stays open on failure with everything still selected, so this costs a tap.
       errorMessage: "Couldn't import that file.",
       showServerMessage: true,
+      onError: setFileError,
     },
   );
 
@@ -132,28 +138,35 @@ export default function ImportDataModal({ onClose }) {
     setLastTab('/app/history');
   }
 
+  // What was found in the file comes to the top of the sheet: on a small phone all of it was behind the buttons held at
+  // the foot, "Not used" included.
+  const foundRef = useRef(null);
+  useEffect(() => {
+    if (preview || result) foundRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [preview, result]);
+
   if (result) {
     return (
       <Modal width={420} onClose={onClose} title="Import complete">
-        <div style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-4)' }}>
+        <div ref={foundRef} className="import-found" style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-4)' }}>
           Added <strong>{count(result.setCount)}</strong> {result.setCount === 1 ? 'set' : 'sets'} across{' '}
           <strong>{count(result.sessionCount)}</strong> {result.sessionCount === 1 ? 'workout' : 'workouts'} to {targetName}
           &rsquo;s history.
         </div>
         <Summary summary={result} targetName={targetName} sheetName={sheetName} done />
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'var(--space-5)' }}>
+        <div className="when-foot" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button onClick={onClose} style={cancelButtonStyle}>
             Done
           </button>
           <Button variant="primary" style={{ flex: '2 1 160px', minWidth: 0, whiteSpace: 'normal' }} onClick={handleViewHistory}>
             View {targetName}&rsquo;s history
           </Button>
+          {result.batchId != null && (
+            <div style={{ flexBasis: '100%', fontSize: 12, color: 'var(--color-muted)', textAlign: 'center' }}>
+              Changed your mind? Undo this import from the Data section in App Settings.
+            </div>
+          )}
         </div>
-        {result.batchId != null && (
-          <div style={{ fontSize: 12, color: 'var(--color-muted)', marginTop: 'var(--space-4)', textAlign: 'center' }}>
-            Changed your mind? Undo this import from the Data section in App Settings.
-          </div>
-        )}
       </Modal>
     );
   }
@@ -199,7 +212,7 @@ export default function ImportDataModal({ onClose }) {
       )}
 
       {/* Announced rather than silently appearing -- the result is the whole point of the step. */}
-      <div aria-live="polite">
+      <div aria-live="polite" ref={foundRef} className="import-found">
         {preview && (
           <>
             <div style={{ fontSize: 14, color: 'var(--color-text)', marginBottom: 'var(--space-3)' }}>
@@ -231,7 +244,9 @@ export default function ImportDataModal({ onClose }) {
         </div>
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'var(--space-5)' }}>
+      {/* Held at the sheet's foot: four rows that can't be read put both buttons below its edge (NUM-F5). */}
+      <div className="when-foot">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>
@@ -250,6 +265,7 @@ export default function ImportDataModal({ onClose }) {
           Importing needs a connection.
         </div>
       )}
+      </div>
     </Modal>
   );
 }
@@ -327,7 +343,11 @@ function FileDrop({ file, disabled, onChosen }) {
 //
 // `done`: the same notes after the import, in the past tense ("3 exercises were added", not "will be":
 // Duet, 2026-12-18).
+// First, and not in the small gray list: what wasn't read, and what the import makes. "No weights", third of six gray
+// lines, was all that told somebody ten weeks of bench press were coming in as bodyweight (2.7's end user test, JRN-F2).
 function Summary({ summary, targetName, sheetName, done = false }) {
+  const unused = summary.unusedColumns ?? []; // none from a server before 2.7
+  const added = summary.newExerciseNames;
   const notes = [];
   if (sheetName) notes.push(`Read sheet "${sheetName}".`);
   if (summary.skippedDuplicateCount > 0 && summary.setCount > 0) {
@@ -338,19 +358,11 @@ function Summary({ summary, targetName, sheetName, done = false }) {
         : `${count(summary.skippedDuplicateCount)} ${one ? 'row is' : 'rows are'} already in ${targetName}'s history and will be skipped.`,
     );
   }
-  if (summary.newExerciseNames.length > 0 || summary.newTagNames.length > 0) {
-    const parts = [];
-    if (summary.newExerciseNames.length > 0) {
-      parts.push(`${count(summary.newExerciseNames.length)} ${summary.newExerciseNames.length === 1 ? 'exercise' : 'exercises'}`);
-    }
-    if (summary.newTagNames.length > 0) {
-      parts.push(`${count(summary.newTagNames.length)} ${summary.newTagNames.length === 1 ? 'tag' : 'tags'}`);
-    }
-    // Exercises and tags are account-scoped, so this is the one household-wide effect of a
-    // per-person import. Saying so beats someone discovering it in another person's picker.
-    const added = summary.newExerciseNames.length + summary.newTagNames.length === 1 ? 'was' : 'were';
-    notes.push(`${parts.join(' and ')} ${done ? `${added} added` : 'will be added'} to your household's shared lists.`);
-  }
+  // Exercises and tags are account-scoped, so this is the one household-wide effect of a
+  // per-person import. Saying so beats someone discovering it in another person's picker.
+  const toLists = (n, one, many) =>
+    `${count(n)} ${n === 1 ? one : many} ${done ? `${n === 1 ? 'was' : 'were'} added` : 'will be added'} to your household's shared lists`;
+  if (summary.newTagNames.length > 0) notes.push(`${toLists(summary.newTagNames.length, 'tag', 'tags')}.`);
   if (summary.notesSkipped > 0) {
     const one = summary.notesSkipped === 1;
     notes.push(
@@ -360,6 +372,8 @@ function Summary({ summary, targetName, sheetName, done = false }) {
     );
   }
   for (const applied of summary.appliedDefaults) notes.push(applied);
+  const time = readAsUtc(summary.timeReadAsUtc);
+  if (time) notes.unshift(time);
   if (summary.ignoredColumns.length > 0) {
     notes.push(`Not imported: ${summary.ignoredColumns.join(', ')}.`);
   }
@@ -369,6 +383,16 @@ function Summary({ summary, targetName, sheetName, done = false }) {
 
   return (
     <>
+      {unused.length > 0 && (
+        <p style={firstNoteStyle}>
+          <strong>Not used: {unused.join(', ')}.</strong> Huddle doesn&rsquo;t know {unused.length === 1 ? 'this column' : 'these columns'}.
+        </p>
+      )}
+      {added.length > 0 && (
+        <p style={firstNoteStyle}>
+          {toLists(added.length, 'exercise', 'exercises')}: <strong>{someOf(added)}</strong>.
+        </p>
+      )}
       {notes.length > 0 && (
         <ul style={noteListStyle}>
           {notes.map((note) => (
@@ -399,6 +423,25 @@ function Summary({ summary, targetName, sheetName, done = false }) {
       )}
     </>
   );
+}
+
+const MAX_NAMED = 6;
+
+function someOf(names) {
+  if (names.length <= MAX_NAMED) return names.join(', ');
+  return `${names.slice(0, MAX_NAMED - 1).join(', ')} and ${count(names.length - MAX_NAMED + 1)} more`;
+}
+
+// Times are read as UTC on purpose, the way an export writes them (docs/architecture/import-export.md). In a file
+// somebody kept themselves that moves every workout, sometimes to another day, so what the first one becomes here is
+// shown before they import. Nothing where both are the same.
+function readAsUtc(at) {
+  if (!at) return null;
+  const say = (timeZone) => new Date(at).toLocaleString('en-US', { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const inFile = say('UTC');
+  const here = say(undefined);
+  if (inFile === here) return null;
+  return `Times are read as London winter time (UTC): ${inFile} in the file shows as ${here} here.`;
 }
 
 // The headline when a file brings nothing in. It said "All 0 rows are already in Sam's history" for a
@@ -456,7 +499,7 @@ function WhatGetsImported() {
             </li>
           </ul>
           <p style={{ margin: 0, marginBottom: 'var(--space-3)' }}>
-            Everything else is optional: <em>Time</em> (else midday UTC), <em>Weight</em> (else bodyweight),{' '}
+            Everything else is optional: <em>Time</em> (else midday UTC), <em>Weight</em>, or <em>Weight (lb)</em> or <em>Weight (kg)</em> (else bodyweight),{' '}
             <em>Unit</em> (else your account default), <em>Session Start</em> (else one workout per day),{' '}
             <em>Session End</em> (else the workout&rsquo;s last set), <em>Session Type</em>, <em>Set #</em>, <em>Rest (sec)</em>, <em>Session Note</em>,{' '}
             <em>Exercise Note</em>, <em>Favorite</em> and <em>Tags</em>. <em>Primary Muscles</em> and{' '}
@@ -504,6 +547,14 @@ const noticeStyle = {
   fontSize: 13,
   color: 'var(--color-muted)',
   marginBottom: 'var(--space-3)',
+};
+
+const firstNoteStyle = {
+  margin: '0 0 var(--space-3)',
+  fontSize: 14,
+  color: 'var(--color-text)',
+  lineHeight: 'var(--leading-normal)',
+  overflowWrap: 'anywhere',
 };
 
 const noteListStyle = {

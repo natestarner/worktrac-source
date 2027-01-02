@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
+import { endWorkout, logSetButton, pickExercise, prCelebration, searchTrigger, tapCelebrationAway, tapLogSet, workoutBar } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { expectEditingPastWorkout } from './support/history';
 
@@ -44,7 +44,7 @@ test.describe('Exercise notes', () => {
     // Log a set into this (now-materialized) session, then end the workout.
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
     await endWorkout(page);
 
     // Ending a workout from the exercise screen returns you to the Log picker automatically.

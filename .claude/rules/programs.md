@@ -13,8 +13,8 @@ paths:
 # Programs
 
 Story, words and reasons: `docs/architecture/programs.md`. Released in 2.6 for every household, free
-on every plan; `EarlyAccessFeature.PROGRAMS` stays as the kill switch. A trainer can't give one to a client yet, so Pro's words
-say "assign a routine".
+on every plan; `EarlyAccessFeature.PROGRAMS` stays as the kill switch. Pro's words still
+say "assign a routine", until Nate decides how giving a program is sold.
 
 - **`utils/programPlan.js` is the ONE place that decides what is next**, what is done and when it ends. The server
   keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.
@@ -28,20 +28,28 @@ say "assign a routine".
 - **A finished workout's entry carries its RUN's key**, so the end watcher and the timed review can both say it and it
   counts once. Only a run with something done in it counts.
 - **A routine counts as each person's OWN next workout, or as nothing** (`programEntries.js#nextWorkoutAs`), however it was
-  started; only the workout tapped on a program's page or card is taken as tapped, for the one who tapped it.
+  started. Done with somebody who started it from the program, it counts for who is behind too, and the missed one stays next
+  (`workoutTogether`). Never for somebody who hasn't started the program, then or later (Nate, 2027-01-01). Only the workout tapped on a program's page or card is taken as tapped, for the one who tapped it.
   A program's own routine opened with nothing tapped (Log's card, Trends, a person switch) is shown as that next workout.
 - `record` on the server refuses only what could never be right. A program deleted since is quietly nothing: a queued
   write must not block the queue.
 - **Nothing is ever late.** A training day only says which day the next workout falls on.
 - **The week somebody opened lives in the history entry** (`useOpenWeek`), one step however many weeks: Back, Forward
   and a reload keep it. Not `useState`; leave a page that is gone through `leaveFor`.
+- **Nothing in it is changed, updated or deleted while somebody is doing one of its routines** (`RoutinesInUse`, `routines.md`).
+- **Duplicate sends `copyOf`**: that program's own routines may be named in the save and are copied. Nothing anybody did comes along.
+- **Started for somebody who can't see it, they get a copy of their own** (`ProgramGiving`; Nate, 2027-01-01), from whoever
+  gives it and never whose it was: no client is ever in a program with another. Sets and reps go along, weights don't.
+  An assistant gives the trainer's from the trainer's own page ("Start for clients"): seeing the page is enough there, and
+  everybody ticked must be theirs to write for.
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
 - **A program always has its own copy of every routine** (Nate, 2026-12-30): the server takes listed ones in on any save
   (`ProgramRoutines#takeIn`), and nothing done inside a program changes the Routines tab. Never save a workout that keeps a
   listed routine. A routine changed before that save waits in the program's draft (`heldEdit`).
-- Compare a program's routine to a list by `listedRoutineId` too, or the same routine shows twice.
+- Compare a program's routine to a list by `listedRoutineId` too, or the same routine shows twice. The pick list names a
+  routine once and never hides the person's own: edited in the program, it asks which version (Nate, 2026-12-31).
 - **A routine a program's weeks name can't be deleted**, a finished program or somebody else's included (Nate, 2026-12-28), nor
   stop being Family while somebody else's program needs it. The server's refusal names every program; `useDeleteRoutine` says it first.
 - **Reminders belong to the device** (`lib/programReminders.js`), are set only by `ProgramReminders.jsx`, and name what `planOf` says
@@ -50,11 +58,16 @@ say "assign a routine".
   leaves History as it was. The week is what the device showed (`weekNumber`, every time around counted).
 - **What went up is `programResult.js#sinceTheStart` everywhere** (Trends' row, the program's page): the best set the first
   time against the best since, never the latest, from the program's own workouts.
-- The card that ends a program leaves out what History can't vouch for (`programResult.js`).
+- **Finishing a program has its own page, AFTER the save** (`ProgramFinish.jsx`; Nate, 2027-01-01), whichever way the last
+  workout ended. It leaves out what History can't vouch for (`programResult.js`).
+  The week a run keeps is the number it had THEN: removing or moving a week changes the numbers, so it only breaks a tie.
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
 - **A save sends the whole program, so whatever saves one reads it first** (the builder's save, every try of it, and
   Swap's "every time"). Somebody else's change is asked about, never replaced silently.
+- **A listed routine's own numbers count its program copies' runs** (Nate, 2027-01-01: 2 + 1 is 3), on the server (`tallies`) and the
+  device (`withProgramCopies`) alike; a program's own screens match by the copy's id. Delete a copy only through
+  `ProgramRoutines`, which hands its runs to the listed one first.
 - **The builder knows weeks, never "times"** (Nate, 2026-12-30): `asWeeks` writes them out and it saves `timesAround` 1.
   A week is the superset's box, and "+ Add routines" at its foot is the only way to add.
 - A done workout is named by its entry (`slotName`): the program may hold another routine there by now.

@@ -12,6 +12,7 @@ import com.worktrac.backend.person.Person;
 import org.hibernate.Hibernate;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -42,11 +43,13 @@ public class ProgramRoutines {
     private final ProgramTargets programTargets;
     private final ExerciseImageRepository imageRepository;
     private final Covers covers;
+    private final RoutineRunRepository runRepository;
 
     public ProgramRoutines(RoutineRepository routineRepository, RoutineService routineService,
                            FamilyRoutines familyRoutines, RoutineShareService shareService,
                            RoutineUpdateService updateService, RoutineLinks links, ProgramTargets programTargets,
-                           ExerciseImageRepository imageRepository, Covers covers) {
+                           ExerciseImageRepository imageRepository, Covers covers,
+                           RoutineRunRepository runRepository) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.familyRoutines = familyRoutines;
@@ -56,6 +59,7 @@ public class ProgramRoutines {
         this.programTargets = programTargets;
         this.imageRepository = imageRepository;
         this.covers = covers;
+        this.runRepository = runRepository;
     }
 
     /**
@@ -64,10 +68,10 @@ public class ProgramRoutines {
      *
      * @param programId null for a program being made, which has none of its own yet
      */
-    public Map<Long, Routine> requireUsable(AccountAccess access, Person person, Long programId, Set<Long> ids) {
+    public Map<Long, Routine> requireUsable(AccountAccess access, Person person, Long programId, Long copyOf, Set<Long> ids) {
         Map<Long, Routine> found = routineRepository.findAllVisibleTo(ids, person.getId(), access.accountId(),
                         access.membersSeeEveryone()).stream()
-                .filter(r -> r.getProgramId() == null || r.getProgramId().equals(programId))
+                .filter(r -> r.getProgramId() == null || r.getProgramId().equals(programId) || r.getProgramId().equals(copyOf))
                 .collect(Collectors.toMap(Routine::getId, routine -> routine));
         if (!found.keySet().containsAll(ids)) {
             throw new NotFoundException("We couldn't find that routine.");
@@ -95,44 +99,47 @@ public class ProgramRoutines {
 
     /**
      * Each routine a save names, as the program's own: one that lives in the program is itself, and one from a
-     * Routines list is copied, with everybody's targets and choices. The program is there already; its workouts may
+     * Routines list, or from the program this is a duplicate of, is copied, with everybody's targets and choices. The program is there already; its workouts may
      * still name a listed one (a program from before this), and what everybody aims for in those moves with them.
      *
-     * @param asked  the routines, each on somebody's Routines list or living in this program
+     * @param asked  the routines by the id the save gave each, on somebody's Routines list or living in this program.
+     *               An id below 0 is a further copy of a listed one, beside whatever copy the program has
      * @param copied the program's own copies that the save calls by the listed routine's id, by that id: a save sent
      *               again after its answer was lost doesn't make a second copy
-     * @param edits  changes made while the program was being built, by the listed routine's id. A step new in them has
+     * @param edits  changes made while the program was being built, by the id the save gave each. A step new in them has
      *               an id of the save's own making, below 0, so a week's targets can name it
      * @param before the routines the program's workouts named until now
      */
     public Taken takeIn(AccountAccess access, Person person, Person owner, Long programId, boolean family,
-                        Collection<Routine> asked, Map<Long, Routine> copied, Map<Long, RoutineRequest> edits,
+                        Map<Long, Routine> asked, Map<Long, Routine> copied, Map<Long, RoutineRequest> edits,
                         Set<Long> before) {
         Map<Long, Routine> routines = new HashMap<>();
         Map<Long, Map<Long, Long>> steps = new HashMap<>();
         boolean edited = false;
-        for (Routine listed : asked) {
-            if (listed.getProgramId() != null) {
-                routines.put(listed.getId(), listed);
+        for (Map.Entry<Long, Routine> named : asked.entrySet()) {
+            Long id = named.getKey();
+            Routine listed = named.getValue();
+            if (programId.equals(listed.getProgramId())) {
+                routines.put(id, listed);
                 continue;
             }
-            Routine there = copied.get(listed.getId());
+            Routine there = copied.get(id);
             Routine copy = there != null ? there : routineService.copyIntoProgram(access, listed, owner, programId);
             Map<Long, Long> renamed = RoutineExercise.stepsByPlace(listed, copy);
-            if (before.contains(listed.getId())) {
+            if (before.contains(id)) {
                 programTargets.moveSteps(programId, renamed);
                 programTargets.moveCopies(programId, listed, copy, renamed);
             }
             if (family) {
                 routineService.shareForProgram(access, copy);
             }
-            RoutineRequest changes = edits.get(listed.getId());
+            RoutineRequest changes = edits.get(id);
             if (changes != null) {
                 edited = true;
                 renamed.putAll(routineService.editInProgram(access, person, copy, changes, renamed));
             }
-            routines.put(listed.getId(), copy);
-            steps.put(listed.getId(), renamed);
+            routines.put(id, copy);
+            steps.put(id, renamed);
         }
         return new Taken(routines, steps, edited);
     }
@@ -151,10 +158,21 @@ public class ProgramRoutines {
     }
 
     /** The program's own routines that it no longer uses. */
-    public void deleteUnused(Long programId, Set<Routine> used) {
+    public void deleteUnused(AccountAccess access, Long programId, Set<Routine> used) {
         Set<Long> kept = used.stream().map(Routine::getId).collect(Collectors.toSet());
-        routineRepository.deleteAll(routineRepository.findByProgramId(programId).stream()
-                .filter(routine -> !kept.contains(routine.getId())).toList());
+        List<Routine> gone = routineRepository.findByProgramId(programId).stream()
+                .filter(routine -> !kept.contains(routine.getId())).toList();
+        handBackRuns(access, gone);
+        routineRepository.deleteAll(gone);
+    }
+
+    // What was done in a copy stays counted on the routine it was made from.
+    private void handBackRuns(AccountAccess access, List<Routine> gone) {
+        List<Long> copies = gone.stream().filter(Routine::isProgramsCopy).map(Routine::getId).toList();
+        if (!copies.isEmpty()) {
+            runRepository.moveHistoryOf(access.accountId(), copies);
+            runRepository.handBack(access.accountId(), copies);
+        }
     }
 
     public List<Routine> livingIn(Long programId) {
@@ -222,6 +240,16 @@ public class ProgramRoutines {
             return copy;
         }
 
+        /** The same for somebody it is given to: whoever gives it is who it is from, and whose it is to share. */
+        public Routine give(Long programId, Person person, Routine source, Instant now) {
+            Routine copy = copyInto(programId, person, source);
+            if (!access.isSelf(person.getId())) {
+                copy.markAssignedBy(access.userId(), now);
+            }
+            covers.copyWithin(source.getId(), copy.getId());
+            return copy;
+        }
+
         /** Makes a copy in the program match its source again ({@link RoutineUpdateService}). */
         public void update(Routine copy, Routine source) {
             updateService.take(access, copy, source, own, true);
@@ -254,7 +282,8 @@ public class ProgramRoutines {
     }
 
     /** Every routine that lives inside the program, before the program itself goes. */
-    public void deleteAllOf(Long programId) {
+    public void deleteAllOf(AccountAccess access, Long programId) {
+        handBackRuns(access, routineRepository.findByProgramId(programId));
         routineRepository.deleteAllOfProgram(programId);
     }
 }

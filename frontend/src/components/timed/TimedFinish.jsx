@@ -12,11 +12,11 @@ import { runElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { doneLines, exercisesIn, lineTakesReps, needsWeight, repsLogged, reviewWrites } from '../../utils/timedReview';
 import { WARMUP } from '../../utils/timedSteps';
 import { finishLine } from '../../utils/timedFinish';
-import { WorkoutEndCard, useProgramAfter } from '../programs/WorkoutEndCard';
+import { useProgramAfter } from '../programs/useProgramAfter';
 import AddPersonModal from '../shared/AddPersonModal';
 import AddPersonRow from '../shared/AddPersonRow';
 import Button from '../shared/Button';
-import { CardPager } from '../shared/WorkoutCard';
+import WorkoutCard, { CardPager } from '../shared/WorkoutCard';
 import { fileAwayFromPage } from '../shared/finishMotion';
 import { followPath } from './playRoutes';
 import { usePlayPeople } from './playPeople';
@@ -61,6 +61,8 @@ export default function TimedFinish() {
   }, []);
   const [shown, setShown] = useState(0);
   const [adding, setAdding] = useState(false);
+  // What each person's card knows about their program, for the page after a finished one.
+  const programs = useRef(new Map());
 
   // Who did it HERE: someone following on their own phone has their own finish there (phase 6).
   const did = run.people.filter((p) => p.to == null && !p.away);
@@ -75,7 +77,9 @@ export default function TimedFinish() {
   const missing = review.missing > 0 && !run.reviewed;
   const takesReps = review.reviewPeople.some((p) => review.linesOf(p.personId).some(lineTakesReps));
   const who = cards[Math.min(shown, cards.length - 1)] ?? review.reviewPeople[0];
-  const openNumbers = () => play.replace((r) => r && { ...r, celebrated: true, reviewOf: who?.personId ?? null });
+  // "Add weights" goes to somebody who misses one, "Log reps" to whoever's card is showing.
+  const asked = (missing && review.missingWeight && review.reviewPeople.find((p) => review.linesOf(p.personId).some((l) => l.rounds.some(needsWeight)))) || who;
+  const openNumbers = () => play.replace((r) => r && { ...r, celebrated: true, reviewOf: asked?.personId ?? null });
   const row = numbersRow(review, { nothingDone, takesReps });
   const askForPerson = householdAsk.due && !nothingDone;
 
@@ -83,7 +87,10 @@ export default function TimedFinish() {
     const setCount = who ? setsDone(review.linesOf(who.personId)) : 0;
     // Finishing with the offer on the page is an answer to it.
     if (end && askForPerson) householdAsk.decline();
-    save({ end, setCount, beforeLeaving: end ? () => fileAwayFromPage(page.current) : undefined });
+    const finishers = cards
+      .map(({ personId }) => ({ personId, personName: review.nameOf(personId), date: finishedOn(run), program: programs.current.get(personId) }))
+      .filter(({ program }) => program?.finished);
+    save({ end, setCount, finishers, beforeLeaving: end && !finishers.length ? () => fileAwayFromPage(page.current) : undefined });
   }
 
   const burst = useMemo(
@@ -99,7 +106,7 @@ export default function TimedFinish() {
   const leftAtStep = leftGroup ? stepNumberAt(run, run.seg) : null;
 
   return (
-    <section ref={page} className={`player player-finish${arrives ? '' : ' player-finish--still'}`} aria-label="Routine finished">
+    <section ref={page} className={`player player-finish${arrives ? '' : ' player-finish--still'}${missing ? ' player-finish--asks' : ''}`} aria-label="Routine finished">
       <div className="finish-head">
         {!nothingDone && (
           <div className="finish-mark" aria-hidden="true">
@@ -131,6 +138,7 @@ export default function TimedFinish() {
               lines={review.linesOf(person.personId)}
               rows={review.rowsByPerson[person.personId]}
               arrives={arrives && cards.length === 1}
+              onProgram={(program) => void programs.current.set(person.personId, program)}
             />
           ))}
         </CardPager>
@@ -224,9 +232,11 @@ function missingText(review) {
 
 const setsDone = (lines) => lines.flatMap((l) => l.rounds).filter((r) => (r.ticked || r.saved) && r.section !== WARMUP).length;
 
+const finishedOn = (run) => localeFormat(new Date(run.endedAt ?? Date.now()), CARD_DATE);
+
 // One person's card. Their workout's, when it holds the routine; otherwise (it ended meanwhile, or a newer one began)
 // the routine's alone, which has nothing to be compared with here.
-function FinishCard({ run, person, personName, lines, rows, arrives }) {
+function FinishCard({ run, person, personName, lines, rows, arrives, onProgram }) {
   const { personId } = person;
   const queryClient = useQueryClient();
   const { session } = useLiveSession(personId);
@@ -237,7 +247,7 @@ function FinishCard({ run, person, personName, lines, rows, arrives }) {
     sessionId: session?.id ?? null,
     now: openedAt,
     endedAt: workoutEndOf(queryClient, run, person),
-    startedBy: person.freshWorkout ? new Date(run.startedAt).toISOString() : null,
+    startedBy: person.freshWorkout ? (person.startedAt ?? new Date(run.startedAt).toISOString()) : null,
     unsaved,
   });
   const facts = useMemo(
@@ -245,12 +255,15 @@ function FinishCard({ run, person, personName, lines, rows, arrives }) {
     [person.runKey, person.program, run.routineId, run.routineName],
   );
   const program = useProgramAfter(personId, person.program ? facts : null, card.stats);
+  useEffect(() => {
+    onProgram(program);
+  });
   const alone = sessionRecapTiles({ exerciseCount: exercisesIn(doneLines(lines)), setCount: setsDone(lines), elapsedMs: runElapsedMs(run) });
   return (
-    <WorkoutEndCard
+    <WorkoutCard
       program={program}
       personName={personName}
-      date={localeFormat(new Date(run.endedAt ?? openedAt), CARD_DATE)}
+      date={finishedOn(run)}
       tiles={(mine && card.tiles) || alone}
       headline={mine ? card.headline : null}
       arrives={arrives}

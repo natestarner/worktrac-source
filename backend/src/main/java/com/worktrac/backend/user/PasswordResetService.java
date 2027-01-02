@@ -1,10 +1,9 @@
 package com.worktrac.backend.user;
 
-import com.worktrac.backend.common.ExpiredException;
-import com.worktrac.backend.common.LockedException;
 import com.worktrac.backend.common.TooManyRequestsException;
 import com.worktrac.backend.common.UnauthorizedException;
 import com.worktrac.backend.config.EmailProperties;
+import com.worktrac.backend.ratelimit.LoginRateLimiter;
 import com.worktrac.backend.ratelimit.PasswordResetRateLimiter;
 import com.worktrac.backend.ratelimit.RegistrationRateLimiter;
 import com.worktrac.backend.membership.AccountAccessService;
@@ -43,6 +42,7 @@ public class PasswordResetService {
     private final EmailProperties emailProperties;
     private final RegistrationRateLimiter rateLimiter;
     private final PasswordResetRateLimiter resetRateLimiter;
+    private final LoginRateLimiter loginRateLimiter;
     private final AccountAccessService accountAccessService;
     private final Optional<TestCodeCache> testCodeCache;
     private final Clock clock;
@@ -55,6 +55,7 @@ public class PasswordResetService {
                                  EmailProperties emailProperties,
                                  RegistrationRateLimiter rateLimiter,
                                  PasswordResetRateLimiter resetRateLimiter,
+                                 LoginRateLimiter loginRateLimiter,
                                  AccountAccessService accountAccessService,
                                  Optional<TestCodeCache> testCodeCache,
                                  Clock clock) {
@@ -65,6 +66,7 @@ public class PasswordResetService {
         this.emailProperties = emailProperties;
         this.rateLimiter = rateLimiter;
         this.resetRateLimiter = resetRateLimiter;
+        this.loginRateLimiter = loginRateLimiter;
         this.accountAccessService = accountAccessService;
         this.testCodeCache = testCodeCache;
         this.clock = clock;
@@ -80,11 +82,14 @@ public class PasswordResetService {
         String email = request.email().trim().toLowerCase();
         checkSendAllowed(email, ipAddress);
 
+        // Hashed before looking, here and in the other two: an answer twenty times as fast for an address without
+        // an account says so as plainly as words (AuthService.DUMMY_HASH is the same for signing in).
+        String code = generateCode();
+        String codeHash = passwordEncoder.encode(code);
         if (!userRepository.existsByEmail(email)) {
             return;
         }
 
-        String code = generateCode();
         Instant now = clock.instant();
         // flush() forces the delete to actually execute before the insert below -- Hibernate's
         // default flush ordering runs insertions before deletions within one transaction, which
@@ -92,7 +97,7 @@ public class PasswordResetService {
         // the same email (same reasoning as RegistrationService.register()).
         passwordResetCodeRepository.deleteByEmail(email);
         passwordResetCodeRepository.flush();
-        PasswordResetCode resetCode = new PasswordResetCode(email, passwordEncoder.encode(code), expiresAt(now), now);
+        PasswordResetCode resetCode = new PasswordResetCode(email, codeHash, expiresAt(now), now);
         passwordResetCodeRepository.save(resetCode);
 
         sendCode(email, code);
@@ -103,33 +108,38 @@ public class PasswordResetService {
     // default rollback-on-RuntimeException behavior would otherwise silently discard that
     // increment, so the 5-attempt lockout would never trigger.
     @Transactional(noRollbackFor = UnauthorizedException.class)
-    public void confirmReset(ResetPasswordRequest request) {
+    public void confirmReset(ResetPasswordRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
-        // Same generic message as a wrong code below -- a missing row (no reset was ever
-        // requested for this email) must not be distinguishable from a wrong code entered
-        // against a real, outstanding one.
+        // Every try costs a BCrypt comparison, whoever it names, so it draws on signing in's allowance for that work.
+        // Not the per-email one: that would take away the sign-in that follows a reset.
+        if (!loginRateLimiter.tryConsumePerIp(ipAddress) || !loginRateLimiter.tryConsumeGlobal()) {
+            throw new TooManyRequestsException("Too many tries. Please try again later.");
+        }
+        // One answer for every refusal below (wrong, run out, tried too often, never asked for): a code only
+        // exists for an email that has an account, so "expired" or "too many tries" would say that it has one.
         // Locked, so parallel guesses take turns and the 5-attempt ceiling is exact -- see
         // findByEmailForUpdate.
         PasswordResetCode resetCode = passwordResetCodeRepository.findByEmailForUpdate(email)
-                .orElseThrow(() -> new UnauthorizedException("Invalid or expired code"));
+                .orElse(null);
+        boolean right = passwordEncoder.matches(request.code(), resetCode == null ? AuthService.DUMMY_HASH : resetCode.getCodeHash());
 
-        if (resetCode.getExpiresAt().isBefore(clock.instant())) {
-            throw new ExpiredException("This code has expired -- request a new one");
+        if (resetCode == null || resetCode.getExpiresAt().isBefore(clock.instant())) {
+            throw codeRefused();
         }
         if (resetCode.getAttemptCount() >= MAX_ATTEMPTS) {
-            throw new LockedException("Too many incorrect attempts -- request a new code");
+            throw codeRefused();
         }
-        if (!passwordEncoder.matches(request.code(), resetCode.getCodeHash())) {
+        if (!right) {
             resetCode.incrementAttemptCount();
             passwordResetCodeRepository.save(resetCode);
-            throw new UnauthorizedException("Invalid or expired code");
+            throw codeRefused();
         }
 
         // The row can only exist for an email that had an account at request time (requestReset
         // never creates one otherwise), but the user could theoretically be deleted in between --
         // fall back to the same generic error rather than a distinct 404.
         User user = userRepository.findByEmailForUpdate(email)
-                .orElseThrow(() -> new UnauthorizedException("Invalid or expired code"));
+                .orElseThrow(PasswordResetService::codeRefused);
         user.updatePasswordHash(passwordEncoder.encode(request.password()));
         // Clears any login lockout too. This is what makes the lockout acceptable on a shared
         // household login: being locked out looks exactly like having forgotten the password, so
@@ -147,13 +157,20 @@ public class PasswordResetService {
         eventPublisher.publishEvent(new PasswordResetConfirmedEvent(email));
     }
 
-    // Silently returns if no reset is outstanding for this email, mirroring requestReset's
-    // non-enumerating behavior -- unlike RegistrationService.resendCode (which 404s on a
-    // missing pending registration), a missing row here must not be observable, since its
-    // presence is gated on the email having a real account.
+    private static UnauthorizedException codeRefused() {
+        return new UnauthorizedException("That code isn't right or no longer works. Use the newest email, or send a new code.");
+    }
+
+    // Says nothing when no reset is outstanding for this email, and nothing when a code left less than a minute ago:
+    // a code exists only where there is an account, so either answer would tell who has one. The allowance is spent
+    // first, for every address, as in requestReset. (RegistrationService.resendCode does answer 404 and 429: there
+    // the person has just typed a new account's details.)
     @Transactional
     public void resendResetCode(ResendResetCodeRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
+        checkSendAllowed(email, ipAddress);
+        String code = generateCode();
+        String codeHash = passwordEncoder.encode(code);
         Optional<PasswordResetCode> maybeResetCode = passwordResetCodeRepository.findByEmail(email);
         if (maybeResetCode.isEmpty()) {
             return;
@@ -162,16 +179,14 @@ public class PasswordResetService {
 
         Instant now = clock.instant();
         if (resetCode.getLastSentAt().plus(RESEND_COOLDOWN).isAfter(now)) {
-            throw new TooManyRequestsException("Please wait before requesting another code");
+            return;
         }
         if (resetCode.getResendCount() >= MAX_RESENDS_PER_WINDOW
                 && resetCode.getLastSentAt().plus(RESEND_WINDOW).isAfter(now)) {
-            throw new TooManyRequestsException("Too many code requests -- please try again later");
+            return;
         }
-        checkSendAllowed(email, ipAddress);
 
-        String code = generateCode();
-        resetCode.setCodeHash(passwordEncoder.encode(code));
+        resetCode.setCodeHash(codeHash);
         resetCode.setExpiresAt(expiresAt(now));
         resetCode.resetAttemptCount();
         resetCode.setLastSentAt(now);
@@ -189,13 +204,13 @@ public class PasswordResetService {
     // also use up somebody else's.
     private void checkSendAllowed(String email, String ipAddress) {
         if (!rateLimiter.tryConsumeGlobal()) {
-            throw new TooManyRequestsException("Too many emails sent recently -- please try again later");
+            throw new TooManyRequestsException("Too many emails sent recently. Please try again later.");
         }
         if (!rateLimiter.tryConsumePerIp(ipAddress)) {
-            throw new TooManyRequestsException("Too many requests from this address -- please try again later");
+            throw new TooManyRequestsException("Too many requests from this address. Please try again later.");
         }
         if (!resetRateLimiter.tryConsumePerEmail(email)) {
-            throw new TooManyRequestsException("Too many reset codes requested for this email -- please try again later");
+            throw new TooManyRequestsException("Too many reset codes requested for this email. Please try again later.");
         }
     }
 

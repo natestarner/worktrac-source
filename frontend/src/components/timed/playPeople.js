@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
+import { namesText } from '../../utils/groupRun';
 import { FALLBACK_COLOR, personColor } from '../../utils/personColors';
 
 // Each person's name, initial and color by id, wherever they are drawn: the pill bar, their lane, their
@@ -20,4 +22,14 @@ export function usePlayPeople() {
     return (id) =>
       byId[String(id)] ?? { name: 'Someone', initial: '?', color: FALLBACK_COLOR.hex, colorKey: FALLBACK_COLOR.key };
   }, [people]);
+}
+
+// Whose routine is in the player when the person on screen isn't in it, else null: the bar and every question about it
+// say so, or it reads as their own (Nate, 2027-01-01). `{ personId, names }`, the circle being the first one's.
+export function useSomebodyElsesRun(run) {
+  const { activePersonId } = useAppState();
+  const personOf = usePlayPeople();
+  const ids = (run?.people ?? []).map((p) => String(p.personId));
+  if (ids.length === 0 || ids.includes(String(activePersonId))) return null;
+  return { personId: ids[0], names: namesText(ids.map((id) => personOf(id).name)) };
 }

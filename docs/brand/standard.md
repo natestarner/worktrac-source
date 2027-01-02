@@ -29,6 +29,9 @@ Nate has chosen these. Don't change one without asking.
 | Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |
 | Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
 | A ready-made workout (2.6) | "Start" is the one filled button and saves it too; "Add it for later" is quiet text under it | "Add to routines" first, then finding it to start |
+| Huddle can't be reached (2.7) | The Huddle mark, standing still, the same calm page and note everywhere | The mark moving in any way: one circle missing, all a step apart |
+| The emailed code (2.7) | "The letter": the address on an envelope with a Huddle stamp, over six boxes. The same boxes wherever a code is typed | Six boxes alone; only the digits on a line |
+| Two versions of a routine (2.7) | Listed once with "2 versions"; tapping it asks "Which Push Day?" and says why there are two | Two lists with the same name in both |
 | The end of a timed routine (2.6) | One page: a card each, "Log reps" for who counted, Done. Then "Beat these next time" after lifting, three lifts at most | A celebration, a review and two questions in a row; "Add reps" |
 | How key moments move (2.6) | Short and physical, moving the app's own things: the number, the weights, the card. Each kind of PR has its own, picked at random. `docs/architecture/motion.md` | Circles that turn or orbit, a page that fades when people switch, numbers flying over Log set |
 | PRs and Trends before anything is logged (2.6) | An easy first step, left-aligned like the page it becomes. PRs asks "Where will you start?" over six round drawings that open the exercise to log. Trends shows this week, Monday to Sunday, with today ringed and waiting | A made-up PR card and chart marked "Example"; a centered notice with a fan of drawings |

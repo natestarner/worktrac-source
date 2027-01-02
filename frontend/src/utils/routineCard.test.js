@@ -226,6 +226,12 @@ describe('search', () => {
     expect(filterRoutines(routines, { query: 'riley' }).map((r) => r.id)).toEqual([3]);
   });
 
+  it('then finds the ones with an exercise called that, after the ones named so', () => {
+    const plank = [{ exerciseId: 9, exerciseName: 'Side Plank' }];
+    const list = [{ id: 1, name: 'Core', exercises: plank }, { id: 2, name: 'Legs', exercises: [] }, { id: 3, name: 'Plank Day', exercises: [] }];
+    expect(filterRoutines(list, { query: 'plank' }).map((r) => r.id)).toEqual([3, 1]);
+  });
+
   it("matches the household's tags and Huddle's suggestion, unless it was taken off", () => {
     const plank = [{ exerciseId: 9 }];
     const tagged = [

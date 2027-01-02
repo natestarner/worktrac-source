@@ -88,6 +88,26 @@ describe('a routine just saved', () => {
     expect(result.current.routines[1].exercises).toHaveLength(2);
   });
 
+  it('has its new steps in everybody else\u2019s list at once too, with what is their own kept', async () => {
+    const theirs = { targetReps: 5, ownTarget: true, chosen: { exerciseId: 20 } };
+    const family = (exercises) => ({ ...HELD, family: true, exercises });
+    const { client, wrapper } = setup();
+    client.setQueryData(queryKeys.routines(8), [family([{ id: 1, exerciseId: 11, ...theirs }, { id: 2, exerciseId: 12, ...theirs }])]);
+    client.setQueryData(queryKeys.routines(9), [{ id: 3, name: 'Legs', exercises: [] }]);
+    listRoutines.mockResolvedValueOnce([HELD]);
+    const { result } = renderHook(() => useRoutines(7), { wrapper });
+    await waitFor(() => expect(result.current.routines).toHaveLength(1));
+    listRoutines.mockImplementation(() => new Promise(() => {}));
+
+    // The first step stays; the second is replaced, which is a new step.
+    const own = { targetReps: 12, ownTarget: true, chosen: null };
+    await act(async () => { result.current.refetch(family([{ id: 1, exerciseId: 11, ...own }, { id: 6, exerciseId: 13, ...own }])); });
+
+    const [routine] = client.getQueryData(queryKeys.routines(8));
+    expect(routine).toMatchObject({ timesDone: 6, exercises: [{ id: 1, exerciseId: 11, ...theirs }, { id: 6, exerciseId: 13, targetReps: null, ownTarget: false, chosen: null }] });
+    expect(client.getQueryData(queryKeys.routines(9)).map((r) => r.id)).toEqual([3]);
+  });
+
   it('is on top of the list at once when it is new', async () => {
     const { result } = await save({ id: 9, name: 'New one', exercises: [] });
     await waitFor(() => expect(result.current.routines.map((r) => r.id)).toEqual([9, 3, 4]));

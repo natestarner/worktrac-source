@@ -61,6 +61,8 @@ const circuit = {
 };
 
 let startRoutine;
+let resumeRoutine;
+let underWay;
 let openBuilder;
 
 function Where() {
@@ -84,18 +86,30 @@ describe('RoutinePage', () => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
     startRoutine = vi.fn();
+    resumeRoutine = vi.fn();
+    underWay = false;
     openBuilder = vi.fn();
     useAppState.mockReturnValue({ activePersonId: 7 });
     useAuth.mockReturnValue({ account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Nate' }] });
     useAccountAccess.mockReturnValue({ canWritePerson: () => true });
     useExercises.mockReturnValue({ exercises: [] });
     useRoutines.mockReturnValue(routinesAnswer({ routines: [strongman, circuit], loading: false, isFetching: false, updatedAt: 1 }));
-    useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null });
+    useRoutineStart.mockReturnValue({ startRoutine, resumeRoutine, isUnderWay: () => underWay, whoSheet: null });
     useOpenBuilder.mockReturnValue({ openBuilder });
   });
   afterEach(() => {
     mockTimedPlay = null;
     onlineManager.setOnline(true);
+  });
+
+  // TMR/JRN: its own page offered Start, a second run of the routine the person was in the middle of.
+  it('opens the one you are in the middle of, in place of Start', () => {
+    underWay = true;
+    renderPage(7, { from: 'routines' });
+    expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Open / }));
+    expect(resumeRoutine).toHaveBeenCalledWith(strongman, null);
+    expect(startRoutine).not.toHaveBeenCalled();
   });
 
   it('names where it was opened from: the Routines tab, the Log page or its progress', () => {
@@ -189,7 +203,7 @@ describe('RoutinePage', () => {
   it('lists every step, names only, on a standard routine', () => {
     renderPage(7);
     expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
-    expect(screen.getByText('5 exercises · Self-paced')).toBeInTheDocument();
+    expect(document.querySelector('.routine-page-meta')).toHaveTextContent('5 exercises · Self-paced');
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(steps.querySelectorAll('li')).toHaveLength(5);
     expect(screen.queryByText('Until done')).toBeNull();
@@ -234,6 +248,10 @@ describe('RoutinePage', () => {
     // Rests that are run: none after a section's last step. Someone else's target is never shown as yours.
     expect([...container.querySelectorAll('.plan-rest')].map((r) => r.textContent)).toEqual(['Rest 0:15']);
     expect([...container.querySelectorAll('.routine-page-step-target')].map((t) => t.textContent)).toEqual(['20 lb × 10']);
+    // In the household's unit now, whatever it was written in (2.7's end user test, JRN-F4).
+    useAuth.mockReturnValue({ account: { defaultUnit: 'kg' }, people: [{ id: 7, name: 'Nate' }] });
+    renderPage(9);
+    expect(screen.getByText('9 kg × 10')).toBeInTheDocument();
   });
 
   // Nate, 2026-12-28: only a circuit has a box; the exercises around it are rows, several sets of one too.

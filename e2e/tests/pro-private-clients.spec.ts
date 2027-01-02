@@ -4,6 +4,7 @@ import { addOwnExercise, logSetButton, searchFor } from './support/exercises';
 import { addPerson } from './support/people';
 import { historyAction, closeHistoryMenu } from './support/history';
 import { leaveAccountPages } from './support/accountPages';
+import { call, householdWithProgram, programOnLog } from './support/programs';
 
 // Pro's promise -- the one printed on the pricing page -- is that a trainer's clients do not see
 // each other. The backend proves the route shapes (MemberPermissionsTest); what only a browser can
@@ -76,6 +77,73 @@ test.describe('Pro — private clients', () => {
     // else entirely -- every one of which would make the privacy claim untested rather than true.
     await searchFor(page, 'Barbell Bench Press');
     await expect(page.getByRole('button', { name: 'Barbell Bench Press', exact: true })).toBeVisible();
+  });
+
+  // Nate, 2027-01-01: a trainer can give a program to several clients at once, and each gets their own copy of it.
+  test('a program started for two clients is one each, and neither sees the other', async ({ page, request }) => {
+    const { signed, programId } = await householdWithProgram(page, request, 'Nate', {
+      name: 'Zorp Strong',
+      routines: { 'Push Day': ['Barbell Bench Press'] },
+      weeks: [['Push Day'], ['Push Day']],
+      started: false,
+    });
+    await addPerson(page, 'Sam');
+    await addPerson(page, 'Alex');
+    const { user: { email: ownerEmail } } = await call(request, signed, 'get', '/api/auth/me');
+    const sam = await addMemberLogin(page, request, ownerEmail, 'Sam', undefined, 'PRO');
+    await setMemberVisibility(request, ownerEmail, false);
+
+    await page.locator('.app-chrome').getByRole('button', { name: 'Nate', exact: true }).click();
+    await page.goto(`/app/routines/program/${programId}`);
+    await page.getByRole('button', { name: 'Start program' }).click();
+    const sheet = page.getByRole('dialog', { name: /Start/ });
+    await sheet.getByRole('checkbox', { name: 'Nate' }).click();
+    await sheet.getByRole('checkbox', { name: 'Sam' }).click();
+    await sheet.getByRole('checkbox', { name: 'Alex' }).click();
+    await sheet.getByRole('button', { name: 'Start program' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    await loginAs(page, sam.email, sam.password);
+    await expect(programOnLog(page, 'Zorp Strong')).toContainText('0 of 2 done');
+    await expect(page.locator('body')).not.toContainText('Alex');
+    const people: { id: number; name: string }[] = await call(request, signed, 'get', '/api/people');
+    const copies = await Promise.all(['Sam', 'Alex'].map(async (name) => {
+      const [program] = await call(request, signed, 'get', `/api/people/${people.find((p) => p.name === name)!.id}/programs`);
+      return program.id;
+    }));
+    expect(new Set([...copies, programId]).size).toBe(3);
+  });
+
+  // Nate, 2027-01-01: from the trainer's own page, which an assistant can look at and not change.
+  test("an assistant starts a client on the trainer's program", async ({ page, request }) => {
+    const { signed, programId } = await householdWithProgram(page, request, 'Nate', {
+      name: 'Zorp Strong',
+      routines: { 'Push Day': ['Barbell Bench Press'] },
+      weeks: [['Push Day'], ['Push Day']],
+      started: false,
+    });
+    await addPerson(page, 'Jo');
+    await addPerson(page, 'Sam');
+    const { user: { email: ownerEmail } } = await call(request, signed, 'get', '/api/auth/me');
+    const jo = await addMemberLogin(page, request, ownerEmail, 'Jo', undefined, 'PRO');
+    const sam = await addMemberLogin(page, request, ownerEmail, 'Sam', undefined, 'PRO');
+    await setMemberVisibility(request, ownerEmail, false);
+    const people: { id: number; name: string }[] = await call(request, signed, 'get', '/api/people');
+    await call(request, signed, 'put', `/api/account/logins/${people.find((p) => p.name === 'Jo')!.id}/role`, { role: 'MANAGER' });
+
+    await loginAs(page, jo.email, jo.password);
+    await page.locator('.app-chrome').getByRole('button', { name: 'Nate', exact: true }).click();
+    await page.goto(`/app/routines/program/${programId}`);
+    await page.getByRole('button', { name: 'Start for clients' }).click();
+    const sheet = page.getByRole('dialog', { name: /Start/ });
+    await expect(sheet.getByRole('checkbox', { name: 'Nate' })).toHaveCount(0);
+    await sheet.getByRole('checkbox', { name: 'Sam' }).click();
+    await sheet.getByRole('button', { name: 'Start program' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+
+    await loginAs(page, sam.email, sam.password);
+    await expect(programOnLog(page, 'Zorp Strong')).toContainText('0 of 2 done');
   });
 
   // Pro test pass, 2026-12-05. Three things a client saw that they shouldn't, all checked with NO

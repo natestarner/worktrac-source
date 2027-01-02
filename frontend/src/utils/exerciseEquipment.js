@@ -86,10 +86,12 @@ export function exerciseEquipment(exercise) {
 
 // The quiet line under a first set's empty weight: how to log it without one, where that makes sense.
 // Nobody does a barbell squat or a cable row at bodyweight, so those don't say it (a typed 0 still logs).
-// A barbell says the one thing a first-timer gets wrong instead: the bar is part of the weight.
+// A barbell says the one thing a first-timer gets wrong instead: the bar is part of the weight. For
+// dumbbells it is one of them, not the pair (Nate, 2027-01-01).
 export function emptyWeightHint(exercise) {
   if (isAssistedLoad(exercise?.loadType)) return 'Enter 0 for no help';
   const equipment = exerciseEquipment(exercise);
   if (equipment === 'barbell') return 'Count the bar too';
-  return ['dumbbell', 'kettlebell', 'cable', 'machine'].includes(equipment) ? null : 'Enter 0 for bodyweight';
+  if (equipment === 'dumbbell') return 'The weight of one dumbbell';
+  return ['kettlebell', 'cable', 'machine'].includes(equipment) ? null : 'Enter 0 for bodyweight';
 }

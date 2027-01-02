@@ -1,4 +1,4 @@
-import { SOFT, boxIn, canMove, countIn, easeOut, node, playMotion, settle, still } from '../../lib/motion';
+import { SOFT, boxIn, canMove, countIn, node, playMotion, settle, still } from '../../lib/motion';
 
 // Finishing a workout (EndWorkoutSheet.jsx): the card's numbers count in as the sheet comes up, a family's cards are
 // dealt out, and on End the card flies into the History tab, which is where the workout went. The sheet's buttons work
@@ -20,6 +20,7 @@ export function buildCard(play, card) {
   // The program's bar fills to where this workout has brought it.
   play.from(card.querySelector('.brand-card__program-line'), { opacity: 0 }, { at: 460, d: 300 });
   play.from(card.querySelector('.program-bar > span'), { transform: 'scaleX(0)' }, { at: 520, d: 620 });
+  play.from(card.querySelector('.brand-card__program-week'), { opacity: 0 }, { at: 1000, d: 320 });
   // The words that carry the news light up last.
   card.querySelectorAll('.brand-card__headline em').forEach((words, i) => {
     const ink = { color: 'var(--brand-card-ink)' };
@@ -28,19 +29,6 @@ export function buildCard(play, card) {
   card.querySelectorAll('.brand-card__mark circle').forEach((circle, i) => {
     const [x, y] = APART[i % 4];
     play.move(circle, [{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { at: 280 + i * 50, d: 620, ease: SOFT });
-  });
-}
-
-// The last workout of a program: the workouts count up, and each lift climbs from where it began.
-export function buildProgramCard(play, card) {
-  play.from(card.querySelector('.program-finished-kicker'), { opacity: 0 }, { at: 200, d: 260 });
-  play.from(card.querySelector('.program-finished-name'), { opacity: 0, transform: 'translateY(8px)' }, { at: 230, d: 320 });
-  countIn(play, card.querySelector('.program-finished-facts strong'), { at: 260, d: 620 });
-  card.querySelectorAll('.program-finished-lifts li').forEach((lift, i) => {
-    const at = 620 + i * 150;
-    const to = lift.querySelector('[data-from]');
-    play.from(lift, { opacity: 0, transform: 'translateX(-10px)' }, { at: at - 120, d: 300 });
-    countIn(play, to, { at: at + 60, d: 420, from: Number(to?.dataset.from) || 0, ease: easeOut });
   });
 }
 
