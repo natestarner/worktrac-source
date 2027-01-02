@@ -45,13 +45,23 @@ const targetsOf = (routine: any) => routine.exercises.map((step: any) => ({
   plan: step.plan,
 }));
 
+// From 2.6 on, Routines opens on Programs while a program is under way, and the routines are a tap away. The switch
+// comes with the list of programs, so it is waited for; an app from before it has none.
+async function toTheRoutines(page: Page) {
+  const routines = page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Routines', exact: true });
+  const hasSwitch = await routines.waitFor({ timeout: 5_000 }).then(() => true, () => false);
+  if (hasSwitch) await routines.click();
+}
+
 async function renameInTheOlderApp(page: Page) {
   await page.goto('/app/routines');
+  await toTheRoutines(page);
   await expect(routineCard(page, NAME)).toBeVisible();
   await chooseFromRoutineMenu(page, NAME, 'Edit');
   await routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)').fill(`${NAME} renamed`);
   await routineBuilder(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
+  await toTheRoutines(page);
   await expect(routineCard(page, `${NAME} renamed`)).toBeVisible();
 }
 
