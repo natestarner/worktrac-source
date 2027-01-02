@@ -19,6 +19,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { endWorkout } from '../../api/sessions';
 import { selfPacedCircuits } from '../../test/circuitRoutine';
+import { changingHere } from '../../lib/routineSeen';
 
 // LogTab's own job here is placement: the Next Exercise / Finish Routine button lives in
 // the routine progress card (rendered by LogTab itself, near the top of the page) rather
@@ -251,6 +252,66 @@ describe('LogTab routine nav button placement', () => {
       filter: { dateRange: null }, backTo: 'Strong Start', sessionId: 9,
     });
     expect(finish({ editingFrom: null })).toEqual({ historyRevealSessionId: 9 });
+  });
+
+  // Duet, 2027-01-02: a trainer's new weight stood in the boxes unsaid, and Log set saved a set nobody lifted.
+  describe('a routine changed by somebody else after it was started', () => {
+    const SAYS = 'This routine was just changed. Check the numbers before you log.';
+    let run = 0;
+    const aims = (targetWeight) => ({ ...routine, exercises: routine.exercises.map((e, i) => (i === 0 ? { ...e, targetWeight, targetUnit: 'lb', targetReps: 5 } : e)) });
+    const shown = (held) => useRoutines.mockReturnValue(routinesAnswer({ routines: [held], loading: false, isFetching: false, fetchedAfterMount: true }));
+    const on = (over = {}) => useAppState.mockReturnValue(baseAppState({ activeRoutineId: routine.id, routineRun: { key: `run-${run}` }, routineLoggedSteps: [], routineSets: [], ...over }));
+    beforeEach(() => { run += 1; });
+
+    it('is said until the first set is logged, and also after a look at another tab', () => {
+      shown(aims(155));
+      on();
+      const { rerender, unmount } = render(logRoutesFor());
+      expect(screen.queryByText(SAYS)).toBeNull();
+      shown(aims(165));
+      rerender(logRoutesFor());
+      expect(screen.getByRole('status')).toHaveTextContent(SAYS);
+      unmount();
+      const again = render(logRoutesFor());
+      expect(screen.getByText(SAYS)).toBeInTheDocument();
+      on({ routineSets: [{ id: 1, stepId: 10, exerciseId: 1 }] });
+      again.rerender(logRoutesFor());
+      expect(screen.queryByText(SAYS)).toBeNull();
+    });
+
+    it('is not said of a change made here, nor of a run that began with it', () => {
+      shown(aims(155));
+      on();
+      const { rerender } = render(logRoutesFor());
+      changingHere();
+      shown(aims(165));
+      rerender(logRoutesFor());
+      expect(screen.queryByText(SAYS)).toBeNull();
+      shown(aims(175));
+      rerender(logRoutesFor());
+      expect(screen.getByText(SAYS)).toBeInTheDocument();
+      on({ routineRun: { key: 'another-run' } });
+      rerender(logRoutesFor());
+      expect(screen.queryByText(SAYS)).toBeNull();
+    });
+
+    it('waits for the program it was started from, whose week has numbers of its own', () => {
+      const slot = { programId: 3, lap: 1, week: 1, workoutId: 11 };
+      const program = (targetWeight) => ({ id: 3, name: 'Plan', timesAround: 1, mine: null, workouts: [{ id: 11, week: 1, routineId: routine.id, name: 'x', targets: [{ stepId: 10, targetWeight, targetUnit: 'lb', targetReps: 3 }] }] });
+      const held = { ...aims(155), exercises: aims(155).exercises.map((e, i) => ({ ...e, id: 10 + i })) };
+      const was = mockPrograms;
+      shown(held);
+      on({ routineRun: { key: `run-${run}`, program: slot } });
+      mockPrograms = { ...was, programs: undefined };
+      const { rerender } = render(logRoutesFor());
+      mockPrograms = { ...was, programs: [program(200)] };
+      rerender(logRoutesFor());
+      expect(screen.queryByText(SAYS)).toBeNull();
+      mockPrograms = { ...was, programs: [program(210)] };
+      rerender(logRoutesFor());
+      expect(screen.getByText(SAYS)).toBeInTheDocument();
+      mockPrograms = was;
+    });
   });
 
   it('rests in a superset only once it has come around, after its last exercise', () => {

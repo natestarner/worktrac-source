@@ -13,6 +13,7 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { holdProgram, refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { keepRoutinesView } from '../../lib/routinesView';
+import { changingHere } from '../../lib/routineSeen';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { namesText } from '../../utils/groupRun';
 import { useSomebodyElse } from '../../hooks/useSomebodyElse';
@@ -195,6 +196,7 @@ export default function ProgramBuilder() {
         }
       }
       const saved = programId == null ? await createProgram(activePersonId, request) : await updateProgram(activePersonId, programId, request);
+      changingHere();
       leavingRef.current = true;
       clearProgramDraft();
       await holdProgram(queryClient, activePersonId, saved);
