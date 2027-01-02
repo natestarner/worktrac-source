@@ -31,8 +31,8 @@ export function routineChoices({ uses, routineById, routines, except = null }) {
         const original = { ...r, choice: `yours-${r.id}`, takes: same ? same.id : here.length > 0 ? null : r.id };
         if (edited.length === 0) return row(r, [original]);
         return row(r, [
-          ...edited.map((h) => version(h, { here: true, weeks: weeksOf(h), says: contents(h, r) })),
-          { ...original, here: false, says: contents(r, edited[0]) },
+          ...edited.map((h) => version(h, { here: true, weeks: weeksOf(h), says: contents(h, r), onlyTargets: onlyTargetsDiffer(h, r) })),
+          { ...original, here: false, says: contents(r, edited[0]), onlyTargets: edited.every((h) => onlyTargetsDiffer(h, r)) },
         ]);
       })
       .filter((r) => r.versions.length > 0),
@@ -45,7 +45,7 @@ function contents(r, other) {
   const count = exercisesText(exerciseCount(r));
   const extra = names(r).filter((n) => !names(other).includes(n));
   const missing = names(other).filter((n) => !names(r).includes(n));
-  if (extra.length + missing.length === 0) return `${count}, set up differently`;
+  if (extra.length + missing.length === 0) return `${count}, ${onlyTargetsDiffer(r, other) ? 'with other targets' : 'set up differently'}`;
   if (extra.length > 2 || missing.length > 2) return count;
   return [count, extra.length > 0 && `with ${extra.join(' and ')}`, missing.length > 0 && `without ${missing.join(' or ')}`].filter(Boolean).join(', ');
 }
@@ -56,7 +56,12 @@ function sameRoutine(a, b) {
   return a === b || contentOf(a) === contentOf(b);
 }
 
-function contentOf(r) {
+// Nobody edited either, perhaps: a suggested weight taken on Log is a target too.
+function onlyTargetsDiffer(a, b) {
+  return contentOf(a, { targets: false }) === contentOf(b, { targets: false });
+}
+
+function contentOf(r, { targets = true } = {}) {
   const circuitAt = new Map((r.circuits ?? []).map((c, i) => [c.id, i + 1]));
   const target = (t) => [t.targetWeight, t.targetReps, t.targetRepsMax, t.targetReps == null && t.targetWeight == null ? null : t.targetUnit, t.targetSetCount, t.targetSets?.map(target)];
   return JSON.stringify(
@@ -66,7 +71,7 @@ function contentOf(r) {
       (r.circuits ?? []).map(({ id: _id, ...circuit }) => Object.entries(circuit).sort()),
       (r.exercises ?? []).map((s) => [
         s.exerciseId,
-        target(s),
+        targets && target(s),
         s.stepMode,
         s.durationSeconds,
         s.restAfterSeconds,

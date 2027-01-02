@@ -35,7 +35,8 @@ export function planAfter(program, run, now = new Date()) {
 // ⚠️ The week a run keeps is the number it had THEN: taking a week out or moving one changes the numbers and not the
 // run, so it only ever breaks a tie. What was done in a removed week claims its own run first, or the week that now
 // has its number would show those sets (2.7's end user test, PRG-F1 and NUM-F2).
-function timesOf(plan, routines) {
+// `withRemoved`: also what was done in workouts the program no longer has, which still counts.
+function timesOf(plan, routines, { withRemoved = false } = {}) {
   const used = new Set();
   const times = [...routines.values()].flatMap(({ routineId, name, times: all }) => all.map((time) => ({ routineId, name, time })));
   const fromHere = ({ program }) => program != null && program.id === plan.programId;
@@ -66,7 +67,7 @@ function timesOf(plan, routines) {
       const time = week && pick(d.slot, (t) => fromHere(t) && t.program.week === week, (t) => Math.abs(d.at - Date.parse(t.startedAt)));
       return time ? { ...d, time, moved: true } : { ...d, time: thatDay(d, (t) => t.program == null) };
     })
-    .filter((d) => d.slot.workout);
+    .filter((d) => withRemoved || d.slot.workout);
 }
 
 // When the workouts moved to another day are now, by the key of what was recorded: the page says that day.
@@ -172,14 +173,14 @@ export function sinceTheStart(plan, routines, unit) {
 // `routines`: routineTrends.js#routinesDone, or null while History isn't here. `seconds` only when every workout
 // has one: a sum with some missing would read as the whole. `weeks` are the program's own, as its page counts them.
 export function programResult(plan, routines) {
-  const done = timesOf(plan, routines ?? new Map());
-  const times = done.map((d) => d.time).filter(Boolean);
-  const measured = times.length === done.length && times.every((t) => t.seconds > 0);
+  const done = timesOf(plan, routines ?? new Map(), { withRemoved: true });
+  const timed = done.map((d) => d.time).filter(Boolean);
+  const measured = timed.length === done.length && timed.every((t) => t.seconds > 0);
   return {
     workouts: plan.done,
     weeks: Math.max(1, weeksDone(plan).length),
-    seconds: measured ? times.reduce((sum, t) => sum + t.seconds, 0) : null,
-    lifts: liftsOf(times),
+    seconds: measured ? timed.reduce((sum, t) => sum + t.seconds, 0) : null,
+    lifts: liftsOf(done.filter((d) => d.slot.workout && d.time).map((d) => d.time)),
   };
 }
 

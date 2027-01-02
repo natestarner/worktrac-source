@@ -261,7 +261,7 @@ it('duplicates a week or one routine into the weeks picked, and says when it tak
 it('takes weeks away with their routines in one Undo, however many taps', async () => {
   open('/app/routines/program/3/edit');
   fireEvent.click(await screen.findByRole('button', { name: 'More weeks' }));
-  fireEvent.click(button(/^Duplicate week 1 into 3/));
+  fireEvent.click(button(/^Duplicate week 1 into week 3/));
   fireEvent.click(button('Fewer weeks'));
   expect(showToast.mock.calls.at(-1)[0]).toBe('Removed week 3');
   fireEvent.click(button('Fewer weeks'));
@@ -321,6 +321,16 @@ it('says so when the program is somebody else’s to change', async () => {
   listPrograms.mockResolvedValue([{ ...PROGRAM, editable: false }]);
   open('/app/routines/program/3/edit');
   expect(await screen.findByText('Only whoever manages this program can change it.')).toBeInTheDocument();
+});
+
+// Duet, 2027-01-02, D40: it said "edited" of a routine whose suggested weight was taken on Log.
+it('says only the targets are different where nothing else is', async () => {
+  const aims = (targetWeight) => [{ id: 1, exerciseId: 5, exerciseName: 'Squat', targetWeight, targetUnit: 'lb' }];
+  listRoutines.mockResolvedValue([{ ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20, exercises: aims(135) }, routine(2, 'Push'), { ...routine(20, 'Legs'), exercises: aims(140) }]);
+  open('/app/routines/program/3/edit/add');
+  await screen.findByRole('region', { name: 'Your routines' });
+  fireEvent.click(button('Legs'));
+  expect(within(screen.getByRole('dialog', { name: 'Which Legs?' })).getByText('The targets for Legs are different in this program. So there are two now.')).toBeInTheDocument();
 });
 
 // Nate, 2026-12-30: a program always has its own copy of every routine, and any of them can go into another week.
@@ -448,7 +458,7 @@ describe('moving weeks somebody is partway through', () => {
   // Nate, 2027-01-01: say so and ask, rather than keep what a save takes away.
   it('says whose finished workouts a save would take out of the program', async () => {
     await removeWeek1({ mine: { ...mine, entries: [{ key: 'b', kind: 'DONE', lap: 1, week: 1, workoutId: 11, happenedAt: '2026-12-21T10:00:00Z' }] } });
-    expect(mockOpenConfirm.mock.calls[0][0]).toContain('You have finished workouts in the weeks you’re changing. They stay in History');
+    expect(mockOpenConfirm.mock.calls[0][0]).toContain('You have finished workouts in the weeks you’re changing. They stay in History and still count.');
     expect(updateProgram).not.toHaveBeenCalled();
   });
 

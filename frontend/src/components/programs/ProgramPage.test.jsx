@@ -35,6 +35,8 @@ vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canW
 let mockJoinable = new Map();
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: ({ enabled }) => (enabled ? mockJoinable : new Map()) }));
 vi.mock('../routines/JoinRow', () => ({ default: ({ group, routineName }) => <p>{`${group.starterName} is doing ${routineName} now`}</p> }));
+let mockPlay = { run: null };
+vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: () => ({ includes: () => true, ...mockPlay }) }));
 vi.mock('../routines/useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
 
 const startRoutine = vi.fn();
@@ -67,6 +69,7 @@ beforeEach(() => {
   mockCanWrite = true;
   mockAccess = {};
   mockJoinable = new Map();
+  mockPlay = { run: null };
   useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'loading' });
   window.scrollTo = vi.fn();
   recordProgramEntry.mockReturnValue(new Promise(() => {})); // still sending
@@ -91,6 +94,19 @@ it('says a workout is under way, and opens it in place of starting it again', as
   expect(await screen.findByRole('button', { name: 'Open Legs' })).toBeInTheDocument();
   expect(screen.getByText('Under way')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Start Legs' })).toBeNull();
+});
+
+// Duet, 2027-01-02, D20: "Next, Start" stood there while the routine was in the player.
+it('says so from the first second of a timed one in the player, and not for somebody who isn’t in it', async () => {
+  const run = { people: [{ personId: 7, program: { programId: 3, lap: 1, week: 1, workoutId: 11 } }] };
+  mockPlay = { run };
+  const { unmount } = open([program()]);
+  expect(await screen.findByText('Under way')).toBeInTheDocument();
+  unmount();
+  mockPlay = { run, includes: () => false };
+  open([program()]);
+  expect(await screen.findByRole('button', { name: 'Start Legs' })).toBeInTheDocument();
+  expect(screen.queryByText('Under way')).toBeNull();
 });
 
 it('moves on the moment a workout is skipped, before anything has been saved', async () => {
@@ -371,6 +387,14 @@ it('asks before starting over once something was done, and says what is kept', a
   fireEvent.click(screen.getByRole('button', { name: /^Start over/ }));
   expect(mockOpenConfirm).toHaveBeenCalledWith('You go back to week 1. Your workouts stay in History.', expect.any(Function), expect.objectContaining({ title: 'Start Strong at Home over?' }));
   expect(recordProgramEntry).not.toHaveBeenCalled();
+  cleanup();
+
+  // On somebody else's page it is them who goes back (Duet, 2027-01-02, D47).
+  mockAccess = { selfPersonId: 8 };
+  open([program({ mine: { ...program().mine, entries } })]);
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Start over/ }));
+  expect(mockOpenConfirm).toHaveBeenLastCalledWith('Nora goes back to week 1. Your workouts stay in History.', expect.any(Function), expect.anything());
 });
 
 it('adds somebody to the program from its menu, and says they started', async () => {

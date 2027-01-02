@@ -51,8 +51,8 @@ export default function TrainerMessagesSection() {
       </div>
       {!data && isError && <p className="reminder-note">Couldn&rsquo;t load this. Check your connection and try again.</p>}
       <div style={{ fontSize: 14, color: 'var(--color-muted)' }}>
-        Your {vocab.owner} can remind you to work out, and tell you when there&rsquo;s a new routine on your
-        list. They arrive as a notification, or an email if you don&rsquo;t get those. Turn this off to get
+        Your {vocab.owner} can remind you to work out, and tell you when there&rsquo;s a new routine or
+        program on your list. They arrive as a notification, or an email if you don&rsquo;t get those. Turn this off to get
         neither. Your {vocab.owner} will see that it&rsquo;s off.
       </div>
     </Card>

@@ -2032,7 +2032,7 @@ export default function HelpTab() {
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],
             ['Body weight', 'An optional, private page for what you weigh, per person. Adults only, and off to start.'],
-            ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
+            ['Trainer reminders', 'For a trainer’s client: turns off reminders and messages about new routines and programs.'],
             ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the tags you put on exercises and routines.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
@@ -2356,7 +2356,7 @@ export default function HelpTab() {
           </p>
           <p>
             A client can turn these off in their own <T>App settings</T> &rarr;{' '}
-            <T>Trainer reminders</T>, which covers new routines too. Their bell is then crossed out,
+            <T>Trainer reminders</T>, which covers new routines and programs too. Their bell is then crossed out,
             and only they can turn it back on.
           </p>
         </Note>

@@ -42,7 +42,9 @@ say "assign a routine", until Nate decides how giving a program is sold.
   gives it and never whose it was: no client is ever in a program with another. Sets and reps go along, weights don't.
   An assistant gives the trainer's from the trainer's own page ("Start for clients"): seeing the page is enough there, and
   everybody ticked must be theirs to write for.
-- One program at a time per person; starting another stops the first and keeps its place.
+- One program at a time per person; starting another stops the first and keeps its place. Started for them again by
+  somebody else they carry on there (`StartFor.jsx#stoppedPartway`, sent as `carryingOn`; Nate, 2027-01-02) unless a week is
+  picked; finished begins again. Their own "Start again" is a restart.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
 - **A program always has its own copy of every routine** (Nate, 2026-12-30): the server takes listed ones in on any save

@@ -168,8 +168,14 @@ export default function CheckInsTab() {
             maxLength={2000}
             value={draft.note}
             onChange={(e) => setCheckInDraft({ note: e.target.value })}
+            aria-describedby={isMember ? 'check-in-seen' : undefined}
             style={{ ...inputStyle, minHeight: 80, padding: 'var(--space-2)', resize: 'vertical' }}
           />
+          {isMember && (
+            <p id="check-in-seen" style={{ margin: 'var(--space-1) 0 0', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+              {ownerName ?? `Your ${vocab.owner}`} can see this.
+            </p>
+          )}
 
           {mayKeepPrivate && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>

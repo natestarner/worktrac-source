@@ -223,7 +223,7 @@ export default function ProgramBuilder() {
     const midway = doing.filter((p) => !planOf(p.program).finished);
     const jumped = midway.some((p) => p.id !== activePersonId || p.program.mine.entries.some((e) => e.kind === ENTRY.GO_TO));
     return [
-      say(taken.filter((p) => p.finished), ['has', 'have'], 'finished workouts in the weeks you’re changing. They stay in History, but not in the program.'),
+      say(taken.filter((p) => p.finished), ['has', 'have'], 'finished workouts in the weeks you’re changing. They stay in History and still count.'),
       say(taken.filter((p) => p.rest), ['has', 'have'], 'nothing left to do in it after this.'),
       movesWeeks(program, request) && jumped && say(midway, ['is', 'are'], 'partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.'),
     ].filter(Boolean).join(' ') || null;
@@ -444,7 +444,8 @@ function BuilderPage({ draft, somebodyElse, sharedBy, routineById, choicesFor, c
   const showNote = noteOpen || draft.note !== '';
   const weeks = filledWeeks(draft);
   const toCopy = weeksToCopy(draft);
-  const copyWords = toCopy > 0 && `Duplicate ${weekSpan(1, Math.min(toCopy, draft.weeks.length - toCopy))} into ${toCopy === 1 ? weekSpan(2, draft.weeks.length) : span(toCopy + 1, draft.weeks.length)}`;
+  const copied = Math.min(toCopy, draft.weeks.length - toCopy);
+  const copyWords = toCopy > 0 && `Duplicate ${weekSpan(1, copied)} into ${(copied === 1 ? weekSpan : span)(toCopy + 1, draft.weeks.length)}`;
   const empties = draft.weeks.flatMap((w, i) => (w.rows.length === 0 ? [i + 1] : []));
 
   return (

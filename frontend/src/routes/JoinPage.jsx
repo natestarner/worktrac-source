@@ -12,6 +12,7 @@ import PasswordInput from '../components/shared/PasswordInput';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import AuthScene from '../components/auth/AuthScene';
 import AuthWayOut from '../components/auth/AuthWayOut';
+import LegalLinks from '../components/shared/LegalLinks';
 import FormError from '../components/shared/FormError';
 
 /**
@@ -320,6 +321,19 @@ export default function JoinPage() {
                 </span>
               )}
             </button>
+
+            {/* A new login is a new account with Huddle, so it agrees to what signing up does; and a trainer's client
+                hears who reads what they log before there is anything to read (Nate, 2027-01-02). */}
+            {mode === 'SET_PASSWORD' && (
+              <>
+                {invitation.trainerName && (
+                  <p className="signup-consent">{invitation.trainerName} can see your workouts and log for you.</p>
+                )}
+                <p className="signup-consent">
+                  By creating an account, you agree to our <LegalLinks />.
+                </p>
+              </>
+            )}
 
             {mode === 'SIGN_IN' && (
               <div style={{ marginTop: 'var(--space-4)' }}>

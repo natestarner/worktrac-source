@@ -24,7 +24,8 @@ lighter and the routine keeps them itself. "Last time" still shows them.
 
 **A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
 the rule below by `formulas.js#prefillWithTarget`: a blank half falls through to it, and an extra set past the
-last starts at the last target (Nate, 2026-12-29). It feeds `prefill`, so a typed number still wins. The Watch has
+last starts at the last target (Nate, 2026-12-29). It feeds `prefill`, so a typed number still wins. **A routine changed
+by somebody else before the first set is said, never undone** (`lib/routineSeen.js`; Nate, 2027-01-02). The Watch has
 the same rule (`WatchWorkout.draft`), and asks for a weight nothing can fill in (`Draft.needsWeight`): no number,
 Log set off and reading "Enter a weight".
 
@@ -51,6 +52,7 @@ Log set off and reading "Enter a weight".
 `draftSetCount` and `draftSource` say which. Incident:
 `docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`.
 
+- **A typed number goes with its workout** (`forgetDraft`, at every End on this device; Nate, 2027-01-02), and never at a change of units.
 - **Never paint the stored draft without checking the stamp.** `shownWeight`/`shownReps` are derived
   **during render** (draft while `userOwnsDraft`, else `prefill`, else `null`). The effect only records.
 - Check `draftExerciseId` on both switch paths: the picker remounts, a routine step does not.

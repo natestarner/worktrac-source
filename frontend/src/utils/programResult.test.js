@@ -204,7 +204,8 @@ describe('a program whose weeks changed since', () => {
     const sameDay = [entry('a', 0, 11), { ...entry('b', 0, 12), happenedAt: at(0, 3) }];
     const both = [inWeek(workout(1 / 12, { Squat: [set(25)] }), 2), inWeek(workout(0, { Squat: [set(20)] }), 1)];
     const only = planWith(weeks(12), sameDay);
-    expect(programResult(only, routinesDone(both)).seconds).toBe(1800);
+    // Both still count, so both are in the time, and not one of them twice (Duet, 2027-01-02, D25).
+    expect(programResult(only, routinesDone(both))).toMatchObject({ workouts: 2, seconds: 3600 });
     expect(timeOfSlot(only, routinesDone(both), only.weeks[0].slots[0]).startedAt).toBe(at(1 / 12));
   });
 
