@@ -463,6 +463,12 @@ export function reducer(state, action) {
         draftSetCount: action.setCount,
         draftSource: action.source,
       });
+    // The workout it was typed for is over, and it was never logged: the next one starts from its own numbers (Nate,
+    // 2027-01-02). Never at a change of units or exercise, where a typed number stays.
+    case 'FORGET_DRAFT':
+      return state.byPerson[action.personId]?.draftSource === 'user'
+        ? updatePerson(state, action.personId, { draftExerciseId: null, draftSource: 'prefill' })
+        : state;
     // Separate from SET_DRAFT on purpose: starting or stopping a hold says nothing about who owns
     // the drafts, so it must not restamp draftSource/draftExerciseId. The value the timer produces
     // is committed through SET_DRAFT like any other typed number.
@@ -919,6 +925,7 @@ export function AppStateProvider({ children }) {
         dispatch({ type: 'CLEAR_VOLUME_PR_CELEBRATED', exerciseId }),
       setDraft: ({ exerciseId, weight, reps, durationSeconds, distance, distanceUnit, setCount, source }) =>
         dispatch({ type: 'SET_DRAFT', exerciseId, weight, reps, durationSeconds, distance, distanceUnit, setCount, source }),
+      forgetDraft: (personId) => dispatch({ type: 'FORGET_DRAFT', personId }),
       setHoldStartedAt: (startedAt) => dispatch({ type: 'SET_HOLD_STARTED_AT', startedAt }),
       setRestTimer: (options) =>
         dispatch({

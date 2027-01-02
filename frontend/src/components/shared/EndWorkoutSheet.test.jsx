@@ -19,7 +19,7 @@ vi.mock('../../api/sessions', () => ({
   getHistory: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ clearRestTimer: vi.fn() }) }));
-vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ setRestTimer: vi.fn() }) }));
+vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ setRestTimer: vi.fn(), forgetDraft: vi.fn() }) }));
 vi.mock('../../lib/haptics', () => ({ tryHaptic: vi.fn() }));
 vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false) }));
 // A two-person household, so the End closes the sheet at once (nothing to ask): these tests are

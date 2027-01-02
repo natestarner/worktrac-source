@@ -63,7 +63,8 @@ vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false),
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 // The Routines list, for the routine sheet's "Nth time" (phase 1d).
-vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: [], active: null }) }));
+let mockPrograms = [];
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: mockPrograms, active: null }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 // The program a workout is part of (useProgramAfter.test.js); its page is ProgramFinish.test.jsx's.
 let mockProgram = null;
@@ -102,7 +103,7 @@ function baseAppState(overrides = {}) {
     activePersonId: 7,
     editingSession: null,
     endRoutine: vi.fn(),
-    setRestTimer: vi.fn(),
+    setRestTimer: vi.fn(), forgetDraft: vi.fn(),
     ...overrides,
   };
 }
@@ -408,6 +409,7 @@ describe('SessionBar end workout', () => {
     // Clearing only the in-memory copy leaves the persisted start for AppShell to resume on the
     // next mount -- a rest timer for a workout that is over.
     expect(appState.setRestTimer).toHaveBeenCalledWith({});
+    expect(appState.forgetDraft).toHaveBeenCalledWith(7);
   });
 
   // A forced update reloads the page, so with a end-workout sheet to show it waits for the sheet
@@ -663,6 +665,27 @@ describe('SessionBar end workout', () => {
     render(<SessionBar />);
     fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
     expect(screen.getByText('End it on the phone it was started on, so it’s ticked in Spring Plan.')).toBeInTheDocument();
+  });
+
+  // Nate, 2027-01-02: the same for one's own, started on another phone; never once it is ticked, or not in the program.
+  it('says so for one’s own program’s workout too, until it is ticked', () => {
+    const mine = { id: 55, startedAt: '2026-01-01T10:00:00Z' };
+    useLiveSession.mockReturnValue({ session: mine, refetch: vi.fn() });
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Alex', isPrimary: true }], account: { id: 1 } });
+    useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null, live: null, history: [{ ...mine, entries: [], runs: [{ routineName: 'Pull Day', program: { id: 3, name: 'Spring Plan', week: 1 } }] }] });
+    const line = 'End it on the phone it was started on, so it’s ticked in your program.';
+    const says = (entries) => {
+      mockPrograms = entries ? [{ id: 3, mine: { entries } }] : [];
+      const { unmount } = render(<SessionBar />);
+      fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+      const said = screen.queryByText(line) != null;
+      unmount();
+      return said;
+    };
+    expect(says([])).toBe(true);
+    expect(says([{ kind: 'DONE', happenedAt: '2026-01-01T10:30:00Z' }])).toBe(false);
+    expect(says(null)).toBe(false);
+    mockPrograms = [];
   });
 
   // 2.7's end user test, SAV-F9: End's second tap landed on Done, and the card was gone unseen. A keyboard isn't held back.

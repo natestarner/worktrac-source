@@ -40,7 +40,7 @@ export default function WatchFinish({ finish, onDone }) {
   const { key, personId, endedAt, run = null } = finish;
   const queryClient = useQueryClient();
   const { clearRestTimer, endSheet, setEndSheet } = useUI();
-  const { activePersonId, setRestTimer } = useAppState();
+  const { activePersonId, setRestTimer, forgetDraft } = useAppState();
   const { closeExercise } = useExerciseScreen();
   const { session } = useLiveSession(personId);
   const card = useWorkoutCard(personId, { sessionId: session?.id ?? null, now: endedAt, endedAt, startedBy: run?.startedBy ?? null });
@@ -49,7 +49,7 @@ export default function WatchFinish({ finish, onDone }) {
   const reading = useIsFetching({ queryKey: queryKeys.liveSession(personId) }) + useIsFetching({ queryKey: queryKeys.history(personId) });
 
   const latest = useRef();
-  latest.current = { card, program, endSheet, activePersonId, clearRestTimer, setRestTimer, setEndSheet, closeExercise, onDone };
+  latest.current = { card, program, endSheet, activePersonId, clearRestTimer, setRestTimer, forgetDraft, setEndSheet, closeExercise, onDone };
   const ended = useRef(false);
   const end = useRef();
   end.current = () => {
@@ -63,6 +63,7 @@ export default function WatchFinish({ finish, onDone }) {
       clearAppRestTimer: () => now.setRestTimer({ personId }),
       endedAt: new Date(endedAt).toISOString(),
     }, queryClient);
+    now.forgetDraft(personId);
     forgetWatchSets([key]);
     // Counted as an End here is (EndWorkoutSheet): the rating ask waits for the card to close (SessionBar).
     const reviewDue = noteWorkoutEnded({ setCount: recap.setCount });

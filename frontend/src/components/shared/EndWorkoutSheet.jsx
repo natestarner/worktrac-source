@@ -195,7 +195,7 @@ export default function EndWorkoutSheet({
   onClose,
 }) {
   const { clearRestTimer } = useUI();
-  const { setRestTimer, activePersonId, routineRun } = useAppState();
+  const { setRestTimer, forgetDraft, activePersonId, routineRun } = useAppState();
   // The run being ended (phase 1d) -- the active person's, which is who the routine question is
   // always opened for.
   const run = routine && routineRun && activePersonId === personId ? routineRun : null;
@@ -259,11 +259,12 @@ export default function EndWorkoutSheet({
   const canSaveAsRoutine = !routine && hasSets && entries.length >= exerciseCount && !usedRoutine(entries);
 
   // A program's workout started on another device is ticked by that one: ended here it would stay "Next" (GAP-F10; Nate,
-  // 2027-01-01: say so). `isTicked`: it was ended there already, and only the workout is still open.
+  // 2027-01-01: say so; 2027-01-02: one's own too). `isTicked`: it was ended there already, and only the workout is open.
   const { programs } = usePrograms(personId);
-  const startedAs = somebodyElse && !routine && !ended ? theWorkout?.runs?.find((r) => r.program)?.program : null;
-  const isTicked = programs?.find((p) => p.id === startedAs?.id)?.mine?.entries.some((e) => e.kind === ENTRY.DONE && Date.parse(e.happenedAt) >= Date.parse(theWorkout.startedAt));
-  const phone = people?.find((p) => String(p.id) === String(personId))?.hasOwnLogin ? `${possessive(somebodyElse)} phone` : 'the phone it was started on';
+  const startedAs = !routine && !ended ? theWorkout?.runs?.find((r) => r.program)?.program : null;
+  const inProgram = programs?.find((p) => p.id === startedAs?.id)?.mine;
+  const isTicked = inProgram?.entries.some((e) => e.kind === ENTRY.DONE && Date.parse(e.happenedAt) >= Date.parse(theWorkout.startedAt));
+  const phone = somebodyElse && people?.find((p) => String(p.id) === String(personId))?.hasOwnLogin ? `${possessive(somebodyElse)} phone` : 'the phone it was started on';
 
   const householdAsk = useHouseholdAsk();
   const finishersOf = (ended) => (ended?.finished ? [{ personId, personName, date: today, program: ended }] : null);
@@ -273,6 +274,7 @@ export default function EndWorkoutSheet({
     const captured = { tiles: asking?.tiles ?? tiles, headline, program, toBeat };
     const finishers = hasSets && !saveAs ? finishersOf(program) : null;
     endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer: () => setRestTimer({}) });
+    forgetDraft(personId);
     // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
     tryHaptic('complete');
     // Counted here, at the tap, so a reload with the sheet open cannot lose it; the App Store
@@ -381,7 +383,7 @@ export default function EndWorkoutSheet({
 
         {(done || !routine) && card?.tiles && cardFor(card)}
         {!done && lastSet && <p className="end-sheet-last-set">{possessive(somebodyElse)} last set was {lastSet}.</p>}
-        {!done && startedAs && !isTicked && <p className="end-sheet-last-set">End it on {phone}, so it’s ticked in {startedAs.name}.</p>}
+        {!done && startedAs && (somebodyElse || inProgram) && !isTicked && <p className="end-sheet-last-set">End it on {phone}, so it’s ticked in {somebodyElse ? startedAs.name : 'your program'}.</p>}
 
         {done ? (
           <div className="end-sheet-done">

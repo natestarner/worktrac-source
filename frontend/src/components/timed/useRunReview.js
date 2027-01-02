@@ -125,7 +125,7 @@ export function useSaveRun({ here, rowsByPerson, missing, keepPlanned }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, setRestTimer } = useAppState();
+  const { endRoutineFor, setRestTimer, forgetDraft } = useAppState();
   const { clearRestTimer, showToast, setEndSheet } = useUI();
   // Once. Taps that land before the page leaves would dispatch every set again: the server keeps one (each write's
   // idempotency key is its review key), but until then the queued copies showed on the Log page (Duet, Dec 11: three
@@ -190,6 +190,7 @@ export function useSaveRun({ here, rowsByPerson, missing, keepPlanned }) {
         },
         queryClient,
       );
+      forgetDraft(person.personId);
     }
 
     beforeLeaving?.();

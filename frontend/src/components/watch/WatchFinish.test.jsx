@@ -19,7 +19,7 @@ vi.mock('../../api/sessions', () => ({
   getHistory: vi.fn(() => new Promise(() => {})),
 }));
 const ui = vi.hoisted(() => ({ endSheet: null, clearRestTimer: vi.fn(), setEndSheet: vi.fn((sheet) => { ui.endSheet = sheet; }) }));
-const app = vi.hoisted(() => ({ activePersonId: 7, setRestTimer: vi.fn() }));
+const app = vi.hoisted(() => ({ activePersonId: 7, setRestTimer: vi.fn(), forgetDraft: vi.fn() }));
 const screens = vi.hoisted(() => ({ closeExercise: vi.fn() }));
 const native = vi.hoisted(() => ({ forgetWatchSets: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ui }));
@@ -77,6 +77,7 @@ describe('a workout finished on the Apple Watch', () => {
     expect(queryClient.getQueryData(queryKeys.liveSession(PERSON))).toBeNull();
     // Native may forget the finish only now that the End is queued here.
     expect(native.forgetWatchSets).toHaveBeenCalledWith(['finish-1']);
+    expect(app.forgetDraft).toHaveBeenCalledWith(7);
     expect(onDone).toHaveBeenCalledWith('finish-1');
     // The workout's own length, not the three hours since.
     expect(tiles()).toEqual(['1 exercise', '2 sets', '30 minutes']);
