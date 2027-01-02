@@ -322,6 +322,13 @@ class RoutineGroupTest extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    private static JsonNode only(JsonNode live, String key) {
+        for (JsonNode group : live) {
+            if (group.get("groupKey").asText().equals(key)) return group;
+        }
+        throw new AssertionError("not live: " + key);
+    }
+
     @Test
     void theReviewEndsTheGroupAndItLeavesTheJoinList() throws Exception {
         String key = key();
@@ -333,6 +340,13 @@ class RoutineGroupTest extends AbstractIntegrationTest {
         for (JsonNode g : mine) {
             if (g.get("groupKey").asText().equals(key)) assertThat(g.get("startedByYou").asBoolean()).isTrue();
         }
+
+        // Who left it is named, so it isn't offered to them again; who follows it isn't.
+        assertThat(only(live, key).get("leftPersonIds")).isEmpty();
+        checkIn(samToken, key, sam, 0, "following").andExpect(status().isOk());
+        checkIn(samToken, key, sam, 1, "left").andExpect(status().isOk());
+        live = json(mockMvc.perform(get("/api/routine-groups/live").header("Authorization", bearer(samToken))));
+        assertThat(only(live, key).get("leftPersonIds").toString()).isEqualTo("[" + sam + "]");
 
         JsonNode ended = json(publish(nateToken, key, nate, 2, "review", "{}", List.of()));
         assertThat(ended.hasNonNull("endedAt")).isTrue();

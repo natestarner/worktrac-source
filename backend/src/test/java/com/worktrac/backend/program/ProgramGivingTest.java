@@ -98,6 +98,9 @@ class ProgramGivingTest extends AbstractIntegrationTest {
         for (JsonNode copy : List.of(caseys, drews)) {
             assertThat(copy.get("sourceName").asText()).isEqualTo("Riley");
             assertThat(copy.get("copyOfId").asLong()).isEqualTo(id(program));
+            assertThat(copy.get("copyOfVersion").asInt()).isEqualTo(program.get("version").asInt());
+            // Given, so no link may carry it on.
+            assertThat(copy.get("canShare").asBoolean()).isFalse();
             assertThat(copy.get("family").asBoolean()).isFalse();
             assertThat(copy.get("people")).isEmpty();
             assertThat(copy.get("mine").get("endedAt").isNull()).isTrue();
@@ -161,6 +164,45 @@ class ProgramGivingTest extends AbstractIntegrationTest {
         assertThat(both.get(0).get("mine").get("endedAt").isNull()).isTrue();
         assertThat(both.get(1).get("mine").get("endedAt").isNull()).isFalse();
         verify(emailService, after(500).never()).sendProgramAssigned(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("who stopped it partway and is carrying on keeps their place and their days, beside one who begins")
+    void carriesOnAfterStopping() throws Exception {
+        start(riley, program, Map.of("personIds", List.of(casey), "trainingDays", 5));
+        JsonNode first = only(client, casey);
+        String mine = people(casey) + "/programs/" + id(first);
+        send(HttpMethod.POST, client, mine + "/entries", Map.of("key", UUID.randomUUID().toString(), "kind", "DONE", "lap", 1,
+                "workoutId", first.get("workouts").get(0).get("id").asLong())).andExpect(status().isNoContent());
+        send(HttpMethod.POST, client, mine + "/stop", null).andExpect(status().is2xxSuccessful());
+
+        start(riley, program, Map.of("personIds", List.of(casey, drew), "carryingOn", List.of(casey),
+                "startAt", Map.of("lap", 1, "week", 2)));
+        JsonNode back = only(client, casey).get("mine");
+        assertThat(back.get("endedAt").isNull()).isTrue();
+        assertThat(back.get("trainingDays").asInt()).isEqualTo(5);
+        assertThat(back.get("entries")).hasSize(1);
+        assertThat(back.get("entries").get(0).get("kind").asText()).isEqualTo("DONE");
+        assertThat(only(trainer, drew).get("mine").get("entries").get(0).get("kind").asText()).isEqualTo("GO_TO");
+
+        // An app from before this names nobody, and starts them where it says, as it always has.
+        send(HttpMethod.POST, client, mine + "/stop", null).andExpect(status().is2xxSuccessful());
+        start(riley, program, Map.of("personIds", List.of(casey), "startAt", Map.of("lap", 1, "week", 2)));
+        assertThat(only(client, casey).get("mine").get("entries")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("giving it to yourself too says it is from nobody")
+    void notFromYourself() throws Exception {
+        start(casey, givenTo(casey), Map.of("personIds", List.of(riley)));
+        for (JsonNode own : ok(send(HttpMethod.GET, trainer, people(riley) + "/programs", null))) {
+            assertThat(own.get("sourceName").isNull()).isTrue();
+        }
+    }
+
+    private JsonNode givenTo(long personId) throws Exception {
+        start(riley, program, Map.of("personIds", List.of(personId)));
+        return only(trainer, personId);
     }
 
     @Test

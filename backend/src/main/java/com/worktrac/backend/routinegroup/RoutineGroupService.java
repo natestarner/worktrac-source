@@ -18,7 +18,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Following a family routine on your own phone (phase 6). Full narrative:
@@ -157,9 +159,15 @@ public class RoutineGroupService {
         }
         Instant now = clock.instant();
         List<LiveRoutineGroup> out = new ArrayList<>();
-        for (RoutineGroup group : groups.findLive(access.accountId(), now.minus(LIVE_WITHIN))) {
+        List<RoutineGroup> live = groups.findLive(access.accountId(), now.minus(LIVE_WITHIN));
+        Map<Long, List<Long>> left = live.isEmpty() ? Map.of()
+                : members.findByGroupIdInAndFollowState(live.stream().map(RoutineGroup::getId).toList(), RoutineGroupMember.LEFT)
+                        .stream().collect(Collectors.groupingBy(RoutineGroupMember::getGroupId,
+                                Collectors.mapping(RoutineGroupMember::getPersonId, Collectors.toList())));
+        for (RoutineGroup group : live) {
             out.add(new LiveRoutineGroup(group.getGroupKey(), group.getRoutineId(), group.getRoutineName(),
-                    group.getStarterName(), group.getStartedAt(), group.getStarterUserId().equals(access.userId())));
+                    group.getStarterName(), group.getStartedAt(), group.getStarterUserId().equals(access.userId()),
+                    left.getOrDefault(group.getId(), List.of())));
         }
         return out;
     }

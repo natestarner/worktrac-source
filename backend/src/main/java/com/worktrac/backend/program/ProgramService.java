@@ -150,7 +150,10 @@ public class ProgramService {
             Program source = program.getSourceProgramId() == null ? null : sources.get(program.getSourceProgramId());
             boolean editable = personService.mayWrite(person, access) && mayChange(access, program);
             // Read from the names already here: asking whose it is would be a query for each Family program.
-            boolean canShare = editable && !program.getPerson().getAccount().isSharingOff() && (maker != null && names.containsKey(maker)
+            // Nor one with a trainer's routine in it: the link is refused (ProgramShareService#share). A link it has stays
+            // within reach.
+            boolean canShare = editable && (program.getShareCode() != null || program.getWorkouts().stream()
+                    .allMatch(w -> w.getRoutine().getAssignedByUserId() == null)) && !program.getPerson().getAccount().isSharingOff() && (maker != null && names.containsKey(maker)
                     ? access.selfPersonId() != null && maker.equals(access.userId())
                     : access.isSelf(program.getPerson().getId()));
             return new ProgramDto(program.getId(), program.getName(), program.getNote(), program.getTimesAround(),
@@ -167,7 +170,8 @@ public class ProgramService {
                     // Whether the link works is asked only of one that is behind, as for a routine.
                     editable && source != null && program.isBehind(source.getVersion()) && isLive(source),
                     ProgramDto.weeksOf(program), photos.get(program.getId()), canShare && addsCovers,
-                    access.membersSeeEveryone() ? null : program.getSourceProgramId());
+                    access.membersSeeEveryone() ? null : program.getSourceProgramId(),
+                    access.membersSeeEveryone() ? null : program.getSourceVersion());
         }).toList();
     }
 
@@ -493,11 +497,16 @@ public class ProgramService {
                 continue;
             }
             row.comeBack(now);
-            row.setTrainingDays(request.trainingDays());
+            // Who stopped it partway was promised their place, whoever starts it for them again. Their days stay too,
+            // unless some were picked.
+            boolean goesOn = !isNew && request.carriesOn(each.getId());
+            if (!goesOn || request.trainingDays() != null) {
+                row.setTrainingDays(request.trainingDays());
+            }
             programPersonRepository.saveAndFlush(row);
             StartProgramRequest.StartAt at = request.startAt();
             // Starting at the beginning for the first time needs saying nowhere.
-            if (at != null && !(isNew && at.lap() == 1 && at.week() == 1)) {
+            if (at != null && !goesOn && !(isNew && at.lap() == 1 && at.week() == 1)) {
                 entryRepository.addOnce(row.getId(), UUID.randomUUID().toString(), ProgramEntry.GO_TO, at.lap(),
                         at.week(), null, null, now, now);
             }

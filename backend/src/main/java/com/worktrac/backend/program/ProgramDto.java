@@ -27,13 +27,15 @@ import java.util.TreeMap;
  * @param canAddCover  this login is a creator and may put one on it
  * @param copyOfId      where people can't see each other, the program this copy was made from, so its page can say who
  *                      has one ({@link ProgramGiving}); null anywhere else
+ * @param copyOfVersion that program's version then: started for them again it is this copy, unless it has changed since
  * @param people        everyone who is doing it now, this person included; empty where people can't see each other
  */
 public record ProgramDto(Long id, String name, String note, int timesAround, boolean family,
                          String managedByName, boolean managedByYou, boolean editable, int version,
                          List<Workout> workouts, Mine mine, List<Long> people,
                          boolean canShare, String shareCode, String sourceName, String sourceShareCode,
-                         boolean updateAvailable, List<Week> weeks, CoverDto cover, boolean canAddCover, Long copyOfId) {
+                         boolean updateAvailable, List<Week> weeks, CoverDto cover, boolean canAddCover, Long copyOfId,
+                         Integer copyOfVersion) {
 
     /** A week with a name or a note of its own (V222); the others aren't listed. */
     public record Week(int week, String name, String note) {
