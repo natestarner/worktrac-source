@@ -102,7 +102,9 @@ function placeOf({ here, weeks }) {
 }
 
 function WhichVersion({ routine: { name, versions }, onPick, onClose }) {
-  const why = versions.some((v) => v.editedInProgram)
+  const why = versions.every((v) => v.onlyTargets)
+    ? `The targets for ${name} are different in this program.`
+    : versions.some((v) => v.editedInProgram)
     ? `${name} was edited in this program, which doesn’t change your own.`
     : `${name} was edited after it was added to this program.`;
   return (

@@ -20,11 +20,15 @@ import com.worktrac.backend.membership.MembershipInviteService;
  * so a signed-in visitor can be told plainly that the invitation is for somebody else. Safe for the
  * same reason: whoever holds the token read it out of that mailbox.
  *
- * <p>Deliberately carries no account id, no person id, no plan and no owner name. A screen deciding
+ * <p>{@code trainerName} is null but on a trainer's account, where the screen says who can see the client's workouts
+ * (the invitation email says so already).
+ *
+ * <p>Deliberately carries no account id, no person id and no plan. A screen deciding
  * which question to ask needs a label and a mode, not a household summary — the same reasoning
  * {@code AccountChoiceDto} spells out.
  */
-public record InvitePreviewResponse(String accountName, String personName, String email, String mode) {
+public record InvitePreviewResponse(String accountName, String personName, String email, String mode,
+                                    String trainerName) {
 
     /** The invited address already has a Huddle account: it must sign in, not pick a new password. */
     public static final String SIGN_IN = "SIGN_IN";
@@ -37,6 +41,7 @@ public record InvitePreviewResponse(String accountName, String personName, Strin
                 preview.accountName(),
                 preview.personName(),
                 preview.email(),
-                preview.recipientHasAccount() ? SIGN_IN : SET_PASSWORD);
+                preview.recipientHasAccount() ? SIGN_IN : SET_PASSWORD,
+                preview.trainerName());
     }
 }

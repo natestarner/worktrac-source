@@ -26,7 +26,10 @@ describe('routineChoices', () => {
 
   it('gives one edited since its two versions, each with what sets it apart', () => {
     expect(choices([shorter])).toEqual({ own: [], yours: [['Push Day', [[32, '3 exercises, without Dips'], [null, '4 exercises, with Dips']]], PLAIN_PULL] });
-    expect(choices([lighter]).yours[0][1].map(([, says]) => says)).toEqual(['4 exercises, set up differently', '4 exercises, set up differently']);
+    const other = copyOf(PUSH, 34, PUSH.exercises.map((s) => ({ ...s, note: 'Slow' })));
+    expect(choices([other]).yours[0][1].map(([, says]) => says)).toEqual(['4 exercises, set up differently', '4 exercises, set up differently']);
+    // A suggested weight taken on Log is no edit (Duet, 2027-01-02, D40).
+    expect(choices([lighter]).yours[0][1].map(([, says]) => says)).toEqual(['4 exercises, with other targets', '4 exercises, with other targets']);
     // Both there: the original's copy is used again, not made a second time.
     expect(choices([shorter, same]).yours[0][1].map(([takes]) => takes)).toEqual([32, 31]);
     const { yours } = routineChoices({ uses: [{ routineId: 32, week: 1 }, { routineId: 32, week: 3 }, { routineId: 32, week: null }], routineById: new Map([[32, shorter]]), routines: [PUSH] });

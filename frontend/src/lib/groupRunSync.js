@@ -26,7 +26,8 @@
 // utils/timedPlay.js), which is the whole degradation story.
 
 import { onlineManager } from '@tanstack/react-query';
-import { checkInRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
+import { checkInRoutineGroup, getRoutineGroup, publishRoutineGroup } from '../api/routineGroups';
+import { parseSnapshot, snapshotPerson } from '../utils/groupRun';
 
 // The starter's heartbeat.
 export const SYNC_INTERVAL_MS = 2000;
@@ -112,6 +113,20 @@ export function closeRun(groupKey, body, options) {
     },
   );
   return stop;
+}
+
+// These people started one of their own here instead of joining ("Start mine"). Whoever the starter had ticked is being
+// counted on the starter's phone too, so it is told they have left it, as their own phone would say (Duet, 2027-01-02,
+// D5). Somebody it doesn't count is left unsaid: they would show there as having left. Once, and best effort: with no
+// answer it is as it was before.
+export async function startedTheirOwn(groupKey, personIds) {
+  try {
+    const snapshot = parseSnapshot((await getRoutineGroup(groupKey))?.state);
+    const counted = personIds.filter((id) => snapshotPerson(snapshot, id)?.away === false);
+    await Promise.all(counted.map((personId) => checkInRoutineGroup(groupKey, { personId, state: 'left' })));
+  } catch {
+    // Said above.
+  }
 }
 
 export function watchRun(groupKey, nextBody, onView, options) {

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +35,8 @@ vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canW
 let mockJoinable = new Map();
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: ({ enabled }) => (enabled ? mockJoinable : new Map()) }));
 vi.mock('../routines/JoinRow', () => ({ default: ({ group, routineName }) => <p>{`${group.starterName} is doing ${routineName} now`}</p> }));
+let mockPlay = { run: null };
+vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: () => ({ includes: () => true, ...mockPlay }) }));
 vi.mock('../routines/useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
 
 const startRoutine = vi.fn();
@@ -67,6 +69,7 @@ beforeEach(() => {
   mockCanWrite = true;
   mockAccess = {};
   mockJoinable = new Map();
+  mockPlay = { run: null };
   useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'loading' });
   window.scrollTo = vi.fn();
   recordProgramEntry.mockReturnValue(new Promise(() => {})); // still sending
@@ -91,6 +94,19 @@ it('says a workout is under way, and opens it in place of starting it again', as
   expect(await screen.findByRole('button', { name: 'Open Legs' })).toBeInTheDocument();
   expect(screen.getByText('Under way')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Start Legs' })).toBeNull();
+});
+
+// Duet, 2027-01-02, D20: "Next, Start" stood there while the routine was in the player.
+it('says so from the first second of a timed one in the player, and not for somebody who isn’t in it', async () => {
+  const run = { people: [{ personId: 7, program: { programId: 3, lap: 1, week: 1, workoutId: 11 } }] };
+  mockPlay = { run };
+  const { unmount } = open([program()]);
+  expect(await screen.findByText('Under way')).toBeInTheDocument();
+  unmount();
+  mockPlay = { run, includes: () => false };
+  open([program()]);
+  expect(await screen.findByRole('button', { name: 'Start Legs' })).toBeInTheDocument();
+  expect(screen.queryByText('Under way')).toBeNull();
 });
 
 it('moves on the moment a workout is skipped, before anything has been saved', async () => {
@@ -162,17 +178,86 @@ it('gives clients who can’t see each other a copy each, says so, and offers to
   fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
   const sheet = within(screen.getByRole('dialog'));
   // Ana has hers, which isn't this one.
-  expect(await sheet.findByText('Doing this now. To give Ana the new version, stop it on Ana’s page first.')).toBeInTheDocument();
+  expect(await sheet.findByText('Doing this now. If you’ve changed it, stop it on Ana’s page first, then start it again.')).toBeInTheDocument();
   expect(sheet.getByRole('checkbox', { name: 'Ana' })).toBeDisabled();
   expect(sheet.queryByText(/own copy/)).toBeNull();
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Nora' }));
   expect(sheet.queryByRole('switch', { name: 'Let them know' })).toBeNull();
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Sam' }));
-  expect(sheet.getByText('Each client gets their own copy and can’t see the others.')).toBeInTheDocument();
+  expect(sheet.getByText('Each client gets their own copy and can’t see the others. Your sets and reps go along. Your weights don’t.')).toBeInTheDocument();
   expect(sheet.queryByText(/everybody’s Programs list/)).toBeNull();
   expect(await sheet.findByRole('switch', { name: 'Let them know' })).toBeChecked();
   fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
   await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [8], letThemKnow: true })));
+});
+
+// Nate, 2027-01-02: whoever stopped a program was told it keeps their place, whoever starts it for them again.
+describe('given again to somebody who stopped it', () => {
+  const stopped = { startedAt: '2026-12-20T10:00:00Z', endedAt: '2026-12-25T10:00:00Z', trainingDays: 5 };
+  const did = (...workoutIds) => workoutIds.map((workoutId, i) => ({ key: `k${i}`, kind: 'DONE', lap: 1, workoutId, happenedAt: '2026-12-21T10:00:00Z' }));
+  const CLIENTS = { account: { id: 1, earlyAccess: ['programs'], plan: 'PRO', membersSeeEveryone: false, vocab: { member: 'client' } }, people: [{ id: 7, name: 'Nora', isPrimary: true }, { id: 8, name: 'Sam' }, { id: 9, name: 'Ana' }] };
+  const theirs = (over, mine) => program({ id: 30, copyOfId: 3, copyOfVersion: 4, mine: { ...stopped, ...mine }, ...over });
+  const ask = async (sams) => {
+    startProgram.mockResolvedValue(program());
+    useAuth.mockReturnValue(CLIENTS);
+    listRoster.mockResolvedValue([]);
+    open([program({ version: 4, mine: null })]);
+    listPrograms.mockImplementation(async (id) => (id === 8 ? sams : id === 7 ? [program({ version: 4, mine: null })] : []));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+    const sheet = () => within(screen.getByRole('dialog'));
+    fireEvent.click(sheet().getByRole('checkbox', { name: 'Nora' }));
+    fireEvent.click(sheet().getByRole('checkbox', { name: 'Sam' }));
+    await waitFor(() => expect(sheet().getByRole('button', { name: 'Start program' })).toBeEnabled());
+    return sheet;
+  };
+  const asked = async (sheet) => {
+    fireEvent.click(sheet().getByRole('button', { name: 'Start program' }));
+    await waitFor(() => expect(startProgram).toHaveBeenCalled());
+    return startProgram.mock.calls[0][2];
+  };
+
+  it('carries on from where they stopped, and says so', async () => {
+    const sheet = await ask([theirs({}, { entries: did(11) })]);
+    expect(sheet().getByText('Carries on after 1 of 4.')).toBeInTheDocument();
+    expect(sheet().getByRole('button', { name: /^Start at.?Where they stopped$/ })).toBeInTheDocument();
+    expect((await asked(sheet)).carryingOn).toEqual([8]);
+  });
+
+  it('beside somebody new, only they carry on', async () => {
+    const sheet = await ask([theirs({}, { entries: did(11) })]);
+    fireEvent.click(sheet().getByRole('checkbox', { name: 'Ana' }));
+    expect(sheet().getByRole('button', { name: /^Start at.?Week 1$/ })).toBeInTheDocument();
+    expect(await asked(sheet)).toMatchObject({ personIds: [8, 9], carryingOn: [8], startAt: { lap: 1, week: 1 } });
+  });
+
+  it('goes to a week picked here instead', async () => {
+    const sheet = await ask([theirs({}, { entries: did(11) })]);
+    fireEvent.click(sheet().getByRole('button', { name: /^Start at/ }));
+    fireEvent.click(sheet().getByRole('button', { name: /^Week 1/ }));
+    expect(sheet().queryByText(/^Carries on/)).toBeNull();
+    expect(await asked(sheet)).not.toHaveProperty('carryingOn');
+  });
+
+  it('begins again after a finished one, or one made before the program changed', async () => {
+    for (const held of [
+      theirs({ timesAround: 1 }, { entries: did(11, 12) }),
+      theirs({ copyOfVersion: 3 }, { entries: did(11) }),
+    ]) {
+      startProgram.mockClear();
+      const sheet = await ask([held]);
+      expect(sheet().queryByText(/^Carries on/)).toBeNull();
+      expect(await asked(sheet)).not.toHaveProperty('carryingOn');
+      cleanup();
+    }
+  });
+
+  it('a finished copy is given again by stopping it, in today’s version', async () => {
+    useAuth.mockReturnValue(CLIENTS);
+    open([program({ version: 4, mine: null })]);
+    listPrograms.mockImplementation(async (id) => (id === 8 ? [theirs({ timesAround: 1 }, { endedAt: null, entries: did(11, 12) })] : id === 7 ? [program({ version: 4, mine: null })] : []));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+    expect(await screen.findByText('Finished. To start Sam again with today’s version, stop it on Sam’s page first.')).toBeInTheDocument();
+  });
 });
 
 // Nate, 2027-01-01: the trainer's assistant starts clients on the trainer's program, from the trainer's own page.
@@ -198,7 +283,8 @@ describe('an assistant on the trainer’s program', () => {
     expect(sheet.getByRole('checkbox', { name: 'Jordan' })).not.toBeChecked();
     expect(sheet.getByRole('button', { name: 'Start program' })).toBeDisabled();
     fireEvent.click(sheet.getByRole('checkbox', { name: 'Ana' }));
-    expect(sheet.getByText('Each client gets their own copy and can’t see the others.')).toBeInTheDocument();
+    expect(sheet.getByText(/^Each client gets their own copy/)).toBeInTheDocument();
+    await waitFor(() => expect(sheet.getByRole('button', { name: 'Start program' })).toBeEnabled());
     fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
     await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, { personIds: [9], startAt: { lap: 1, week: 1 }, trainingDays: null }));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Strong at Home started for Ana'));
@@ -301,6 +387,14 @@ it('asks before starting over once something was done, and says what is kept', a
   fireEvent.click(screen.getByRole('button', { name: /^Start over/ }));
   expect(mockOpenConfirm).toHaveBeenCalledWith('You go back to week 1. Your workouts stay in History.', expect.any(Function), expect.objectContaining({ title: 'Start Strong at Home over?' }));
   expect(recordProgramEntry).not.toHaveBeenCalled();
+  cleanup();
+
+  // On somebody else's page it is them who goes back (Duet, 2027-01-02, D47).
+  mockAccess = { selfPersonId: 8 };
+  open([program({ mine: { ...program().mine, entries } })]);
+  fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+  fireEvent.click(screen.getByRole('button', { name: /^Start over/ }));
+  expect(mockOpenConfirm).toHaveBeenLastCalledWith('Nora goes back to week 1. Your workouts stay in History.', expect.any(Function), expect.anything());
 });
 
 it('adds somebody to the program from its menu, and says they started', async () => {

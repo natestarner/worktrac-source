@@ -123,7 +123,7 @@ beforeEach(() => {
   getHistory.mockResolvedValue([]);
   client = new QueryClient();
   useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }], account: { defaultUnit: 'lb' } });
-  useAppState.mockReturnValue({ endRoutineFor, setRestTimer: vi.fn(), activePersonId: 7 });
+  useAppState.mockReturnValue({ endRoutineFor, setRestTimer: vi.fn(), forgetDraft: vi.fn(), activePersonId: 7 });
   useUI.mockReturnValue({ openConfirm, clearRestTimer: vi.fn(), showToast });
   useExercises.mockReturnValue({ exercises: CATALOG });
 });
@@ -491,7 +491,7 @@ describe('TimedReview, together', () => {
 
   // Duet, Dec 17: Save all from a person whose workout isn't the run's left every workout open.
   it('ends the workouts that hold the run when the person on screen isn’t in it', () => {
-    useAppState.mockReturnValue({ endRoutineFor, setRestTimer: vi.fn(), activePersonId: 9 });
+    useAppState.mockReturnValue({ endRoutineFor, setRestTimer: vi.fn(), forgetDraft: vi.fn(), activePersonId: 9 });
     client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
     client.setQueryData(queryKeys.liveSession(8), { id: 41, startedAt: STARTED, endedAt: null });
     setRun([person(7), person(8)], results);

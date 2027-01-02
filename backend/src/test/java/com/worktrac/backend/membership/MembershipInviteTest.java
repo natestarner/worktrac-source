@@ -596,10 +596,21 @@ class MembershipInviteTest extends AbstractIntegrationTest {
             assertThat(unknown.get("accountName").asText()).isNotBlank();
             assertThat(unknown.get("personName").asText()).isEqualTo("Sam");
             assertThat(unknown.get("email").asText()).isEqualTo(email);
+            assertThat(unknown.get("trainerName").isNull()).isTrue(); // a family: nobody is anybody's trainer
 
             RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, "Sam");
 
             assertThat(preview(inviteId, token).get("mode").asText()).isEqualTo("SIGN_IN");
+        }
+
+        /** A trainer's client is told beside the button who will see their workouts. */
+        @Test
+        void previewNamesTheTrainerOnATrainersAccount() throws Exception {
+            jdbc.update("UPDATE accounts SET members_see_everyone = 0 WHERE id = (SELECT account_id FROM people WHERE id = ?)", samPersonId);
+            invite(samPersonId, "sam-" + suffix + "@example.com");
+            long inviteId = pendingInviteId(samPersonId);
+
+            assertThat(preview(inviteId, plantKnownToken(inviteId)).get("trainerName").asText()).isEqualTo("Nate");
         }
 
         /** Preview runs the same gauntlet as accepting, so it cannot be a free guessing oracle. */

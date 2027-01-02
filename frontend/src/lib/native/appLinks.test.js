@@ -52,6 +52,10 @@ describe('appPathForUrl', () => {
     expect(appPathForUrl('https://app.dev.huddle.fitness/r/Ab3dE5gH7k')).toBe('/r/Ab3dE5gH7k');
   });
 
+  it('opens a shared program link in the app, in both apps since 2.6', () => {
+    expect(appPathForUrl('https://app.huddle.fitness/p/Ab3dE5gH7k')).toBe('/p/Ab3dE5gH7k');
+  });
+
   it('routes the lower web app the same way', () => {
     expect(appPathForUrl('https://app.dev.huddle.fitness/app/profile')).toBe('/app/profile');
   });
@@ -138,7 +142,7 @@ describe('the web host serves the link-ownership file', () => {
     expect(claims).toEqual([
       // ⚠️ A new path joins the App Store app's list only once the version with its page is live there:
       // an app without the page opens on its home screen and the link is lost.
-      [['R73HV8H48W.fitness.huddle.app'], ['/join*', '/r/*', '/app/*', '/checkout-complete*']],
+      [['R73HV8H48W.fitness.huddle.app'], ['/join*', '/r/*', '/p/*', '/app/*', '/checkout-complete*']],
       [['R73HV8H48W.fitness.huddle.app.lower'], ['/join*', '/r/*', '/p/*', '/app/*', '/checkout-complete*']],
     ]);
   });

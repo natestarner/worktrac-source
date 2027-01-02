@@ -54,6 +54,26 @@ describe('JoinPage', () => {
     localStorage.removeItem(LAST_USED_KEY);
   });
 
+  // Nate, 2027-01-02: a new login agreed to nothing, and a client heard nowhere in the app who sees their workouts.
+  it('says beside the button what a new login agrees to, and who sees a client’s workouts', async () => {
+    previewInvite.mockResolvedValue({ ...SET_PASSWORD, trainerName: 'Tess' });
+    const { unmount } = renderAt('?i=42&t=secret-token');
+    expect(await screen.findByText('Tess can see your workouts and log for you.')).toBeInTheDocument();
+    expect(screen.getByText(/^By creating an account, you agree to our/)).toBeInTheDocument();
+    unmount();
+
+    previewInvite.mockResolvedValue(SET_PASSWORD); // a family, or an older server
+    const family = renderAt('?i=42&t=secret-token');
+    expect(await screen.findByText(/^By creating an account/)).toBeInTheDocument();
+    expect(screen.queryByText(/can see your workouts/)).toBeNull();
+    family.unmount();
+
+    previewInvite.mockResolvedValue(SIGN_IN); // theirs exists already
+    renderAt('?i=42&t=secret-token');
+    await screen.findByText('Forgot your password?');
+    expect(screen.queryByText(/^By creating an account/)).toBeNull();
+  });
+
   // The sign-in screens mark the way this device signed in last ("Last used"). Joining with a
   // password is a password sign-in, so on a shared device it must replace whoever's Apple or Google
   // button was marked before; joining on a session that already exists signed nobody in.

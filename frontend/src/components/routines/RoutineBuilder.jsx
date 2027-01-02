@@ -18,6 +18,7 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
 import { keepRoutinesView } from '../../lib/routinesView';
+import { changingHere } from '../../lib/routineSeen';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { namesText } from '../../utils/groupRun';
 import { programBuilderPath } from '../programs/programRoutes';
@@ -333,6 +334,7 @@ export default function RoutineBuilder() {
         }
       }
       const saved = isNew ? await createRoutine(activePersonId, request) : await updateRoutine(activePersonId, draft.routineId, request);
+      changingHere();
       if (isNew) {
         // Made for a week of a program: it joins that week.
         const { weekKey } = location.state?.fromProgram ?? {};

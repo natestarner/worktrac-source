@@ -15,6 +15,7 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
+import { changedSinceSeen, changingHere } from '../../lib/routineSeen';
 import { routineForSlot } from '../../utils/programNumbers';
 import { planOf, programWorkoutOf } from '../../utils/programPlan';
 import { alsoInText } from '../../utils/programWords';
@@ -341,17 +342,27 @@ export default function LogTab() {
   // While a past workout is open, today's routine waits out of sight: its card, targets and ticks are
   // today's, and a set added to that day must not count as one of its steps. Done brings it back.
   // As they do it today: with the week's own numbers when it was started from a program, and swaps included.
+  const todaysRoutine = useMemo(
+    () => (activeRoutineId && !editingSession ? routineForSlot(everyRoutine.find((r) => r.id === activeRoutineId) ?? null, routineRun?.program, programs) : null),
+    [activeRoutineId, editingSession, everyRoutine, routineRun?.program, programs],
+  );
   const activeRoutine = useMemo(
-    () => (activeRoutineId && !editingSession ? routineAsDone(routineForSlot(everyRoutine.find((r) => r.id === activeRoutineId) ?? null, routineRun?.program, programs), routineSwaps) : null),
+    () => todaysRoutine && routineAsDone(todaysRoutine, routineSwaps),
     // `catalog`: a swap to an exercise made offline takes its real id once the list has it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeRoutineId, editingSession, everyRoutine, routineRun?.program, programs, routineSwaps, catalog],
+    [todaysRoutine, routineSwaps, catalog],
   );
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
   // joins the run, at the step the player is on when it is for that step's exercise.
   const timedPlay = useTimedPlay();
   const inPlayer = timedPlay.includes(activePersonId) && timedPlay.run?.key != null && routineRun?.key != null;
+  // Somebody changed it since this run began, and nothing is logged yet: said above the boxes it fills. Not before its
+  // program is read, whose week has numbers of its own.
+  const justChanged =
+    !!todaysRoutine && !inPlayer && routineRun?.key != null && !(routineLoggedSteps?.length > 0) && !(routineSets?.length > 0)
+    && (!routineRun.program || programs?.some((p) => p.id === routineRun.program.programId))
+    && changedSinceSeen(routineRun.key, todaysRoutine);
   // A reload within a second of a create landing restores lists saved before it (the query cache is
   // written at most once a second), while the URL already names the real id. They may still hold the
   // exercise under its temp id, so a row whose temp id resolves to the open one is it, handed on under
@@ -689,6 +700,7 @@ export default function LogTab() {
 
   // A suggested weight taken at the step on screen, or its Undo: their own target there moves.
   function handleRaiseTarget(from, to) {
+    changingHere();
     raiseTarget(queryClient, {
       personId: activePersonId,
       routineId: activeRoutine.id,
@@ -918,6 +930,9 @@ export default function LogTab() {
               onNext={handleNextExercise}
               onEnd={handleEndRoutine}
             />
+          )}
+          {justChanged && (
+            <p className="routine-changed" role="status">This routine was just changed. Check the numbers before you log.</p>
           )}
 
           {hasActiveSession && !selectedExercise && (

@@ -114,6 +114,17 @@ describe('CheckInsTab', () => {
     expect(await screen.findByText('Legs were heavy')).toBeInTheDocument();
   });
 
+  // Nate, 2027-01-02: a client wasn't told who reads what they write.
+  it('tells a client who reads it, by name, and tells the trainer nothing', () => {
+    useAccountAccess.mockReturnValue({ isMember: true, ownerName: 'Tess', canWritePerson: () => true });
+    const { unmount } = renderTab();
+    expect(screen.getByLabelText(/How did it go/)).toHaveAccessibleDescription('Tess can see this.');
+    unmount();
+    signedInAs();
+    renderTab();
+    expect(screen.queryByText(/can see this/)).toBeNull();
+  });
+
   it('sends a weigh-in with the unit the account is set to', async () => {
     renderTab();
 

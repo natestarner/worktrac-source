@@ -92,7 +92,8 @@ public class ProgramGiving {
     private Program copyFor(AccountAccess access, Program program, Person person) {
         programRoutines.readyPlans(program.getWorkouts().stream().map(ProgramWorkout::getRoutine).distinct().toList());
         // Whoever gives it, never whose list it is on: that can be another client.
-        String from = clientReminders.trainerName(access);
+        // Nobody, where they give it to themselves.
+        String from = access.isSelf(person.getId()) ? null : clientReminders.trainerName(access);
         ProgramRoutines.Copier copier = programRoutines.copier(access, from);
         Program made = shareService.copy(access, program, person, from,
                 (copy, routine) -> copier.give(copy.getId(), person, routine, clock.instant()));

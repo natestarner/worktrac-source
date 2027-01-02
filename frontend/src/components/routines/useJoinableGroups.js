@@ -27,15 +27,19 @@ export function useJoinableGroups({ enabled, personId }) {
   const playingRoutineId = timedPlay.run != null && timedPlay.includes(personId) ? String(timedPlay.run.routineId) : null;
   return useMemo(() => {
     const map = new Map();
+    const left = new Set();
     // Only while the list is answering: a paused read (offline, or Offline mode) keeps its last answer,
     // which showed Join for a run that had since ended (Duet, Dec 17).
     if (!enabled || liveGroups.fetchStatus === 'paused' || liveGroups.isError) return map;
     for (const g of liveGroups.data ?? []) {
       const id = String(g.routineId);
       // One run for each routine, the newest, which the server lists first: an older one can be a phone closed mid-routine.
-      if (g.startedByYou || id === playingRoutineId || map.has(id)) continue;
-      map.set(id, g);
+      if (g.startedByYou || id === playingRoutineId || map.has(id) || left.has(id)) continue;
+      // They were in it and left: joining again saved what they had just saved a second time (Duet, 2027-01-02, D4).
+      // Nor is an older run of it offered in its place. An older server doesn't say who left.
+      if (g.leftPersonIds?.some((p) => String(p) === String(personId))) left.add(id);
+      else map.set(id, g);
     }
     return map;
-  }, [enabled, liveGroups.data, liveGroups.fetchStatus, liveGroups.isError, playingRoutineId]);
+  }, [enabled, liveGroups.data, liveGroups.fetchStatus, liveGroups.isError, playingRoutineId, personId]);
 }

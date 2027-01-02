@@ -56,6 +56,19 @@ describe('useJoinableGroups', () => {
     expect(result.current.get('5').groupKey).toBe('new');
   });
 
+  // Duet, 2027-01-02, D4: Lily left and saved, was offered Join again, and what she had just saved was saved twice.
+  it('offers nothing of a routine they left, an older run of it included, and still offers it to anybody else', async () => {
+    listLiveRoutineGroups.mockResolvedValue([
+      { groupKey: 'new', routineId: 5, starterName: 'Nate', startedByYou: false, leftPersonIds: [9] },
+      { groupKey: 'closed', routineId: 5, starterName: 'Lily', startedByYou: false, leftPersonIds: [] },
+      { groupKey: 'c', routineId: 7, starterName: 'Jess', startedByYou: false },
+    ]);
+    const { result } = renderJoinable({ enabled: true, personId: 9 });
+    await waitFor(() => expect([...result.current.keys()]).toEqual(['7']));
+    const other = renderJoinable({ enabled: true, personId: 8 });
+    await waitFor(() => expect(other.result.current.get('5')?.groupKey).toBe('new'));
+  });
+
   it('asks nothing and offers nothing when not enabled', async () => {
     const { result } = renderJoinable({ enabled: false, personId: 9 });
     await new Promise((r) => setTimeout(r, 20));

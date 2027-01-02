@@ -8,7 +8,7 @@ export default function LetThemKnow({ checked, onChange }) {
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 'var(--text-base)', fontWeight: 'var(--weight-semibold)' }}>Let them know</div>
         <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-          A notification, or an email if they don&rsquo;t get those
+          A notification, or an email if they don&rsquo;t get those. One an hour at most.
         </div>
       </div>
       <Switch checked={checked} onChange={onChange} label="Let them know" />

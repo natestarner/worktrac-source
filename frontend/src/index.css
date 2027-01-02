@@ -12045,6 +12045,17 @@ p.household-plates-note + .household-plates {
 
 /* "No weight, just bodyweight", between the steppers and Log set -- only while a first set's weight
    is missing. Centred like the PR nudge that can sit in the same place. */
+/* Somebody changed the routine under way (LogTab.jsx): between its card and the exercise. */
+.routine-changed {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: var(--text-sm);
+}
+
 .first-set-weight-hint {
   margin: var(--space-2) 0 0;
   text-align: center;

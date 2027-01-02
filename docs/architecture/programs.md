@@ -268,9 +268,8 @@ message, a place on Explore, a copy that is the person's own. Every workout open
 "what am I signing up for" is the question a program raises. "Start this program" makes the copy and starts it, two
 requests: if the second fails the copy is there, on its page, with Start on it. "Add it for later" is only the first.
 
-⚠️ When the first App Store version with programs is live, add `/p/*` to the App Store app's list in
-`apple-app-site-association.json`. Before that an older app would open the link on Log, and Safari shows the page
-(`native-apps-reference.md`, "The site vouches for the app").
+The iPhone app opens it since 2.6.0, the first App Store version with programs (`native-apps-reference.md`, "The site
+vouches for the app").
 
 The routines come along inside the copy and stay off the Routines list: ten extra cards would bury the person's own.
 
@@ -308,6 +307,7 @@ changed for it.
 - It is **from whoever gives it**, by their name here, also when it was another client's program that was given on.
 - Its routines are marked as assigned, so a client can't share them by link, as with a routine from Copy to.
 - Given again, it is the copy they have, with their place, unless the trainer has changed the program since: then it is a new
-  copy, and the old one is stopped. `copyOfId` is how the sheet knows that somebody is doing it already.
+  copy, and the old one is stopped. Stopped partway, they carry on where they were, and the sheet says where (Nate,
+  2027-01-02); a week picked there, or a finished one, begins again. `copyOfId` is how the sheet knows that somebody is doing it already.
 - From a shared link or Explore each of them adds it for themselves, so each is told when its creator changes it.
 - "Let them know" follows Copy to's rules (`coaching-reference.md`) and shares its limit of one an hour.

@@ -460,9 +460,14 @@ public class MembershipInviteService {
         return new IssuedInvite(invite, rawToken, userRepository.findByEmail(email).isPresent());
     }
 
-    /** What the /join screen needs to know before it can ask the right question. */
+    /**
+     * What the /join screen needs to know before it can ask the right question.
+     *
+     * @param trainerName whoever will see this person's workouts, on a trainer's account only: the name the invitation
+     *                    email opens with already, so the screen says it beside the button too
+     */
     public record InvitePreview(String accountName, String personName, String email,
-                                 boolean recipientHasAccount) {
+                                 boolean recipientHasAccount, String trainerName) {
     }
 
     /**
@@ -500,7 +505,8 @@ public class MembershipInviteService {
                 invite.getAccount().getName(),
                 invite.getPerson().getName(),
                 invite.getEmail(),
-                userRepository.findByEmail(invite.getEmail()).isPresent());
+                userRepository.findByEmail(invite.getEmail()).isPresent(),
+                invite.getAccount().isMembersSeeEveryone() ? null : ownerNameFor(invite.getAccount().getId()));
     }
 
     /**

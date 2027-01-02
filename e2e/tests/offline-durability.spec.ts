@@ -304,7 +304,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     await page.context().setOffline(false);
 
     await expect(anyChangesWaiting(page)).toBeHidden({ timeout: 30000 });
-    await expect(page.getByText('Reload Regression Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Reload Regression Press')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
   });
 });

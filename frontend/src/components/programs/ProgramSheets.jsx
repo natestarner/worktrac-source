@@ -212,8 +212,9 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 // in this very program already. They can't be picked, since starting it would put them back at its beginning; with the
 // person on screen among them it is for adding somebody. Each with why, in words (StartFor.jsx). `reminder` goes back only if the days were opened.
 // `each`: what one of them is called ("client"), where they can't see each other and each gets their own copy (Nate,
-// 2027-01-01); null where it is the one program for everybody.
-export function StartProgramSheet({ program, people, activePersonId, selfPersonId = null, doing, inThis, reminder = null, each = null, onStart, onClose }) {
+// 2027-01-01); null where it is the one program for everybody. `carryOn`: who stopped it partway, with the words for
+// where; they go on from there unless a week is picked here. `reading`: whose list isn't read yet.
+export function StartProgramSheet({ program, people, activePersonId, selfPersonId = null, doing, inThis, carryOn = new Map(), reading = new Set(), reminder = null, each = null, onStart, onClose }) {
   const adding = inThis?.has(activePersonId) === true;
   // From the page of somebody it can't be started for: an assistant on the trainer's. Never ticked by
   // itself: the assistant, when they are the only one left.
@@ -231,6 +232,8 @@ export function StartProgramSheet({ program, people, activePersonId, selfPersonI
   const plan = planOf({ ...program, mine: null });
   const at = week ?? plan.weeks[0];
   const chosen = people.filter((p) => picked.has(p.id) && !inThis?.has(p.id));
+  const goesOn = (id) => week === null && carryOn.has(id);
+  const carryingOn = chosen.filter((p) => goesOn(p.id)).map((p) => p.id);
   const canBeTold = useCanBeTold(chosen.map((p) => p.id));
 
   if (asking === 'week') {
@@ -287,13 +290,16 @@ export function StartProgramSheet({ program, people, activePersonId, selfPersonI
                 disabled={inThis?.has(p.id)}
                 onChange={() => toggle(p.id)}
                 aria-label={p.name}
-                aria-describedby={doing[p.id] || inThis?.has(p.id) ? `${hintId}-${p.id}` : undefined}
+                aria-describedby={doing[p.id] || inThis?.has(p.id) || goesOn(p.id) ? `${hintId}-${p.id}` : undefined}
               />
               <PersonCircle personId={p.id} size={30} />
               <span>
                 {p.name}
-                {doing[p.id] && <span id={`${hintId}-${p.id}`} className="who-picker-hint">This stops {doing[p.id]}. It keeps their place.</span>}
-                {inThis?.has(p.id) && <span id={`${hintId}-${p.id}`} className="who-picker-hint">{inThis.get(p.id)}</span>}
+                {(doing[p.id] || inThis?.has(p.id) || goesOn(p.id)) && (
+                  <span id={`${hintId}-${p.id}`} className="who-picker-hint">
+                    {inThis?.get(p.id) ?? [goesOn(p.id) && carryOn.get(p.id), doing[p.id] && `This stops ${doing[p.id]}. It keeps their place.`].filter(Boolean).join(' ')}
+                  </span>
+                )}
               </span>
             </label>
           ))}
@@ -302,13 +308,13 @@ export function StartProgramSheet({ program, people, activePersonId, selfPersonI
       {!asksWho && doing[people[0].id] && (
         <p className="program-sheet-sub">This stops {doing[people[0].id]}. It keeps your place.</p>
       )}
-      {givesIt && each && <p className="program-copy-note">Each {each} gets their own copy and can’t see the others.</p>}
+      {givesIt && each && <p className="program-copy-note">Each {each} gets their own copy and can’t see the others. Your sets and reps go along. Your weights don’t.</p>}
       {givesIt && !each && !program.family && <p className="program-copy-note">It goes on everybody’s Programs list.</p>}
       {program.mine?.entries.length > 0 && picked.has(activePersonId) && !adding && (
         <p className="program-copy-note">You start again from week {at.number}. Your workouts stay in History.</p>
       )}
       <div className="program-choices">
-        <Choice label="Start at" value={`Week ${at.number}`} onClick={() => setAsking('week')} />
+        <Choice label="Start at" value={carryingOn.length > 0 && carryingOn.length === chosen.length ? 'Where they stopped' : `Week ${at.number}`} onClick={() => setAsking('week')} />
         <Choice label="Training days" hint={each && chosen.length > 1 ? 'Optional. The same days for everyone ticked.' : 'Optional'} value={trainingDaysText(days) ?? 'Not\u00a0set'} onClick={() => setAsking('days')} />
       </div>
       {canBeTold && <LetThemKnow checked={letThemKnow} onChange={setLetThemKnow} />}
@@ -316,8 +322,8 @@ export function StartProgramSheet({ program, people, activePersonId, selfPersonI
         variant="primary"
         size="lg"
         fullWidth
-        disabled={chosen.length === 0}
-        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, reminder: remindAt, ...(canBeTold && { letThemKnow }) })}
+        disabled={chosen.length === 0 || chosen.some((p) => reading.has(p.id))}
+        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, ...(carryingOn.length > 0 && { carryingOn }), reminder: remindAt, ...(canBeTold && { letThemKnow }) })}
       >
         Start program
       </Button>

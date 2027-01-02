@@ -7,6 +7,7 @@ import { goToWeek, markSlot } from '../../lib/programEntries';
 import { ENTRY, planOf } from '../../utils/programPlan';
 import { useDoingIt } from '../routines/useDoingIt';
 import { duplicateRequest, swapRequest } from './programDraft';
+import { useSomebodyElse } from '../../hooks/useSomebodyElse';
 
 // What somebody can do in a program, from its page or the Log card. Marking, skipping, undoing and going to a week
 // are queued, the same in every condition (lib/programEntries.js). Starting one, stopping one, choosing
@@ -17,6 +18,8 @@ export function useProgramActions(personId, program) {
   const { showToast, openConfirm } = useUI();
   const { run } = useGatedMutation({ showServerMessage: true });
   const ids = { personId, programId: program?.id };
+  const somebodyElse = useSomebodyElse(personId);
+  const goesBack = (verb) => (somebodyElse ? `${somebodyElse} ${verb === 'go' ? 'goes' : `${verb}s`}` : `You ${verb}`);
   const doingIt = useDoingIt();
   // Said and not done, while somebody is doing one of its routines.
   const beingDone = (todo) => {
@@ -41,10 +44,10 @@ export function useProgramActions(personId, program) {
     skip: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.SKIPPED }),
     undo: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.UNDONE }),
     goTo: ({ lap, week, number }) =>
-      goBackTo({ lap, week, number }, { title: `Go to week ${number}?`, message: `You start again from week ${number}.`, confirmLabel: 'Go there' }),
+      goBackTo({ lap, week, number }, { title: `Go to week ${number}?`, message: `${goesBack('start')} again from week ${number}.`, confirmLabel: 'Go there' }),
     repeat: ({ lap, week, number }) =>
       goBackTo({ lap, week, number }, { title: `Repeat week ${number}?`, message: `Week ${number} starts again from workout 1.`, confirmLabel: 'Repeat' }),
-    startOver: (then) => goBackTo({ lap: 1, week: 1, number: 1 }, { title: `Start ${program.name} over?`, message: 'You go back to week 1.', confirmLabel: 'Start over', then }),
+    startOver: (then) => goBackTo({ lap: 1, week: 1, number: 1 }, { title: `Start ${program.name} over?`, message: `${goesBack('go')} back to week 1.`, confirmLabel: 'Start over', then }),
     // Each answers true once saved, so a sheet stays open on a refusal.
     start: run(
       async (request, message) => {

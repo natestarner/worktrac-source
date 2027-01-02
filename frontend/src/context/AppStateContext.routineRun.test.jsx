@@ -49,6 +49,27 @@ beforeEach(() => {
   useAuth.mockReturnValue(AUTHED);
 });
 
+// Nate, 2027-01-02: a number typed and never logged came back in the next workout.
+describe('a number typed for a workout that is over', () => {
+  const typed = { exerciseId: 3, weight: 300, reps: 5, setCount: 1, source: 'user' };
+  it('is forgotten for that person, and only for them', async () => {
+    await mount({ 7: {}, 8: { draftExerciseId: 3, draftSource: 'user', weightDraft: 90 } });
+    act(() => api.setDraft(typed));
+    act(() => api.forgetDraft(8));
+    expect(api.draftExerciseId).toBe(3);
+    act(() => api.forgetDraft(7));
+    expect(api.draftExerciseId).toBeNull();
+    expect(api.draftSource).toBe('prefill');
+  });
+
+  it('leaves the numbers of a set just logged, which stand until that set is in the list', async () => {
+    await mount();
+    act(() => api.setDraft({ ...typed, source: 'logged' }));
+    act(() => api.forgetDraft(7));
+    expect(api.draftExerciseId).toBe(3);
+  });
+});
+
 describe('routine runs in app state', () => {
   it('names the run on the device when a routine starts', async () => {
     await mount();

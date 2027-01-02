@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
+import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -132,6 +133,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
     enabled: canWrite && program.family && hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES),
     personId: activePersonId,
   });
+  const timedPlay = useTimedPlay();
   const { startRoutine, runUnderWay, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true, joinable: joinableGroups });
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
@@ -170,7 +172,10 @@ function Program({ program, programs, backTo, goBack, notices }) {
   }
 
   // Partway through it: Start opens it where they are (useRoutineStart.jsx), so it says so (Nate, 2027-01-01).
-  const at = runUnderWay?.program;
+  // One in the timed player is under way from its first second, before anything is logged.
+  const playing = timedPlay.run && timedPlay.includes(activePersonId)
+    ? timedPlay.run.people.find((p) => String(p.personId) === String(activePersonId))?.program : null;
+  const at = playing ?? runUnderWay?.program;
   const isUnderWay = (slot) => at?.programId === program.id && at.lap === slot.lap && at.workoutId === slot.workout.id;
 
   function start(slot, routine = (isUnderWay(slot) && everyRoutine.find((r) => r.id === activeRoutineId)) || routineOf(slot)) {

@@ -7,6 +7,7 @@
 #
 # Expected with --all: 2.3.0 fails the 2 ai-connector tests. Connecting an AI app has asked "I'm 18 or older"
 # since 2.4, and that page opens in the browser, never in the iPhone app.
+2.6.0 117 24ab1886e7bf4a75c013cf0ee712f8626e56088f
 2.5.0 111 cdfa452485a3e124e39b9d81637ea46539b3be3e
 2.4.0 97 b625783b17b278d6415a86f7b82cdf909ddbe640
 2.3.0 77 ab7d5450e1f68c17e15191f439c8a65ac30d096e
